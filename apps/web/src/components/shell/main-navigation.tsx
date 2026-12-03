@@ -1,0 +1,41 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+
+import { isActivePath, NAVIGATION_ITEMS, UNAVAILABLE_HINT } from './navigation-items';
+import styles from './shell.module.css';
+
+/** Desktop and tablet section navigation (hidden on mobile). */
+export function MainNavigation() {
+  const pathname = usePathname();
+  return (
+    <nav className="app-navigation desktop-navigation" aria-label="Main">
+      {NAVIGATION_ITEMS.map((item) => {
+        if (!item.available) {
+          return (
+            <span
+              key={item.href}
+              className={`nav-link ${styles.navUnavailable}`}
+              aria-disabled="true"
+              title={UNAVAILABLE_HINT}
+            >
+              {item.label}
+            </span>
+          );
+        }
+        const active = isActivePath(pathname, item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`nav-link${active ? ' is-active' : ''}`}
+            aria-current={active ? 'page' : undefined}
+          >
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

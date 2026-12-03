@@ -1,0 +1,8 @@
+# Normalise line endings so shell scripts and Docker files work when the
+# repository is checked out on Windows and executed in Linux containers.
+* text=auto eol=lf
+*.sh text eol=lf
+*.pdf binary
+*.png binary
+*.jpg binary
+*.ico binary

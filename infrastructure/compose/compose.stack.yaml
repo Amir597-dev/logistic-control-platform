@@ -1,0 +1,118 @@
+# Full application stack for staging (and a production rehearsal) on a single
+# Docker host: Caddy (HTTPS, same-origin routing) -> web + API -> PostgreSQL.
+#
+#   cd infrastructure/compose
+#   cp stack.env.example stack.env     # fill in every value
+#   docker compose -f compose.stack.yaml --env-file stack.env build
+#   docker compose -f compose.stack.yaml --env-file stack.env up -d
+#
+# Only Caddy publishes ports. PostgreSQL, the API and the web server are
+# reachable on the private Docker network only (spec section 13.2).
+# The `migrate` job applies migrations and reference data before the API starts.
+
+name: lcs
+
+x-api-image: &api-image
+  image: lcs-api:${APP_RELEASE:?set APP_RELEASE}
+  build:
+    context: ../..
+    dockerfile: infrastructure/docker/api.Dockerfile
+
+services:
+  postgres:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lcs_owner
+      POSTGRES_PASSWORD: ${POSTGRES_OWNER_PASSWORD:?}
+      POSTGRES_DB: lcs
+      APP_DB_USER: lcs_app
+      APP_DB_PASSWORD: ${POSTGRES_APP_PASSWORD:?}
+      TZ: UTC
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ../postgres/init:/docker-entrypoint-initdb.d:ro
+      - ../postgres/sql:/docker-entrypoint-sql:ro
+    networks: [backend]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U lcs_owner -d lcs']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    <<: *api-image
+    restart: 'no'
+    command:
+      - sh
+      - -c
+      - ./node_modules/.bin/prisma migrate deploy && node dist/database/cli.js sync-reference-data
+    environment:
+      DATABASE_URL: postgresql://lcs_owner:${POSTGRES_OWNER_PASSWORD}@postgres:5432/lcs?schema=public
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [backend]
+
+  api:
+    <<: *api-image
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      APP_ENV: ${APP_ENV:?}
+      APP_RELEASE: ${APP_RELEASE}
+      LOG_LEVEL: info
+      HOST: 0.0.0.0
+      PORT: 4000
+      WEB_ORIGINS: https://${SITE_DOMAIN:?}
+      TRUST_PROXY: uniquelocal
+      DATABASE_URL: postgresql://lcs_app:${POSTGRES_APP_PASSWORD}@postgres:5432/lcs?schema=public&connection_limit=10&pool_timeout=10
+      SESSION_SECRET: ${SESSION_SECRET:?}
+      CSRF_SECRET: ${CSRF_SECRET:?}
+      COOKIE_SECURE: 'true'
+      ENABLED_MODULES: ${ENABLED_MODULES:-identity}
+      STORAGE_PROVIDER: local
+      STORAGE_LOCAL_ROOT: /app/storage
+      API_DOCS_ENABLED: ${API_DOCS_ENABLED:-false}
+    volumes:
+      - document-storage:/app/storage
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [backend, frontend]
+
+  web:
+    image: lcs-web:${APP_RELEASE}
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/web.Dockerfile
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://api:4000
+    depends_on:
+      api: { condition: service_healthy }
+    networks: [frontend]
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_DOMAIN}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [web, api]
+    networks: [frontend]
+
+networks:
+  frontend:
+  backend:
+    internal: true
+
+volumes:
+  postgres-data:
+  document-storage:
+  caddy-data:
+  caddy-config:

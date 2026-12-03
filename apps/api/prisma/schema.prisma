@@ -1,0 +1,168 @@
+// Logistics Control System - Phase 2 foundation schema.
+//
+// Conventions (docs/database.md):
+//   * Tables and columns are snake_case; Prisma models are PascalCase/camelCase.
+//   * Every timestamp is TIMESTAMPTZ(3) stored in UTC.
+//   * Identifiers are database-generated UUIDs (gen_random_uuid()).
+//   * Mutable business tables carry `version` for optimistic concurrency.
+//   * Partial unique indexes, check constraints and the audit append-only
+//     trigger cannot be expressed in Prisma; they live in the migration SQL.
+//     When generating a new migration, remove any statement Prisma emits that
+//     would drop them (see docs/database.md).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+
+  @@map("user_status")
+}
+
+/// Organisational department. Admin, Operation and Finance are seeded;
+/// authorised administrators may add or archive further departments.
+/// Permissions are granted to departments (client "User Role" screen).
+model Department {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Stable uppercase identifier such as ADMIN; unique among active departments.
+  code       String
+  /// Display name; unique (case-insensitive) among active departments.
+  name       String
+  isSeeded   Boolean   @default(false) @map("is_seeded")
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version    Int       @default(1)
+
+  users       User[]
+  permissions DepartmentPermission[]
+
+  @@map("departments")
+}
+
+/// Permission catalogue, synchronised from @lcs/contracts on every deployment.
+model Permission {
+  code        String   @id
+  module      String
+  description String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  departments DepartmentPermission[]
+
+  @@index([module])
+  @@map("permissions")
+}
+
+model DepartmentPermission {
+  departmentId    String   @map("department_id") @db.Uuid
+  permissionCode  String   @map("permission_code")
+  grantedAt       DateTime @default(now()) @map("granted_at") @db.Timestamptz(3)
+  /// Null when granted by a system process (reference-data synchronisation).
+  grantedByUserId String?  @map("granted_by_user_id") @db.Uuid
+
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  permission Permission @relation(fields: [permissionCode], references: [code], onDelete: Cascade)
+  grantedBy  User?      @relation("PermissionGrantedBy", fields: [grantedByUserId], references: [id], onDelete: SetNull)
+
+  @@id([departmentId, permissionCode])
+  @@index([permissionCode])
+  @@map("department_permissions")
+}
+
+/// Internal user account. There is no public registration; administrators
+/// create accounts. The link to an Employee record is added in Phase 3.
+model User {
+  id                 String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Login identifier as entered by the administrator.
+  username           String
+  /// Trimmed, lowercase login identifier used for lookups and uniqueness.
+  usernameNormalized String     @unique @map("username_normalized")
+  displayName        String     @map("display_name")
+  /// Argon2id hash. Plain-text passwords are never stored or logged.
+  passwordHash       String     @map("password_hash")
+  status             UserStatus @default(ACTIVE)
+  departmentId       String     @map("department_id") @db.Uuid
+  mustChangePassword Boolean    @default(false) @map("must_change_password")
+  passwordChangedAt  DateTime?  @map("password_changed_at") @db.Timestamptz(3)
+  lastLoginAt        DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version            Int        @default(1)
+
+  department                Department             @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  sessions                  Session[]
+  grantedDepartmentPermissions DepartmentPermission[] @relation("PermissionGrantedBy")
+
+  @@index([departmentId])
+  @@map("users")
+}
+
+/// Server-side session. The browser only holds an opaque random token; the
+/// database stores its keyed hash, so a database leak does not expose live
+/// session tokens.
+model Session {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tokenHash         String    @unique @map("token_hash")
+  userId            String    @map("user_id") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt        DateTime  @map("last_seen_at") @db.Timestamptz(3)
+  idleExpiresAt     DateTime  @map("idle_expires_at") @db.Timestamptz(3)
+  absoluteExpiresAt DateTime  @map("absolute_expires_at") @db.Timestamptz(3)
+  revokedAt         DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedReason     String?   @map("revoked_reason")
+  ipAddress         String?   @map("ip_address")
+  userAgent         String?   @map("user_agent")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([absoluteExpiresAt])
+  @@map("sessions")
+}
+
+/// Failed-login counters keyed by `account:<username>` and `ip:<address>`.
+/// Keys exist for unknown usernames too, so throttling never reveals whether
+/// an account exists.
+model LoginThrottle {
+  key            String   @id
+  failureCount   Int      @map("failure_count")
+  firstFailureAt DateTime @map("first_failure_at") @db.Timestamptz(3)
+  lastFailureAt  DateTime @map("last_failure_at") @db.Timestamptz(3)
+
+  @@index([lastFailureAt])
+  @@map("login_throttles")
+}
+
+/// Append-only business audit trail. A database trigger rejects UPDATE,
+/// DELETE and TRUNCATE for every role, and the migration revokes those
+/// privileges from non-owner roles. Actor columns are snapshots, not foreign
+/// keys, so the audit module depends on no business module.
+model AuditEvent {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  occurredAt    DateTime @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  actorUserId   String?  @map("actor_user_id") @db.Uuid
+  actorUsername String?  @map("actor_username")
+  action        String
+  entityType    String   @map("entity_type")
+  entityId      String?  @map("entity_id")
+  requestId     String?  @map("request_id")
+  ipAddress     String?  @map("ip_address")
+  userAgent     String?  @map("user_agent")
+  /// Before/after summary: `{ "field": { "from": ..., "to": ... } }`.
+  changes       Json?
+  metadata      Json?
+
+  @@index([entityType, entityId, occurredAt])
+  @@index([actorUserId, occurredAt])
+  @@index([action, occurredAt])
+  @@index([occurredAt])
+  @@map("audit_events")
+}

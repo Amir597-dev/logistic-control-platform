@@ -1,0 +1,153 @@
+# Continuous integration (spec section 13.3): every push and pull request must
+# pass quality checks, unit and integration tests, security scans and builds.
+# Staging deployment is added once the client confirms the hosting platform
+# (spec section 19.1, "Hosting").
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: true
+
+jobs:
+  quality:
+    name: Lint, format, types, architecture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm check:architecture
+      - run: pnpm lint
+      - run: pnpm typecheck
+
+  test:
+    name: Unit and integration tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_USER: lcs_owner
+          POSTGRES_PASSWORD: ci-owner-password
+          POSTGRES_DB: lcs_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U lcs_owner -d lcs_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://lcs_app:ci-app-password@localhost:5432/lcs_test?schema=public&connection_limit=5
+      DATABASE_MIGRATION_URL: postgresql://lcs_owner:ci-owner-password@localhost:5432/lcs_test?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Create the least-privilege application role
+        env:
+          PGPASSWORD: ci-owner-password
+        run: |
+          psql -h localhost -U lcs_owner -d lcs_test -v ON_ERROR_STOP=1 \
+            -v app_user=lcs_app -v app_password=ci-app-password \
+            -f infrastructure/postgres/sql/create-app-role.sql
+          psql -h localhost -U lcs_owner -d lcs_test -v ON_ERROR_STOP=1 \
+            -v app_user=lcs_app -v owner=lcs_owner -v db=lcs_test \
+            -f infrastructure/postgres/sql/grant-app-privileges.sql
+      - run: pnpm test
+      - run: pnpm test:integration
+      - name: Unit test coverage report
+        run: pnpm --filter @lcs/api test:coverage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-coverage
+          path: apps/api/coverage
+          if-no-files-found: ignore
+
+  security:
+    name: Dependency audit and secret scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Audit production dependencies (high and critical block the build)
+        run: pnpm audit --prod --audit-level high
+      - name: Scan the repository history for committed secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build:
+    name: Production builds and container scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    needs: [quality, test]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: docker/setup-buildx-action@v3
+      - name: Build API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infrastructure/docker/api.Dockerfile
+          tags: lcs-api:ci
+          load: true
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      - name: Build web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infrastructure/docker/web.Dockerfile
+          tags: lcs-web:ci
+          load: true
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      - name: Scan API image
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: lcs-api:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Scan web image
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: lcs-web:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'

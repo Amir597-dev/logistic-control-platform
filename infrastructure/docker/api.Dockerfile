@@ -1,0 +1,45 @@
+# syntax=docker/dockerfile:1.7
+# API image: build from the repository root
+#   docker build -f infrastructure/docker/api.Dockerfile -t lcs-api:<release> .
+# The same image runs the API (default command) and the migration job:
+#   node_modules/.bin/prisma migrate deploy && node dist/database/cli.js sync-reference-data
+
+ARG NODE_IMAGE=node:24-bookworm-slim
+
+FROM ${NODE_IMAGE} AS base
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
+RUN corepack enable
+WORKDIR /repo
+
+FROM base AS build
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY packages/configuration/package.json packages/configuration/
+COPY packages/contracts/package.json packages/contracts/
+COPY apps/api/package.json apps/api/
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm install --frozen-lockfile --filter "@lcs/api..."
+COPY packages/configuration packages/configuration
+COPY packages/contracts packages/contracts
+COPY apps/api apps/api
+RUN pnpm --filter @lcs/contracts build \
+ && pnpm --filter @lcs/api build \
+ && pnpm --filter @lcs/api deploy --legacy --prod /out \
+ && cd /out && ./node_modules/.bin/prisma generate
+
+FROM ${NODE_IMAGE} AS runtime
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssl ca-certificates tini \
+ && rm -rf /var/lib/apt/lists/*
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=build --chown=node:node /out ./
+RUN mkdir -p /app/storage && chown node:node /app/storage
+USER node
+EXPOSE 4000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:4000/api/v1/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["node", "dist/server.js"]

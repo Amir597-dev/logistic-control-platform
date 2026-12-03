@@ -1,0 +1,58 @@
+{
+  "name": "@lcs/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Logistics Control System REST API (Express, modular monolith)",
+  "type": "module",
+  "files": [
+    "dist",
+    "prisma"
+  ],
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "prisma generate && tsc -p tsconfig.build.json",
+    "start": "node dist/server.js",
+    "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --config vitest.config.ts",
+    "test:watch": "vitest --config vitest.config.ts",
+    "test:coverage": "vitest run --config vitest.config.ts --coverage",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "db:generate": "prisma generate",
+    "db:migrate": "node scripts/with-migration-url.mjs prisma migrate dev",
+    "db:migrate:create": "node scripts/with-migration-url.mjs prisma migrate dev --create-only",
+    "db:migrate:deploy": "node scripts/with-migration-url.mjs prisma migrate deploy",
+    "db:migrate:status": "node scripts/with-migration-url.mjs prisma migrate status",
+    "db:sync": "tsx src/database/cli.ts sync-reference-data",
+    "db:bootstrap-admin": "tsx src/database/cli.ts bootstrap-admin",
+    "db:reset-password": "tsx src/database/cli.ts reset-password"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.879.0",
+    "@lcs/contracts": "workspace:*",
+    "@prisma/client": "^6.16.2",
+    "argon2": "^0.41.1",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "express-rate-limit": "^7.5.1",
+    "helmet": "^8.1.0",
+    "pino": "^9.9.0",
+    "pino-http": "^10.5.0",
+    "prisma": "^6.16.2",
+    "zod": "^4.1.5"
+  },
+  "devDependencies": {
+    "@lcs/configuration": "workspace:*",
+    "@types/cookie-parser": "^1.4.9",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.3.0",
+    "@types/supertest": "^6.0.3",
+    "@vitest/coverage-v8": "^3.2.4",
+    "pino-pretty": "^13.1.1",
+    "supertest": "^7.1.4",
+    "tsx": "^4.20.5",
+    "typescript": "~5.9.3",
+    "vitest": "^3.2.4"
+  }
+}
