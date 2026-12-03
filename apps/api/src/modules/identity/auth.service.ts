@@ -17,10 +17,7 @@ export interface SignedInSession {
 }
 
 type LoginFailureReason =
-  | 'unknown_user'
-  | 'wrong_password'
-  | 'account_disabled'
-  | 'department_archived';
+  'unknown_user' | 'wrong_password' | 'account_disabled' | 'department_archived';
 
 interface AuthServiceDeps {
   readonly prisma: PrismaClient;

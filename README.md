@@ -19,7 +19,7 @@ deploy as separate containers, one PostgreSQL database and private document stor
 
 ## Prerequisites
 
-- Node.js 24 LTS (`.nvmrc`) with Corepack enabled: `corepack enable`
+- Node.js 26.9.0 LTS (`.nvmrc`) with Corepack enabled: `corepack enable`
 - pnpm 10 (installed by Corepack from `packageManager`)
 - Docker Desktop (PostgreSQL for development)
 

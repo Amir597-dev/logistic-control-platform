@@ -2,7 +2,7 @@
 # Web image: build from the repository root
 #   docker build -f infrastructure/docker/web.Dockerfile -t lcs-web:<release> .
 
-ARG NODE_IMAGE=node:24-bookworm-slim
+ARG NODE_IMAGE=node:26.9.0-bookworm-slim
 
 FROM ${NODE_IMAGE} AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH NEXT_TELEMETRY_DISABLED=1

@@ -4,7 +4,7 @@
 # The same image runs the API (default command) and the migration job:
 #   node_modules/.bin/prisma migrate deploy && node dist/database/cli.js sync-reference-data
 
-ARG NODE_IMAGE=node:24-bookworm-slim
+ARG NODE_IMAGE=node:26.9.0-bookworm-slim
 
 FROM ${NODE_IMAGE} AS base
 RUN apt-get update \

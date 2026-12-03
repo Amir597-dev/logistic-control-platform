@@ -20,8 +20,7 @@ export type SessionRevocationReason =
   | 'forced_sign_out';
 
 export type SessionValidation =
-  | { readonly status: 'valid'; readonly auth: AuthContext }
-  | { readonly status: 'invalid' };
+  { readonly status: 'valid'; readonly auth: AuthContext } | { readonly status: 'invalid' };
 
 /**
  * Server-side sessions (spec sections 4.2 and 4.3).

@@ -18,10 +18,7 @@ export const PREVIEW_STATUS_COUNTS: Readonly<Record<OrderStatus, number>> = {
 };
 
 export type NextAction =
-  | 'create-waybill'
-  | 'ship-remaining'
-  | 'upload-invoice'
-  | 'review-documents';
+  'create-waybill' | 'ship-remaining' | 'upload-invoice' | 'review-documents';
 
 export interface PreviewOrder {
   readonly orderNumber: string;

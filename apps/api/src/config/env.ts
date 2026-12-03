@@ -220,8 +220,7 @@ export interface Config {
         readonly endpoint: string | undefined;
         readonly forcePathStyle: boolean;
         readonly credentials:
-          | { readonly accessKeyId: string; readonly secretAccessKey: string }
-          | undefined;
+          { readonly accessKeyId: string; readonly secretAccessKey: string } | undefined;
         readonly maxUploadBytes: number;
       };
   readonly apiDocsEnabled: boolean;

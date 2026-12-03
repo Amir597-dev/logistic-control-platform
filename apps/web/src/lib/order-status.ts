@@ -4,11 +4,7 @@
  * arrives in Phase 4; these identifiers match the approved state names.
  */
 export type OrderStatus =
-  | 'PENDING'
-  | 'PROCESSING'
-  | 'GOODS_IN_FREEZONE'
-  | 'PARTIALLY_SHIPPED'
-  | 'COMPLETED';
+  'PENDING' | 'PROCESSING' | 'GOODS_IN_FREEZONE' | 'PARTIALLY_SHIPPED' | 'COMPLETED';
 
 export const ORDER_STATUS_DISPLAY: Readonly<
   Record<OrderStatus, { readonly label: string; readonly className: string }>
