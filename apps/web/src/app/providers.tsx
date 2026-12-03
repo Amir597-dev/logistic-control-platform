@@ -35,6 +35,9 @@ export function Providers({ children }: { readonly children: ReactNode }) {
       onUnauthenticated(() => {
         queryClient.clear();
         setCsrfToken(undefined);
+        // A full page load (not router.push) on purpose: no protected data or
+        // client state may survive the end of a session.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         window.location.assign('/login?reason=session-expired');
       }),
     [queryClient],

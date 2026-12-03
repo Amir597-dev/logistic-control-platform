@@ -1,9 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 
-import { PrismaClient } from '@prisma/client';
-
 import { syncReferenceData } from '../../src/database/reference-data.js';
+import { createPrismaClient } from '../../src/lib/prisma.js';
 import { AuditService } from '../../src/modules/audit/index.js';
 
 /**
@@ -32,7 +31,7 @@ export default async function setup(): Promise<void> {
     env: { ...process.env, DATABASE_URL: ownerUrl },
   });
 
-  const owner = new PrismaClient({ datasourceUrl: ownerUrl });
+  const owner = createPrismaClient({ url: ownerUrl, poolMax: 2 });
   try {
     await owner.$executeRawUnsafe(
       'TRUNCATE TABLE "sessions", "login_throttles", "department_permissions", "users", "departments", "permissions"',
@@ -41,7 +40,7 @@ export default async function setup(): Promise<void> {
     await owner.$disconnect();
   }
 
-  const app = new PrismaClient({ datasourceUrl: appUrl });
+  const app = createPrismaClient({ url: appUrl, poolMax: 2 });
   try {
     await syncReferenceData(app, new AuditService(app));
   } finally {

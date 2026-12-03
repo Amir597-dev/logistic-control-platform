@@ -53,8 +53,9 @@ jobs:
           --health-cmd "pg_isready -U lcs_owner -d lcs_test"
           --health-interval 5s --health-timeout 5s --health-retries 20
     env:
-      DATABASE_URL: postgresql://lcs_app:ci-app-password@localhost:5432/lcs_test?schema=public&connection_limit=5
-      DATABASE_MIGRATION_URL: postgresql://lcs_owner:ci-owner-password@localhost:5432/lcs_test?schema=public
+      DATABASE_URL: postgresql://lcs_app:ci-app-password@localhost:5432/lcs_test
+      DATABASE_POOL_MAX: 5
+      DATABASE_MIGRATION_URL: postgresql://lcs_owner:ci-owner-password@localhost:5432/lcs_test
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

@@ -27,10 +27,12 @@ or logged.
 
 ### Database
 
-| Variable                 | Secret | Notes                                                                                                          |
-| ------------------------ | ------ | -------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`           | yes    | Runtime role `lcs_app`. Pool: `connection_limit` (default here 10) and `pool_timeout` (seconds) URL parameters |
-| `DATABASE_MIGRATION_URL` | yes    | Owner role `lcs_owner`; used only by `db:migrate*` scripts and test setup                                      |
+| Variable                        | Secret | Notes                                                                        |
+| ------------------------------- | ------ | ---------------------------------------------------------------------------- |
+| `DATABASE_URL`                  | yes    | Runtime role `lcs_app`, plain URL `postgresql://user:password@host:5432/lcs` |
+| `DATABASE_POOL_MAX`             | no     | Connections per API process; default `10`                                    |
+| `DATABASE_POOL_TIMEOUT_SECONDS` | no     | Wait for a free connection before failing; default `10`                      |
+| `DATABASE_MIGRATION_URL`        | yes    | Owner role `lcs_owner`; used only by `db:migrate*` scripts and test setup    |
 
 Statement timeout (30 s), idle-in-transaction timeout (60 s) and UTC time zone are set on the
 `lcs_app` role (`infrastructure/postgres/sql/create-app-role.sql`).

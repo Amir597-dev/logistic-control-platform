@@ -38,14 +38,21 @@ function toJson(value: unknown): JsonValue {
     return value;
   }
   if (typeof value === 'bigint') return value.toString();
-  if (typeof value === 'object' && isDecimalLike(value)) {
-    return String(value);
-  }
+  if (typeof value === 'object' && isDecimalLike(value)) return value.toFixed();
   return JSON.parse(JSON.stringify(value)) as JsonValue;
 }
 
-/** Prisma Decimal values must be recorded exactly, as strings, never as floats. */
-function isDecimalLike(value: object): boolean {
+interface DecimalLike {
+  toFixed(): string;
+  isNaN(): boolean;
+}
+
+/**
+ * Prisma Decimal values must be recorded exactly, as strings, never as floats.
+ * `toFixed()` without arguments keeps every digit and, unlike `toString()`,
+ * never switches to exponent notation (0.0000001 stays "0.0000001").
+ */
+function isDecimalLike(value: object): value is DecimalLike {
   return (
     'toFixed' in value &&
     'isNaN' in value &&

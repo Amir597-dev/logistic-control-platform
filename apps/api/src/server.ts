@@ -13,7 +13,7 @@ import { startHousekeeping } from './platform/housekeeping.js';
  * not-ready, stops accepting connections, lets in-flight requests finish
  * within SHUTDOWN_TIMEOUT_SECONDS, then closes the database pool.
  */
-async function main(): Promise<void> {
+function main(): void {
   loadEnvFileIfPresent();
   const config = loadConfig();
   const logger = createLogger(config);
@@ -94,9 +94,11 @@ function registerFatalHandlers(logger: Logger): void {
   });
 }
 
-main().catch((error: unknown) => {
+try {
+  main();
+} catch (error: unknown) {
   // The logger may not exist yet (for example when configuration is invalid).
   const message = error instanceof ConfigError ? error.message : String(error);
   process.stderr.write(`Failed to start the API: ${message}\n`);
   process.exit(1);
-});
+}

@@ -60,6 +60,10 @@ const EnvSchema = z
         (value) => value.startsWith('postgresql://') || value.startsWith('postgres://'),
         'must be a PostgreSQL connection URL',
       ),
+    /** Maximum open connections per API instance (node-postgres pool). */
+    DATABASE_POOL_MAX: positiveInt(10),
+    /** How long a request waits for a free connection before failing. */
+    DATABASE_POOL_TIMEOUT_SECONDS: positiveInt(10),
 
     SESSION_SECRET: z.string().min(32, 'must be at least 32 characters'),
     CSRF_SECRET: z.string().min(32, 'must be at least 32 characters'),
@@ -183,7 +187,11 @@ export interface Config {
     readonly corsOrigins: readonly string[];
     readonly bodyLimitBytes: number;
   };
-  readonly database: { readonly url: string };
+  readonly database: {
+    readonly url: string;
+    readonly poolMax: number;
+    readonly poolTimeoutMs: number;
+  };
   readonly session: {
     readonly secret: string;
     readonly idleTimeoutMs: number;
@@ -273,7 +281,11 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
       corsOrigins: env.CORS_ORIGINS,
       bodyLimitBytes: env.REQUEST_BODY_LIMIT_KB * 1024,
     },
-    database: { url: env.DATABASE_URL },
+    database: {
+      url: env.DATABASE_URL,
+      poolMax: env.DATABASE_POOL_MAX,
+      poolTimeoutMs: env.DATABASE_POOL_TIMEOUT_SECONDS * 1000,
+    },
     session: {
       secret: env.SESSION_SECRET,
       idleTimeoutMs: env.SESSION_IDLE_TIMEOUT_MINUTES * MINUTE,

@@ -11,7 +11,8 @@ export function validateChangePassword(
   const errors: ChangePasswordFieldErrors = {};
   if (values.currentPassword.length === 0) errors.currentPassword = 'Enter your current password';
 
-  const length = [...values.newPassword].length;
+  // Counted in Unicode code points, the same way as the API's policy.
+  const length = Array.from(values.newPassword).length;
   if (length === 0) {
     errors.newPassword = 'Enter a new password';
   } else if (length < PASSWORD_POLICY.minLength) {

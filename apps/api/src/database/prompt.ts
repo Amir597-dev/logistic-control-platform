@@ -37,7 +37,8 @@ export async function promptHidden(question: string): Promise<string> {
           return;
         }
         if (char === '\u007f' || char === '\b') {
-          value = [...value].slice(0, -1).join('');
+          // Backspace removes the last whole code point, never half of a surrogate pair.
+          value = Array.from(value).slice(0, -1).join('');
         } else if (char >= ' ') {
           value += char;
         }

@@ -3,7 +3,7 @@
 import { AuthSessionSchema, LoginRequestSchema } from '@lcs/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useId, useRef, useState } from 'react';
+import { type SubmitEvent, useId, useRef, useState } from 'react';
 
 import styles from '../../components/auth/auth.module.css';
 import { PasswordField } from '../../components/auth/password-field';
@@ -57,7 +57,7 @@ export function LoginForm({ nextPath, notice }: LoginFormProps) {
     },
   });
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const onSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (login.isPending) return;
 

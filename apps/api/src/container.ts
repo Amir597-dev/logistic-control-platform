@@ -49,7 +49,7 @@ export function createContainer(
   overrides: ContainerOverrides = {},
 ): Container {
   const clock = overrides.clock ?? systemClock;
-  const prisma = overrides.prisma ?? createPrismaClient(config);
+  const prisma = overrides.prisma ?? createPrismaClient(config.database);
   const storage = overrides.storage ?? createStorageProvider(config.storage);
 
   const audit = new AuditService(prisma);

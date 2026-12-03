@@ -7,7 +7,7 @@ describe('diffFields', () => {
     const changedAt = new Date('2026-12-02T10:00:00.000Z');
     const changes = diffFields(
       { name: 'Operation', archivedAt: null as Date | null, version: 1 },
-      { name: 'Operations', archivedAt: changedAt as Date | null, version: 1 },
+      { name: 'Operations', archivedAt: changedAt, version: 1 },
       ['name', 'archivedAt', 'version'],
     );
     expect(changes).toEqual({
@@ -24,6 +24,14 @@ describe('diffFields', () => {
       { redact: ['accountNumber'] },
     );
     expect(changes).toEqual({ accountNumber: { from: REDACTED, to: REDACTED } });
+  });
+
+  it('records decimal values exactly, in plain notation', () => {
+    const decimal = (text: string) => ({ toFixed: () => text, isNaN: () => false });
+    const changes = diffFields({ amount: decimal('1250.10') }, { amount: decimal('0.0000001') }, [
+      'amount',
+    ]);
+    expect(changes).toEqual({ amount: { from: '1250.10', to: '0.0000001' } });
   });
 
   it('returns an empty summary when nothing changed', () => {

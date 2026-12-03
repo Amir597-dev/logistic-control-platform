@@ -1,3 +1,9 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+
+# pnpm settings live here rather than in .npmrc, so npm (used by `pnpm view`)
+# does not warn about pnpm-only options.
+engineStrict: true
+autoInstallPeers: true
+strictPeerDependencies: false

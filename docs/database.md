@@ -11,6 +11,19 @@ Set-up scripts: `infrastructure/postgres/sql/create-app-role.sql` (once per serv
 `grant-app-privileges.sql` (once per database, before the first migration). Docker Compose runs
 both automatically.
 
+## Prisma 7 setup
+
+| File                             | Purpose                                                                                |
+| -------------------------------- | -------------------------------------------------------------------------------------- |
+| `apps/api/prisma/schema.prisma`  | Data model; `prisma-client` generator                                                  |
+| `apps/api/prisma.config.ts`      | CLI configuration: schema and migrations paths, `DATABASE_URL` for migrate commands    |
+| `apps/api/src/generated/prisma/` | Generated TypeScript client (not committed; created by `prisma generate`)              |
+| `apps/api/src/lib/prisma.ts`     | The only place that creates the client: node-postgres driver adapter and pool settings |
+
+`pnpm install` does not generate the client. `build`, `typecheck`, `test` and `db:migrate` run
+`prisma generate` first; after pulling schema changes, run `pnpm --filter @lcs/api db:generate`
+if your editor shows missing Prisma types.
+
 ## Conventions
 
 - snake_case tables and columns, mapped to camelCase in `schema.prisma` with `@map`/`@@map`.

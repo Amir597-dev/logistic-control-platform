@@ -13,7 +13,7 @@ export function requestLogger(logger: Logger): RequestHandler {
     logger,
     genReqId: (req) => (req as Request).requestId,
     autoLogging: {
-      ignore: (req) => (req.url ?? '').startsWith('/api/v1/health'),
+      ignore: (req) => req.url.startsWith('/api/v1/health'),
     },
     customProps: (req) => {
       const request = req as Request;
@@ -24,9 +24,8 @@ export function requestLogger(logger: Logger): RequestHandler {
       if (res.statusCode >= 400) return 'warn';
       return 'info';
     },
-    customSuccessMessage: (req, res) =>
-      `${req.method ?? ''} ${pathOnly(req.url)} ${res.statusCode}`,
-    customErrorMessage: (req, res) => `${req.method ?? ''} ${pathOnly(req.url)} ${res.statusCode}`,
+    customSuccessMessage: (req, res) => `${req.method} ${pathOnly(req.url)} ${res.statusCode}`,
+    customErrorMessage: (req, res) => `${req.method} ${pathOnly(req.url)} ${res.statusCode}`,
     serializers: {
       req: (req: { method?: string; url?: string; remoteAddress?: string }) => ({
         method: req.method,

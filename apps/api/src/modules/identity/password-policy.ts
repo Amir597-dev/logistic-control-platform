@@ -43,7 +43,8 @@ export interface PasswordContext {
 /** Returns human-readable violations; an empty list means the password is acceptable. */
 export function checkPasswordPolicy(password: string, context: PasswordContext): string[] {
   const violations: string[] = [];
-  const length = [...password].length;
+  // NIST SP 800-63B: each Unicode code point counts as one character.
+  const length = Array.from(password).length;
   const lower = password.toLowerCase();
 
   if (length < PASSWORD_POLICY.minLength) {

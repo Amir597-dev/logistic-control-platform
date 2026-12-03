@@ -3,7 +3,7 @@
 import { AuthSessionSchema, PASSWORD_POLICY } from '@lcs/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { type SubmitEvent, useEffect, useId, useRef, useState } from 'react';
 
 import styles from '../../components/auth/auth.module.css';
 import { PasswordField } from '../../components/auth/password-field';
@@ -79,7 +79,7 @@ export function ChangePasswordForm({ csrfToken, username, required }: ChangePass
     },
   });
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const onSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (change.isPending) return;
 

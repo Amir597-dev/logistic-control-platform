@@ -15,7 +15,7 @@ RUN corepack enable
 WORKDIR /repo
 
 FROM base AS build
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/configuration/package.json packages/configuration/
 COPY packages/contracts/package.json packages/contracts/
 COPY apps/api/package.json apps/api/
@@ -24,10 +24,10 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
 COPY packages/configuration packages/configuration
 COPY packages/contracts packages/contracts
 COPY apps/api apps/api
+# `build` runs `prisma generate`; the generated client is compiled into dist/.
 RUN pnpm --filter @lcs/contracts build \
  && pnpm --filter @lcs/api build \
- && pnpm --filter @lcs/api deploy --legacy --prod /out \
- && cd /out && ./node_modules/.bin/prisma generate
+ && pnpm --filter @lcs/api deploy --legacy --prod /out
 
 FROM ${NODE_IMAGE} AS runtime
 RUN apt-get update \

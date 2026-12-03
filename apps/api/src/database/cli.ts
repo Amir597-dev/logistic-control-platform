@@ -69,7 +69,7 @@ async function run(argv: readonly string[]): Promise<number> {
 
   loadEnvFileIfPresent();
   const env = CliEnvSchema.parse(process.env);
-  const prisma = createPrismaClient({ database: { url: env.DATABASE_URL } });
+  const prisma = createPrismaClient({ url: env.DATABASE_URL });
   const audit = new AuditService(prisma);
   const hasher = new PasswordHasher({
     memoryCostKib: env.ARGON2_MEMORY_KIB,

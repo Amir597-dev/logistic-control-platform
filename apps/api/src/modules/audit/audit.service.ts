@@ -1,5 +1,3 @@
-import type { Prisma } from '@prisma/client';
-
 import type { RequestMeta } from '../../http/auth-context.js';
 import type { DbClient, PrismaClient } from '../../lib/prisma.js';
 import type { FieldChanges, JsonValue } from './diff.js';
@@ -41,8 +39,8 @@ export class AuditService {
         requestId: entry.request?.requestId ?? null,
         ipAddress: entry.request?.ipAddress ?? null,
         userAgent: entry.request?.userAgent ?? null,
-        ...(entry.changes ? { changes: entry.changes as Prisma.InputJsonObject } : {}),
-        ...(entry.metadata ? { metadata: entry.metadata as Prisma.InputJsonObject } : {}),
+        ...(entry.changes ? { changes: entry.changes } : {}),
+        ...(entry.metadata ? { metadata: entry.metadata } : {}),
       },
     });
   }

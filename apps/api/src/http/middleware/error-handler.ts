@@ -1,9 +1,9 @@
 import type { ApiErrorBody } from '@lcs/contracts';
-import { Prisma } from '@prisma/client';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 
 import { AppError, errors } from '../../lib/errors.js';
 import type { Logger } from '../../lib/logger.js';
+import { Prisma } from '../../lib/prisma.js';
 
 export function notFoundHandler(): RequestHandler {
   return () => {
@@ -65,6 +65,13 @@ export function toAppError(error: unknown): AppError {
         return errors.notFound();
       case 'P2034':
         return errors.conflict('The request conflicted with another change. Try again');
+      // Database unreachable, timed out or closed the connection.
+      case 'P1001':
+      case 'P1002':
+      case 'P1008':
+      case 'P1017':
+      case 'P2024':
+        return errors.serviceUnavailable(error);
       default:
         return errors.internal(error);
     }
@@ -78,7 +85,7 @@ export function toAppError(error: unknown): AppError {
 
 function bodyParserErrorType(error: unknown): string | undefined {
   if (typeof error === 'object' && error !== null && 'type' in error) {
-    const { type } = error as { type: unknown };
+    const { type } = error;
     return typeof type === 'string' ? type : undefined;
   }
   return undefined;

@@ -15,9 +15,14 @@ next-env.d.ts
 !.env.example
 !.env.test.example
 
-# Local document storage and backups
-storage/
-backups/
+# Local document storage and backups (anchored: source folders named
+# "storage", such as apps/api/src/platform/storage, must stay tracked)
+/storage/
+/backups/
+/apps/api/storage/
+
+# Generated Prisma client (rebuilt by `prisma generate`)
+/apps/api/src/generated/
 
 # Test and coverage output
 coverage/

@@ -17,5 +17,7 @@ export async function signOut(): Promise<void> {
     if (!(error instanceof ApiError && error.isAuthenticationError)) throw error;
   }
   setCsrfToken(undefined);
+  // A full page load (not router.push) on purpose: see the comment above.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.assign('/login?reason=signed-out');
 }

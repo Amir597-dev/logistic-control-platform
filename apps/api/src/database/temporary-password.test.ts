@@ -30,7 +30,7 @@ describe('generateTemporaryPassword', () => {
 
   it('regenerates when a candidate would contain the user name', () => {
     // A deterministic picker whose first candidate spells "admin" in its first group.
-    const scripted = [...'admin'].map((char) => TEMPORARY_PASSWORD_ALPHABET.indexOf(char));
+    const scripted = Array.from('admin').map((char) => TEMPORARY_PASSWORD_ALPHABET.indexOf(char));
     let call = 0;
     const pick = (max: number) => {
       const value = call < scripted.length ? (scripted[call] ?? 0) : (call * 7) % max;

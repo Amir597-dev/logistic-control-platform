@@ -48,7 +48,7 @@ services:
       - -c
       - ./node_modules/.bin/prisma migrate deploy && node dist/database/cli.js sync-reference-data
     environment:
-      DATABASE_URL: postgresql://lcs_owner:${POSTGRES_OWNER_PASSWORD}@postgres:5432/lcs?schema=public
+      DATABASE_URL: postgresql://lcs_owner:${POSTGRES_OWNER_PASSWORD}@postgres:5432/lcs
     depends_on:
       postgres: { condition: service_healthy }
     networks: [backend]
@@ -65,7 +65,9 @@ services:
       PORT: 4000
       WEB_ORIGINS: https://${SITE_DOMAIN:?}
       TRUST_PROXY: uniquelocal
-      DATABASE_URL: postgresql://lcs_app:${POSTGRES_APP_PASSWORD}@postgres:5432/lcs?schema=public&connection_limit=10&pool_timeout=10
+      DATABASE_URL: postgresql://lcs_app:${POSTGRES_APP_PASSWORD}@postgres:5432/lcs
+      DATABASE_POOL_MAX: 10
+      DATABASE_POOL_TIMEOUT_SECONDS: 10
       SESSION_SECRET: ${SESSION_SECRET:?}
       CSRF_SECRET: ${CSRF_SECRET:?}
       COOKIE_SECURE: 'true'

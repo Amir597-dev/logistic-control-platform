@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useState } from 'react';
 
-import { BellIcon, ChevronDownIcon, CloseIcon, MenuIcon, SearchIcon, UserIcon } from '../icons';
+import { BellIcon, ChevronDownIcon, CloseIcon, MenuIcon, SearchIcon } from '../icons';
 import { isActivePath, NAVIGATION_ITEMS, UNAVAILABLE_HINT } from './navigation-items';
 import styles from './shell.module.css';
 import { UserMenu } from './user-menu';

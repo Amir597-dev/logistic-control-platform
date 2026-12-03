@@ -4,7 +4,8 @@
 //
 //  1. A module may import another module only through that module's index.ts.
 //  2. The audit module depends on no business module.
-//  3. Route files (*.routes.ts) do not access the database directly.
+//  3. Route files (*.routes.ts) do not access the database directly, and only
+//     src/lib/prisma.ts imports the generated Prisma client.
 //  4. No circular imports inside the API (type-only imports are ignored,
 //     because they are erased at compile time).
 //  5. The web app never imports API code; shared packages never import apps.
@@ -20,7 +21,7 @@ function listSources(dir) {
   const out = [];
   for (const entry of readdirSync(dir)) {
     const full = path.join(dir, entry);
-    if (entry === 'node_modules' || entry === 'dist' || entry === '.next') continue;
+    if (['node_modules', 'dist', '.next', 'generated'].includes(entry)) continue;
     if (statSync(full).isDirectory()) out.push(...listSources(full));
     else if (/\.(ts|tsx)$/.test(entry) && !entry.endsWith('.d.ts')) out.push(full);
   }
@@ -71,10 +72,13 @@ for (const file of apiFiles) {
   for (const { specifier, typeOnly } of importsOf(file)) {
     if (
       file.endsWith('.routes.ts') &&
-      (specifier === '@prisma/client' || /lib\/prisma(\.js)?$/.test(specifier))
+      (/^@prisma\//.test(specifier) || /(lib|generated)\/prisma/.test(specifier))
     ) {
       if (!typeOnly)
         violations.push(`${rel(file)}: route files must not access the database (${specifier})`);
+    }
+    if (/generated\/prisma/.test(specifier) && rel(file) !== 'apps/api/src/lib/prisma.ts') {
+      violations.push(`${rel(file)}: import Prisma from src/lib/prisma.ts, not ${specifier}`);
     }
     const target = resolveRelative(file, specifier);
     if (!target) continue;

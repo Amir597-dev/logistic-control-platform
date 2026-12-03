@@ -18,6 +18,8 @@ export default tseslint.config(
       '**/next-env.d.ts',
       'storage/**',
       'backups/**',
+      'apps/api/storage/**',
+      'apps/api/src/generated/**',
     ],
   },
   js.configs.recommended,

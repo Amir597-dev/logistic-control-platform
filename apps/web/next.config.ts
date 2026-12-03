@@ -23,12 +23,14 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.resolve(process.cwd(), '../..'),
   poweredByHeader: false,
   reactStrictMode: true,
-  async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+  headers() {
+    return Promise.resolve([{ source: '/:path*', headers: securityHeaders }]);
   },
-  async rewrites() {
-    if (process.env.NODE_ENV === 'production') return [];
-    return [{ source: '/api/:path*', destination: `${apiInternalUrl}/api/:path*` }];
+  rewrites() {
+    if (process.env.NODE_ENV === 'production') return Promise.resolve([]);
+    return Promise.resolve([
+      { source: '/api/:path*', destination: `${apiInternalUrl}/api/:path*` },
+    ]);
   },
 };
 

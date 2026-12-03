@@ -10,7 +10,7 @@ RUN corepack enable
 WORKDIR /repo
 
 FROM base AS build
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/configuration/package.json packages/configuration/
 COPY packages/contracts/package.json packages/contracts/
 COPY apps/web/package.json apps/web/

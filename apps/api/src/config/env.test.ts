@@ -29,6 +29,8 @@ describe('loadConfig', () => {
     expect(config.storage.maxUploadBytes).toBe(10 * 1024 * 1024);
     expect(config.modules.enabled).toEqual(['identity']);
     expect(config.http.webOrigins).toEqual(['http://localhost:3000']);
+    expect(config.database.poolMax).toBe(10);
+    expect(config.database.poolTimeoutMs).toBe(10_000);
   });
 
   it('always enables the identity module and de-duplicates modules', () => {

@@ -10,13 +10,20 @@
 //     When generating a new migration, remove any statement Prisma emits that
 //     would drop them (see docs/database.md).
 
+// Prisma 7: TypeScript client generated into src/generated/prisma (not committed;
+// produced by `prisma generate`, which build, typecheck and test scripts run).
+// The API connects through the node-postgres driver adapter (src/lib/prisma.ts);
+// the database URL for the CLI comes from prisma.config.ts.
 generator client {
-  provider = "prisma-client-js"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  runtime             = "nodejs"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 enum UserStatus {

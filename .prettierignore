@@ -4,5 +4,7 @@ dist
 coverage
 pnpm-lock.yaml
 apps/api/prisma/migrations/**/migration.sql
-storage
-backups
+/storage
+/backups
+/apps/api/storage
+/apps/api/src/generated
