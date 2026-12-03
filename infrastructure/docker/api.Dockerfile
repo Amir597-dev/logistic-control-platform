@@ -35,7 +35,11 @@ RUN pnpm --filter @lcs/contracts build \
  && pnpm --filter @lcs/api deploy --legacy --prod /out
 
 FROM ${NODE_IMAGE} AS runtime
+# Debian security fixes released after the Node base image was published are
+# applied here, so the shipped image carries no known fixable OS vulnerability.
+# CI rebuilds this stage without cache on every run (see no-cache-filters).
 RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends openssl ca-certificates tini \
  && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production

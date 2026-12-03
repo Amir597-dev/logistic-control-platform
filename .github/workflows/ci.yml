@@ -130,6 +130,9 @@ jobs:
           load: true
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
+          # Always rebuild the final stage so new Debian security fixes are
+          # picked up even when nothing in the repository changed.
+          no-cache-filters: runtime
       - name: Build web image
         uses: docker/build-push-action@v6
         with:
@@ -139,6 +142,9 @@ jobs:
           load: true
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
+          # Always rebuild the final stage so new Debian security fixes are
+          # picked up even when nothing in the repository changed.
+          no-cache-filters: runtime
       # Pinned to a commit, not a tag: in March 2026 an attacker rewrote most
       # trivy-action tags to malware (GHSA-69fq-xp46-6x23). A commit SHA cannot
       # be moved. ed142fd... is release v0.36.0.
