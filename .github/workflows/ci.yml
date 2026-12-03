@@ -94,10 +94,11 @@ jobs:
         with:
           fetch-depth: 0
       - uses: pnpm/action-setup@v4
+      # No `cache: pnpm` here: this job installs nothing (pnpm audit reads the
+      # lockfile), so there is no pnpm store to cache and the cache step fails.
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: pnpm
       - name: Audit production dependencies (high and critical block the build)
         run: pnpm audit --prod --audit-level high
       - name: Scan the repository history for committed secrets
@@ -138,15 +139,18 @@ jobs:
           load: true
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
+      # Pinned to a commit, not a tag: in March 2026 an attacker rewrote most
+      # trivy-action tags to malware (GHSA-69fq-xp46-6x23). A commit SHA cannot
+      # be moved. ed142fd... is release v0.36.0.
       - name: Scan API image
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: lcs-api:ci
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: '1'
       - name: Scan web image
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: lcs-web:ci
           severity: CRITICAL,HIGH
