@@ -11,8 +11,13 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends openssl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
-RUN corepack enable
 WORKDIR /repo
+# Node 25+ no longer ships Corepack, so pnpm is installed with npm at the exact
+# version pinned in package.json `packageManager` (single source of truth).
+COPY package.json ./
+RUN npm install --global --no-fund --no-audit \
+      "$(node -p "require('./package.json').packageManager")" \
+ && pnpm --version
 
 FROM base AS build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./

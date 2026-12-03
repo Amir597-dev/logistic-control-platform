@@ -19,14 +19,14 @@ deploy as separate containers, one PostgreSQL database and private document stor
 
 ## Prerequisites
 
-- Node.js 26.9.0 LTS (`.nvmrc`) with Corepack enabled: `corepack enable`
-- pnpm 10 (installed by Corepack from `packageManager`)
+- Node.js 26.9.0 LTS (`.nvmrc`)
+- pnpm 10.12.1, the version in `packageManager`: `npm install --global pnpm@10.12.1`
+  (Node 25 and later no longer include Corepack)
 - Docker Desktop (PostgreSQL for development)
 
 ## First-time setup
 
 ```bash
-corepack enable
 pnpm install                        # creates pnpm-lock.yaml on first run: commit it
 
 cp .env.example .env                # Docker Compose passwords
