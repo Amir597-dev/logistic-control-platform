@@ -4,8 +4,15 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useState } from 'react';
 
-import { BellIcon, ChevronDownIcon, CloseIcon, MenuIcon, SearchIcon } from '../icons';
-import { isActivePath, NAVIGATION_ITEMS, UNAVAILABLE_HINT } from './navigation-items';
+import { useSession } from '../../lib/session/session-provider';
+import { BellIcon, CloseIcon, MenuIcon, SearchIcon } from '../icons';
+import { CreateMenu } from './create-menu';
+import {
+  isActivePath,
+  NAVIGATION_ITEMS,
+  navigationState,
+  UNAVAILABLE_HINT,
+} from './navigation-items';
 import styles from './shell.module.css';
 import { UserMenu } from './user-menu';
 
@@ -18,12 +25,13 @@ interface AppHeaderProps {
 }
 
 /**
- * Top bar from the templates. The user menu (sign out) is live; search,
- * Create and notifications are shown for layout only and are connected as
- * the related modules are delivered.
+ * Top bar from the templates. The user menu (sign out) and the Create menu
+ * are live; search and notifications are shown for layout only and are
+ * connected as the related modules are delivered.
  */
 export function AppHeader({ displayName, username, departmentName, todayLabel }: AppHeaderProps) {
   const pathname = usePathname();
+  const session = useSession();
   const menuId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -76,15 +84,7 @@ export function AppHeader({ displayName, username, departmentName, todayLabel }:
         </div>
 
         <div className={styles.headerActions}>
-          <button
-            type="button"
-            className={styles.createButton}
-            aria-disabled="true"
-            title={UNAVAILABLE_HINT}
-          >
-            Create
-            <ChevronDownIcon size={16} />
-          </button>
+          <CreateMenu />
 
           <button
             type="button"
@@ -113,7 +113,9 @@ export function AppHeader({ displayName, username, departmentName, todayLabel }:
       {menuOpen ? (
         <nav id={menuId} className={styles.drawer} aria-label="Main menu">
           {NAVIGATION_ITEMS.map((item) => {
-            if (!item.available) {
+            const state = navigationState(item, session);
+            if (state === 'hidden') return null;
+            if (state === 'unavailable') {
               return (
                 <span
                   key={item.href}

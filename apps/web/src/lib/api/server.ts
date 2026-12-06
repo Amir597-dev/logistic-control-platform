@@ -2,6 +2,7 @@ import 'server-only';
 
 import { type AuthSession, AuthSessionSchema, dataEnvelope, HEADERS } from '@lcs/contracts';
 import { cookies, headers } from 'next/headers';
+import { cache } from 'react';
 
 import { serverEnv } from '../env.server';
 
@@ -13,7 +14,10 @@ const SessionResponseSchema = dataEnvelope(AuthSessionSchema);
  * signed in or the session has ended. The client IP and user agent are
  * forwarded so the API's audit trail records the real browser.
  */
-export async function getServerSession(): Promise<AuthSession | null> {
+export const getServerSession = cache(fetchServerSession);
+
+/** Memoised per request by `cache`, so nested layouts and pages ask the API once. */
+async function fetchServerSession(): Promise<AuthSession | null> {
   const cookieStore = await cookies();
   const cookieHeader = cookieStore.toString();
   if (cookieHeader.length === 0) return null;

@@ -14,10 +14,10 @@ interface PermissionDefinition {
  * receives the permissions of their department. Codes are explicit, so
  * administration and finance privileges never depend on a department's name.
  *
- * Each implementation phase adds the codes for the module it delivers. This
- * Phase 2 baseline only contains codes for capabilities that exist now or are
- * delivered next in Phase 3 (identity administration). Codes are synchronised
- * into the `permissions` table on every deployment.
+ * Each implementation phase adds the codes for the module it delivers. Codes
+ * are synchronised into the `permissions` table on every deployment; codes
+ * that are new in a release are granted to the Admin department only, and
+ * administrators grant them to other departments on the User Role screen.
  *
  * Code format: lowercase dotted `resource.action`, enforced by a database
  * check constraint.
@@ -46,6 +46,60 @@ export const PERMISSION_CATALOGUE = {
   'audit.view': {
     module: 'identity',
     description: 'Search audit events',
+  },
+
+  // Phase 3 - master data (client "New" and "Setup" menus).
+  'company.view': {
+    module: 'master-data',
+    description: 'View the company profile and bank accounts (account numbers masked)',
+  },
+  'company.manage': {
+    module: 'master-data',
+    description: 'Edit the company profile and bank accounts',
+  },
+  'customers.view': {
+    module: 'master-data',
+    description: 'View customers',
+  },
+  'customers.manage': {
+    module: 'master-data',
+    description: 'Create, update, archive and restore customers',
+  },
+  'employees.view': {
+    module: 'master-data',
+    description: 'View employees (salary hidden)',
+  },
+  'employees.manage': {
+    module: 'master-data',
+    description: 'Create, update, archive and restore employees',
+  },
+  'employees.salary': {
+    module: 'master-data',
+    description: 'View and change employee salaries',
+  },
+  'agents.view': {
+    module: 'master-data',
+    description: 'View agents',
+  },
+  'agents.manage': {
+    module: 'master-data',
+    description: 'Create, update, archive and restore agents',
+  },
+  'expense-types.view': {
+    module: 'master-data',
+    description: 'View expense types',
+  },
+  'expense-types.manage': {
+    module: 'master-data',
+    description: 'Create, update, archive and restore expense types',
+  },
+  'exchange-rates.view': {
+    module: 'master-data',
+    description: 'View exchange rates and their history',
+  },
+  'exchange-rates.manage': {
+    module: 'master-data',
+    description: 'Record new ETB and DJF exchange rates',
   },
 } as const satisfies Record<string, PermissionDefinition>;
 

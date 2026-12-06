@@ -1,0 +1,912 @@
+/* Record management screens: section tabs, entry form, list toolbar, table, pagination. */
+
+.sectionHeader {
+  margin-bottom: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.sectionTitleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.sectionSubtitle {
+  margin-top: var(--space-1);
+  color: var(--gray-600);
+  font-size: 17px;
+}
+
+.addButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.tabs {
+  display: flex;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--border-color);
+  overflow-x: auto;
+}
+
+.tab {
+  min-height: 44px;
+  padding: 10px 14px;
+  color: var(--gray-700);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+  display: inline-flex;
+  align-items: center;
+}
+
+.tab:hover {
+  color: var(--primary-600);
+}
+
+.tabActive {
+  color: var(--primary-600);
+  font-weight: 600;
+  border-bottom-color: var(--primary-500);
+}
+
+.workspace {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.formPanel {
+  padding: var(--space-5);
+}
+
+.formHeader {
+  margin-bottom: var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.formTitle {
+  margin: 0;
+  color: var(--navy-950);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* The title receives focus when the form opens; the ring would only distract. */
+.formTitle:focus {
+  box-shadow: none;
+}
+
+.closeButton {
+  width: 40px;
+  height: 40px;
+  margin-left: auto;
+  padding: 0;
+  color: var(--gray-600);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.closeButton:hover:not(:disabled) {
+  color: var(--navy-950);
+  background: var(--gray-100);
+}
+
+.formNotice {
+  margin-top: var(--space-4);
+}
+
+/* A line of context under a form's title. */
+.formLead {
+  margin-bottom: var(--space-4);
+}
+
+/* A form opened inside a panel (bank accounts on the Company page). */
+.inlineForm {
+  margin-bottom: var(--space-5);
+  padding: var(--space-4);
+  background: var(--gray-50);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.formMeta {
+  color: var(--gray-600);
+  font-size: 14px;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-5);
+}
+
+.fieldWide {
+  grid-column: 1 / -1;
+}
+
+.field .form-control,
+.field :global(.form-control) {
+  min-height: 44px;
+  padding: 9px 12px;
+  font-size: 15px;
+}
+
+.field textarea:global(.form-control) {
+  min-height: 88px;
+  resize: vertical;
+}
+
+.fieldInvalid :global(.form-control) {
+  border-color: var(--danger-text);
+}
+
+.required {
+  color: var(--danger-text);
+  margin-left: 2px;
+}
+
+.hint {
+  margin-top: 6px;
+  color: var(--gray-600);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.inlineGroup {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.checkboxRow {
+  min-height: 44px;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.checkboxRow input {
+  width: 18px;
+  height: 18px;
+}
+
+.actions {
+  margin-top: var(--space-5);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.buttonDanger {
+  color: var(--danger-text);
+  background: var(--white);
+  border-color: var(--danger-text);
+}
+
+.buttonDanger:hover:not(:disabled) {
+  background: var(--danger-bg);
+}
+
+.buttonQuiet {
+  color: var(--gray-700);
+  background: var(--white);
+  border-color: var(--gray-300);
+}
+
+.buttonQuiet:hover:not(:disabled) {
+  background: var(--gray-100);
+}
+
+.buttonSmall {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 14px;
+}
+
+/* Notices */
+.notice {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.noticeSuccess {
+  color: var(--completed-text);
+  background: var(--completed-bg);
+}
+
+.noticeError {
+  color: var(--danger-text);
+  background: var(--danger-bg);
+}
+
+.noticeInfo {
+  color: var(--processing-text);
+  background: var(--processing-bg);
+}
+
+/* List */
+.listPanel {
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+.listSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.listHeading {
+  margin-top: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.listTitle {
+  margin: 0;
+  color: var(--navy-950);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.listCount {
+  color: var(--gray-600);
+  font-size: 15px;
+}
+
+/* The table sits in a bordered card, as in the template. */
+.tablePanel {
+  padding: 0;
+  overflow: hidden;
+}
+
+.tablePanel :global(.data-table) th {
+  border-radius: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.toolbarArea {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Filters and date-range buttons, as tall as the search box. */
+.toolbarButton {
+  min-height: 44px;
+  padding: 8px 14px;
+  color: var(--navy-800);
+  background: var(--white);
+  border-color: var(--gray-300);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.toolbarButton:hover {
+  background: var(--gray-100);
+}
+
+.filterBadge {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  color: var(--white);
+  background: var(--primary-500);
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Applied filters */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.chip {
+  min-height: 34px;
+  padding: 4px 6px 4px 12px;
+  color: var(--navy-800);
+  background: var(--primary-50);
+  border: 1px solid var(--primary-100);
+  border-radius: 17px;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.chipRemove {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--navy-800);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chipRemove:hover {
+  background: var(--primary-100);
+}
+
+.clearAll {
+  min-height: 34px;
+  padding: 4px 8px;
+  color: var(--primary-600);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.clearAll:hover {
+  text-decoration: underline;
+}
+
+/* Filters panel */
+.filterDialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(720px, calc(100dvh - 48px));
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.filterDialog::backdrop {
+  background: rgba(7, 21, 47, 0.45);
+}
+
+.filterForm {
+  max-height: inherit;
+  display: flex;
+  flex-direction: column;
+}
+
+.filterHeader {
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--gray-200);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.filterBody {
+  padding: var(--space-5);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.filterGroup {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.filterGroup + .filterGroup {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--gray-200);
+}
+
+.filterLegend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  color: var(--navy-950);
+  font-size: 15px;
+  font-weight: 700;
+  display: block;
+}
+
+.filterOptions {
+  margin-top: var(--space-2);
+  display: flex;
+  flex-direction: column;
+}
+
+.filterFooter {
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--gray-200);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+/* Date range */
+.dateRange {
+  position: relative;
+}
+
+.datePanel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  background: var(--white);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  --rdp-accent-color: var(--primary-500);
+  --rdp-accent-background-color: var(--primary-100);
+  --rdp-range_middle-background-color: var(--primary-50);
+  --rdp-range_start-date-background-color: var(--primary-500);
+  --rdp-range_end-date-background-color: var(--primary-500);
+  --rdp-today-color: var(--primary-600);
+}
+
+.dateSummary {
+  margin-top: var(--space-2);
+  color: var(--gray-600);
+  font-size: 14px;
+}
+
+.dateActions {
+  margin-top: var(--space-3);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.searchBox {
+  min-width: 240px;
+  max-width: 560px;
+  flex: 1;
+  position: relative;
+}
+
+.searchBox svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  color: var(--gray-500);
+  transform: translateY(-50%);
+}
+
+.searchBox input {
+  min-height: 40px;
+  padding: 8px 12px 8px 38px;
+  font-size: 15px;
+}
+
+.select {
+  width: auto;
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 15px;
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.sortButton {
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sortIndicator {
+  color: var(--primary-600);
+  font-size: 11px;
+}
+
+.clickableRow {
+  cursor: pointer;
+}
+
+/* The record's name: the keyboard way to open a row. */
+.rowLink {
+  padding: 0;
+  color: var(--navy-950);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rowLink:hover {
+  color: var(--primary-600);
+  text-decoration: underline;
+}
+
+.rowLink[aria-current='true'] {
+  color: var(--primary-600);
+  font-weight: 700;
+}
+
+.actionsCell {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rowMenuButton {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: var(--navy-800);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rowMenuButton:hover,
+.rowMenuButton[aria-expanded='true'] {
+  background: var(--gray-100);
+}
+
+.rowMenu {
+  position: fixed;
+  z-index: 50;
+  padding: 6px;
+  background: var(--white);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+}
+
+.rowMenuItem {
+  min-height: 40px;
+  padding: 8px 12px;
+  color: var(--navy-800);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rowMenuItem:hover,
+.rowMenuItem:focus-visible {
+  background: var(--primary-50);
+}
+
+.rowMenuItemDanger {
+  color: var(--danger-text);
+}
+
+.rowMenuItemDanger:hover,
+.rowMenuItemDanger:focus-visible {
+  background: var(--danger-bg);
+}
+
+/* Cards (phones) */
+.cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border-color);
+}
+
+.card {
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.cardSelected {
+  box-shadow: inset 3px 0 var(--primary-500);
+  padding-left: var(--space-3);
+  background: var(--primary-50);
+}
+
+.cardLeading {
+  padding-top: 2px;
+  color: var(--navy-800);
+}
+
+.cardBody {
+  min-width: 0;
+  flex: 1;
+}
+
+.cardTitle {
+  color: var(--primary-600);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.cardTitle .rowLink {
+  color: var(--primary-600);
+  font-weight: 700;
+}
+
+.cardLines {
+  margin: var(--space-2) 0 0;
+  display: grid;
+  gap: 6px;
+}
+
+.cardLine {
+  color: var(--navy-800);
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cardLine dt {
+  color: var(--gray-600);
+  display: inline-flex;
+}
+
+.cardLine dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cardSide {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.loadMore {
+  color: var(--gray-600);
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.numeric {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--gray-500);
+}
+
+.empty {
+  padding: var(--space-8) var(--space-4);
+  color: var(--gray-600);
+  text-align: center;
+}
+
+.pagination {
+  color: var(--gray-600);
+  font-size: 15px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.paginationControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.pageSize {
+  min-width: 140px;
+}
+
+.pageButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pageButton {
+  min-width: 40px;
+  height: 40px;
+  padding: 0 10px;
+  color: var(--navy-800);
+  background: var(--white);
+  border: 1px solid var(--gray-300);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pageButton:hover:not(:disabled) {
+  background: var(--gray-100);
+}
+
+.pageButton:disabled {
+  color: var(--gray-400);
+  cursor: not-allowed;
+}
+
+.pageButtonCurrent,
+.pageButtonCurrent:hover:not(:disabled) {
+  color: var(--white);
+  background: var(--primary-500);
+  border-color: var(--primary-500);
+}
+
+.pageGap {
+  min-width: 24px;
+  color: var(--gray-600);
+  text-align: center;
+}
+
+/* Confirmation dialog */
+.dialog {
+  width: min(480px, calc(100vw - 32px));
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.dialog::backdrop {
+  background: rgba(7, 21, 47, 0.45);
+}
+
+.dialogBody {
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.dialogTitle {
+  margin: 0;
+  color: var(--navy-950);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.dialogActions {
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--gray-200);
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+@media (max-width: 1199px) {
+  .formGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .formGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .actions :global(.button) {
+    flex: 1 1 auto;
+  }
+
+  .searchBox {
+    min-width: 0;
+  }
+
+  /* The Filters panel fills the screen on phones. */
+  .filterDialog {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .filterForm {
+    height: 100%;
+  }
+
+  .filterBody {
+    flex: 1;
+  }
+
+  .dateRange {
+    width: 100%;
+  }
+
+  .dateRange > .toolbarButton {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .datePanel {
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .dateActions {
+    width: 100%;
+  }
+
+  /* As in the template: the Add button spans the width under the title. */
+  .addButton {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .sectionSubtitle {
+    font-size: 15px;
+  }
+
+  .listTitle {
+    font-size: 22px;
+  }
+}

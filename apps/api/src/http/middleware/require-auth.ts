@@ -40,3 +40,21 @@ export function requirePermission(
     next();
   };
 }
+
+/**
+ * Allows the request when the user holds at least one of the listed
+ * permissions. Used for reference lists that several screens need, for
+ * example the department list on both the Department and Employee pages.
+ */
+export function requireAnyPermission(
+  first: PermissionCode,
+  ...rest: readonly PermissionCode[]
+): RequestHandler {
+  const accepted = [first, ...rest];
+  return (req, _res, next) => {
+    const auth = getAuth(req);
+    if (auth.user.mustChangePassword) throw errors.passwordChangeRequired();
+    if (!accepted.some((code) => auth.permissions.has(code))) throw errors.forbidden();
+    next();
+  };
+}

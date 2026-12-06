@@ -3,6 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { PermissionCode } from '@lcs/contracts';
 import type { Express } from 'express';
 import supertest from 'supertest';
 
@@ -14,6 +15,9 @@ import { createLogger } from '../../src/lib/logger.js';
 
 export const WEB_ORIGIN = 'http://localhost:3000';
 export const TEST_PASSWORD = 'Correct horse battery 9';
+
+/** Phase 3 routes live in the master-data module, which tests switch on explicitly. */
+export const WITH_MASTER_DATA = { ENABLED_MODULES: 'identity,master-data' } as const;
 
 /** Controllable clock for session expiry and lockout scenarios. */
 export class TestClock implements Clock {
@@ -93,6 +97,44 @@ export async function createUser(
     },
   });
   return { id: user.id, username, password };
+}
+
+/**
+ * Creates an active department holding exactly `permissions` and returns its
+ * code, for permission tests (a user receives their department's grants).
+ */
+export async function createDepartmentWith(
+  container: Container,
+  permissions: readonly PermissionCode[],
+): Promise<string> {
+  const code = `T_${randomUUID().slice(0, 8).toUpperCase()}`;
+  await container.prisma.department.create({
+    data: {
+      code,
+      name: `Test ${code}`,
+      permissions: { create: permissions.map((permissionCode) => ({ permissionCode })) },
+    },
+  });
+  return code;
+}
+
+export type ApiClient = Awaited<ReturnType<typeof apiAs>>;
+
+/**
+ * Signs in and returns request builders that always send the web Origin and,
+ * for state-changing methods, the CSRF token.
+ */
+export async function apiAs(app: Express, user: Pick<TestUser, 'username' | 'password'>) {
+  const { agent, csrfToken } = await signIn(app, user);
+  return {
+    get: (url: string) => agent.get(url).set('Origin', WEB_ORIGIN),
+    post: (url: string, body: object = {}) =>
+      agent.post(url).set('Origin', WEB_ORIGIN).set('X-CSRF-Token', csrfToken).send(body),
+    put: (url: string, body: object) =>
+      agent.put(url).set('Origin', WEB_ORIGIN).set('X-CSRF-Token', csrfToken).send(body),
+    patch: (url: string, body: object) =>
+      agent.patch(url).set('Origin', WEB_ORIGIN).set('X-CSRF-Token', csrfToken).send(body),
+  };
 }
 
 /** Signs in with a cookie-keeping agent and returns it with the CSRF token. */

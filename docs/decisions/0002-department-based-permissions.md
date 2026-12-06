@@ -34,7 +34,11 @@ read-only permissions.
   per-user exceptions become necessary, a later change can add user-level grants without
   altering existing data.
 - Phase 3 must prevent an administrator from removing the last department that can manage
-  users and permissions (lock-out protection).
+  users and permissions (lock-out protection). Implemented in
+  `apps/api/src/modules/identity/access-control.ts`: an advisory lock serialises every change
+  that can reduce administrative access, then at least one active user in an active department
+  must hold both `users.manage` and `department-permissions.manage`. See ADR 0005 for how a
+  user's department follows their employee.
 - The seeded Admin, Operation and Finance departments are system departments and can never
   be archived or deleted, and their codes cannot change (client confirmation 2026-12-02).
   Enforced by the database (migration `20261202180000_protect_seeded_departments`) and by

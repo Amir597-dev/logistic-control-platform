@@ -1,0 +1,47 @@
+.entityId {
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.details summary {
+  color: var(--primary-600);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.changes {
+  margin-top: var(--space-2);
+  font-size: 13px;
+  border-collapse: collapse;
+}
+
+.changes th,
+.changes td {
+  padding: 4px 8px;
+  border: 1px solid var(--gray-200);
+  text-align: left;
+  vertical-align: top;
+  word-break: break-word;
+}
+
+.meta {
+  margin: var(--space-2) 0 0;
+  font-size: 13px;
+  display: grid;
+  gap: 2px;
+}
+
+.meta div {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.meta dt {
+  color: var(--gray-600);
+  font-weight: 600;
+}
+
+.meta dd {
+  margin: 0;
+  word-break: break-all;
+}

@@ -1,5 +1,5 @@
-import { HEADERS } from '@lcs/contracts';
-import type { z } from 'zod';
+import { HEADERS, PaginationMetaSchema } from '@lcs/contracts';
+import { z } from 'zod';
 
 import { ApiError, NETWORK_ERROR_MESSAGE, toApiError } from './errors';
 
@@ -12,7 +12,7 @@ import { ApiError, NETWORK_ERROR_MESSAGE, toApiError } from './errors';
  *  - failures become ApiError; an expired session notifies listeners so the
  *    application can clear cached data and return to the login page.
  */
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export interface ApiRequestOptions<T> {
   readonly method?: Method;
@@ -37,6 +37,49 @@ export function onUnauthenticated(listener: (error: ApiError) => void): () => vo
 }
 
 export async function apiRequest<T>(path: string, options: ApiRequestOptions<T> = {}): Promise<T> {
+  const envelope = await send(path, options);
+  if (envelope === undefined) return undefined as T;
+  return options.schema ? options.schema.parse(envelope.data) : (envelope.data as T);
+}
+
+export interface PageResult<T> {
+  readonly items: readonly T[];
+  readonly page: number;
+  readonly pageSize: number;
+  readonly total: number;
+}
+
+/** GET of a paginated list: `{ data: [...], meta: { page, pageSize, total } }`. */
+export async function apiRequestPage<T>(
+  path: string,
+  options: { readonly schema: z.ZodType<T>; readonly signal?: AbortSignal },
+): Promise<PageResult<T>> {
+  const envelope = await send(path, { signal: options.signal });
+  const meta = PaginationMetaSchema.parse(envelope?.meta);
+  return {
+    items: z.array(options.schema).parse(envelope?.data),
+    page: meta.page,
+    pageSize: meta.pageSize,
+    total: meta.total,
+  };
+}
+
+/** Builds `?a=1&b=2` from defined, non-empty values. */
+export function queryString(
+  params: Readonly<Record<string, string | number | boolean | undefined>>,
+) {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') search.set(key, String(value));
+  }
+  const text = search.toString();
+  return text === '' ? '' : `?${text}`;
+}
+
+async function send(
+  path: string,
+  options: Omit<ApiRequestOptions<unknown>, 'schema'>,
+): Promise<{ data: unknown; meta: unknown } | undefined> {
   const method = options.method ?? 'GET';
   const headers = new Headers({ Accept: 'application/json' });
   if (options.body !== undefined) headers.set('Content-Type', 'application/json');
@@ -64,8 +107,6 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions<T> 
     }
     throw error;
   }
-  if (response.status === 204) return undefined as T;
-
-  const envelope = (await response.json()) as { data: unknown };
-  return options.schema ? options.schema.parse(envelope.data) : (envelope.data as T);
+  if (response.status === 204) return undefined;
+  return (await response.json()) as { data: unknown; meta: unknown };
 }

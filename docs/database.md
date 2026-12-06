@@ -42,7 +42,10 @@ Each migration that needs them adds them as SQL in section 4 of its `migration.s
 - check constraints (formats, positive amounts, consistent timestamps);
 - the append-only trigger and privilege revocation on `audit_events`;
 - the seeded-department protection (`departments_seeded_not_archived_chk` and the
-  `departments_protect_seeded` trigger).
+  `departments_protect_seeded` trigger);
+- Phase 3: normalised-name partial unique indexes, the record-code sequences, the
+  customer-initials-lock, system-expense-type, exchange-rate append-only and user/employee department
+  triggers (see the Phase 3 table below).
 
 **When generating a migration with `pnpm db:migrate:create`, read the generated SQL before
 applying it and delete any statement that drops these objects** (Prisma does not know about
@@ -80,3 +83,25 @@ on staging first.
 | `sessions`               | Server-side sessions (keyed token hash, idle/absolute expiry, revocation)           |
 | `login_throttles`        | Failed-login counters per account and per IP                                        |
 | `audit_events`           | Append-only audit trail                                                             |
+
+## Phase 3 tables (migration `20261203120000_master_data`)
+
+| Table                   | Purpose and database-level rules                                                                                                                                                                                                                                                                    |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `company_profile`       | The system owner's company. Single row (`singleton` check + unique index)                                                                                                                                                                                                                           |
+| `company_bank_accounts` | Account number and SWIFT format checks; one active primary (partial unique index); active numbers unique; archived accounts cannot be primary                                                                                                                                                       |
+| `customers`             | Code `CUS-00001` from `customers_code_seq`; active company names unique ignoring case and repeated spaces; File Number initials `^[A-Z]{2,5}$`, unique across all customers (`customers_initials_key`), and refused changes once `initials_locked_at` is set (trigger `customers_protect_initials`) |
+| `employees`             | Code `EMP-00001`; department FK; salary amount and currency both set or both empty, never negative                                                                                                                                                                                                  |
+| `agents`                | Code `AGT-00001`; active names unique ignoring case and repeated spaces                                                                                                                                                                                                                             |
+| `expense_types`         | Code `EXP-00001`; `default_value_usd ≥ 0`; four system types (`system_key`) cannot be archived or have their key changed (trigger `expense_types_protect_system`)                                                                                                                                   |
+| `exchange_rates`        | ETB/DJF units per 1 USD (`NUMERIC(19,8)`, > 0); append-only: UPDATE, DELETE and TRUNCATE are refused by triggers                                                                                                                                                                                    |
+| `users.employee_id`     | Unique link to the employee. Deferred constraint triggers on `users` and `employees` require, at commit, that a linked user's department equals the employee's                                                                                                                                      |
+
+Record codes come from sequences and are never reused, including after archiving. Customer,
+agent and expense-type duplicate checks use the expression
+`lower(regexp_replace(name, '\s+', ' ', 'g'))`, the same as `findActiveByNormalizedName` in the
+API, so the friendly API message and the database index agree.
+
+`pnpm db:sync` also seeds the system expense types (File Cost, Service Charge, Delivery Order,
+No9 Approved) by `system_key`; it stops with a clear error if an active, unrelated type already
+uses one of those names.

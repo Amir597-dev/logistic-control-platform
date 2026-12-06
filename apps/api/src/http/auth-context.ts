@@ -36,6 +36,25 @@ export function requestMeta(req: Request): RequestMeta {
   };
 }
 
+/**
+ * Who performs a business command and from which request: passed from
+ * controllers to services so every change is audited with its actor.
+ */
+export interface CommandContext {
+  readonly actor: { readonly id: string; readonly username: string };
+  readonly request: RequestMeta;
+  readonly permissions: ReadonlySet<PermissionCode>;
+}
+
+export function commandContext(req: Request): CommandContext {
+  const auth = getAuth(req);
+  return {
+    actor: { id: auth.user.id, username: auth.user.username },
+    request: requestMeta(req),
+    permissions: auth.permissions,
+  };
+}
+
 /** Returns the authenticated principal or fails with 401. */
 export function getAuth(req: Request): AuthContext {
   if (!req.auth) {

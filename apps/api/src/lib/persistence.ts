@@ -1,0 +1,124 @@
+import { errors } from './errors.js';
+import { type DbClient, Prisma } from './prisma.js';
+
+/**
+ * Small persistence helpers shared by the domain services. They encode the
+ * rules in docs/database.md: optimistic concurrency through `version`, and
+ * unique constraints that answer with a field-level CONFLICT.
+ */
+
+/**
+ * After an `updateMany({ where: { id, version } })`, distinguishes a stale
+ * version (409 VERSION_CONFLICT) from a record that does not exist (404).
+ */
+export async function assertVersionedUpdate(
+  updatedCount: number,
+  exists: () => Promise<boolean>,
+): Promise<void> {
+  if (updatedCount === 1) return;
+  if (await exists()) throw errors.versionConflict();
+  throw errors.notFound();
+}
+
+/** Compares the version the client read with the stored one before a multi-step change. */
+export function assertVersion(stored: number, expected: number): void {
+  if (stored !== expected) throw errors.versionConflict();
+}
+
+/**
+ * Runs an `update({ where: { id, version } })` on a record the transaction
+ * has already read. If it no longer matches, a concurrent request changed it
+ * in between (P2025), which is a version conflict, not a missing record.
+ */
+export async function updateVersioned<T>(operation: () => Promise<T>): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+      throw errors.versionConflict();
+    }
+    throw error;
+  }
+}
+
+export function isUniqueViolation(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+}
+
+/**
+ * Runs `operation`; a unique-constraint violation (a concurrent request won
+ * the race past the service's own duplicate check) becomes the same
+ * field-level conflict the check would have produced.
+ */
+export async function mapUniqueViolation<T>(
+  operation: () => Promise<T>,
+  message: string,
+  fields: Readonly<Record<string, string>>,
+): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    if (isUniqueViolation(error)) throw errors.conflict(message, fields);
+    throw error;
+  }
+}
+
+/** NUMERIC(19,4) money at database precision, e.g. "1250.5000". */
+export function moneyToString(value: Prisma.Decimal): string {
+  return value.toFixed(4);
+}
+
+/** NUMERIC(19,8) exchange rate at database precision, e.g. "155.25000000". */
+export function rateToString(value: Prisma.Decimal): string {
+  return value.toFixed(8);
+}
+
+/**
+ * Case-insensitive substring filter for list search. Prisma passes `contains`
+ * to PostgreSQL ILIKE unescaped, so `%`, `_` and `\` typed by a user would act
+ * as wildcards (a search for "%" would match every row); they are escaped
+ * with PostgreSQL's default LIKE escape character, the backslash.
+ */
+export function containsText(search: string) {
+  return { contains: search.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' as const };
+}
+
+/** `where` fragment for the `active` / `archived` / `all` list filter of archivable records. */
+export function archiveStatusWhere(status: 'active' | 'archived' | 'all'): {
+  archivedAt?: null | { not: null };
+} {
+  if (status === 'active') return { archivedAt: null };
+  if (status === 'archived') return { archivedAt: { not: null } };
+  return {};
+}
+
+/** Tables whose active names are unique ignoring case and spacing (see the master-data migration). */
+const NORMALIZED_NAME_COLUMNS = {
+  customers: 'company_name',
+  agents: 'name',
+  expense_types: 'name',
+} as const;
+
+/**
+ * Finds an active row whose name equals `name` ignoring case and runs of
+ * whitespace. Uses the exact expression of the partial unique index, so the
+ * check and the constraint can never disagree.
+ */
+export async function findActiveByNormalizedName(
+  tx: DbClient,
+  table: keyof typeof NORMALIZED_NAME_COLUMNS,
+  name: string,
+  exceptId: string | undefined,
+): Promise<{ id: string; code: string } | undefined> {
+  const tableSql = Prisma.raw(`"${table}"`);
+  const columnSql = Prisma.raw(`"${NORMALIZED_NAME_COLUMNS[table]}"`);
+  const rows = await tx.$queryRaw<{ id: string; code: string }[]>`
+    SELECT "id"::text AS "id", "code"
+    FROM ${tableSql}
+    WHERE "archived_at" IS NULL
+      AND lower(regexp_replace(${columnSql}, '\\s+', ' ', 'g'))
+        = lower(regexp_replace(${name}, '\\s+', ' ', 'g'))
+      AND (${exceptId ?? null}::uuid IS NULL OR "id" <> ${exceptId ?? null}::uuid)
+    LIMIT 1`;
+  return rows[0];
+}

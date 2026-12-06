@@ -4,6 +4,7 @@ import type { PrismaClient } from '../lib/prisma.js';
 import type { AuditService } from '../modules/audit/index.js';
 import { checkPasswordPolicy, type PasswordHasher } from '../modules/identity/index.js';
 import { ADMIN_DEPARTMENT_CODE } from './reference-data.js';
+import { OPERATOR_TRANSACTION_OPTIONS } from './transaction-options.js';
 
 export interface BootstrapAdminInput {
   readonly username: string;
@@ -87,5 +88,5 @@ export async function bootstrapAdmin(
       tx,
     );
     return { status: 'created', userId: user.id } as const;
-  });
+  }, OPERATOR_TRANSACTION_OPTIONS);
 }

@@ -1,9 +1,10 @@
+import type { ModuleId } from '@lcs/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { buildOpenApiDocument } from './document.js';
 
-describe('buildOpenApiDocument', () => {
-  const document = buildOpenApiDocument({
+function build(enabled: readonly ModuleId[]) {
+  return buildOpenApiDocument({
     release: 'test',
     session: {
       secret: 's'.repeat(32),
@@ -12,23 +13,55 @@ describe('buildOpenApiDocument', () => {
       cookieName: 'lcs_session',
       cookieSecure: false,
     },
+    modules: { enabled },
+  });
+}
+
+const paths = (document: Record<string, unknown>) => Object.keys(document.paths as object);
+
+describe('buildOpenApiDocument', () => {
+  const document = build(['identity', 'master-data']);
+
+  it('documents the Phase 2 and Phase 3 endpoints', () => {
+    expect(paths(document)).toEqual(
+      expect.arrayContaining([
+        '/auth/change-password',
+        '/auth/login',
+        '/auth/logout',
+        '/auth/me',
+        '/health/live',
+        '/health/ready',
+        '/departments',
+        '/departments/{id}/permissions',
+        '/department-permissions',
+        '/users',
+        '/users/linkable-employees',
+        '/users/{id}/reset-password',
+        '/audit-events',
+        '/company',
+        '/company/bank-accounts/{id}/archive',
+        '/customers',
+        '/customers/{id}/restore',
+        '/employees/{id}',
+        '/agents',
+        '/expense-types/{id}/archive',
+        '/exchange-rates',
+        '/exchange-rates/current',
+      ]),
+    );
   });
 
-  it('documents every Phase 2 endpoint', () => {
-    expect(Object.keys(document.paths as object).sort()).toEqual([
-      '/auth/change-password',
-      '/auth/login',
-      '/auth/logout',
-      '/auth/me',
-      '/health/live',
-      '/health/ready',
-    ]);
+  it('leaves out the paths of a module that is switched off', () => {
+    const identityOnly = paths(build(['identity']));
+    expect(identityOnly).toContain('/users');
+    expect(identityOnly.some((path) => path.startsWith('/customers'))).toBe(false);
   });
 
-  it('derives request schemas from the shared contracts', () => {
+  it('derives request schemas from the shared contracts and states the permission', () => {
     const serialized = JSON.stringify(document);
     expect(serialized).toContain('"additionalProperties":false');
     expect(serialized).toContain('"minLength":12');
+    expect(serialized).toContain('Requires `customers.manage`.');
     expect(serialized).not.toContain('$schema');
   });
 });

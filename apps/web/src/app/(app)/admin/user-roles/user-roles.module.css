@@ -1,0 +1,72 @@
+/* User Role permission matrix: permissions down, departments across. */
+
+.matrix th,
+.matrix td {
+  vertical-align: middle;
+}
+
+.departmentHeader {
+  min-width: 120px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.unsaved {
+  color: var(--warning-text);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.groupRow th {
+  padding-top: var(--space-4);
+  color: var(--navy-950);
+  background: var(--gray-100);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.moduleOff {
+  color: var(--gray-600);
+  font-weight: 500;
+  text-transform: none;
+}
+
+.permissionCell {
+  min-width: 260px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.permissionDescription {
+  display: block;
+}
+
+.permissionCode {
+  margin-top: 2px;
+  display: block;
+  color: var(--gray-500);
+  font-size: 12px;
+}
+
+.checkCell {
+  text-align: center;
+}
+
+.checkCell input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+}
+
+.checkCell input[type='checkbox']:disabled {
+  cursor: default;
+}
+
+.footerActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}

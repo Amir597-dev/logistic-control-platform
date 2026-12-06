@@ -3,16 +3,25 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-import { isActivePath, NAVIGATION_ITEMS, UNAVAILABLE_HINT } from './navigation-items';
+import { useSession } from '../../lib/session/session-provider';
+import {
+  isActivePath,
+  NAVIGATION_ITEMS,
+  navigationState,
+  UNAVAILABLE_HINT,
+} from './navigation-items';
 import styles from './shell.module.css';
 
 /** Desktop and tablet section navigation (hidden on mobile). */
 export function MainNavigation() {
   const pathname = usePathname();
+  const session = useSession();
   return (
     <nav className="app-navigation desktop-navigation" aria-label="Main">
       {NAVIGATION_ITEMS.map((item) => {
-        if (!item.available) {
+        const state = navigationState(item, session);
+        if (state === 'hidden') return null;
+        if (state === 'unavailable') {
           return (
             <span
               key={item.href}

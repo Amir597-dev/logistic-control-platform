@@ -9,7 +9,8 @@ import { AuditService } from '../../src/modules/audit/index.js';
  * Prepares the integration-test database once per run:
  *  1. applies all migrations as the migration owner role;
  *  2. empties every table except the append-only audit trail;
- *  3. synchronises reference data (permissions, seeded departments).
+ *  3. synchronises reference data (permissions, seeded departments, system
+ *     expense types).
  *
  * As a safeguard the database name must end in `_test`, so a misconfigured
  * environment can never truncate a development or production database.
@@ -33,9 +34,20 @@ export default async function setup(): Promise<void> {
 
   const owner = createPrismaClient({ url: ownerUrl, poolMax: 2 });
   try {
-    await owner.$executeRawUnsafe(
-      'TRUNCATE TABLE "sessions", "login_throttles", "department_permissions", "users", "departments", "permissions"',
-    );
+    // Exchange-rate history refuses TRUNCATE (append-only trigger). Only here,
+    // on a *_test database and as the owner, the trigger is switched off for
+    // the duration of one transaction. RESTART IDENTITY resets record codes.
+    await owner.$transaction([
+      owner.$executeRawUnsafe(
+        'ALTER TABLE "exchange_rates" DISABLE TRIGGER "exchange_rates_prevent_truncate"',
+      ),
+      owner.$executeRawUnsafe(
+        `TRUNCATE TABLE ${TRUNCATED_TABLES.map((table) => `"${table}"`).join(', ')} RESTART IDENTITY`,
+      ),
+      owner.$executeRawUnsafe(
+        'ALTER TABLE "exchange_rates" ENABLE TRIGGER "exchange_rates_prevent_truncate"',
+      ),
+    ]);
   } finally {
     await owner.$disconnect();
   }
@@ -47,6 +59,23 @@ export default async function setup(): Promise<void> {
     await app.$disconnect();
   }
 }
+
+/** Every table except the append-only audit trail and Prisma's migration history. */
+const TRUNCATED_TABLES = [
+  'exchange_rates',
+  'expense_types',
+  'agents',
+  'customers',
+  'company_bank_accounts',
+  'company_profile',
+  'sessions',
+  'login_throttles',
+  'department_permissions',
+  'users',
+  'employees',
+  'departments',
+  'permissions',
+] as const;
 
 function requireEnv(name: string): string {
   const value = process.env[name];

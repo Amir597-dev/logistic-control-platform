@@ -6,47 +6,46 @@ import {
   HEADERS,
   LivenessSchema,
   LoginRequestSchema,
+  type ModuleId,
   ReadinessSchema,
 } from '@lcs/contracts';
-import { z } from 'zod';
 
 import type { Config } from '../config/env.js';
+import {
+  authenticated,
+  authenticatedMutation,
+  errorResponse,
+  json,
+  type JsonSchema,
+  schema,
+} from './builders.js';
+import { administrationPaths, masterDataPaths } from './phase-3-paths.js';
 
 /**
  * OpenAPI 3.1 document generated from the same Zod schemas that validate
  * requests (spec section 7.1), so documentation cannot drift from behaviour.
  * Served at GET /api/v1/openapi.json outside production when API_DOCS_ENABLED
- * is true. New modules add their paths here.
+ * is true. New modules add their paths here; a module that is switched off
+ * in the environment is left out, like its routes.
  */
-type JsonSchema = Record<string, unknown>;
-
-function schema(source: z.ZodType, io: 'input' | 'output' = 'output'): JsonSchema {
-  const { $schema: _dialect, ...rest } = z.toJSONSchema(source, { io, unrepresentable: 'any' });
-  return rest;
-}
-
-function json(source: z.ZodType, io: 'input' | 'output' = 'output') {
-  return { 'application/json': { schema: schema(source, io) } };
-}
-
-const errorResponse = (description: string) => ({
-  description,
-  content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } },
-});
-
-const authenticated = [{ sessionCookie: [] }];
-const authenticatedMutation = [{ sessionCookie: [], csrfToken: [] }];
-
-export function buildOpenApiDocument(config: Pick<Config, 'release' | 'session'>): JsonSchema {
+export function buildOpenApiDocument(
+  config: Pick<Config, 'release' | 'session'> & {
+    readonly modules: { readonly enabled: readonly ModuleId[] };
+  },
+): JsonSchema {
+  const enabled = new Set(config.modules.enabled);
   return {
     openapi: '3.1.0',
     info: {
       title: 'Logistics Control System API',
       version: config.release,
       description:
-        'Internal REST API. Successful responses use `{ data, meta: { requestId } }`; errors use ' +
+        'Internal REST API. Successful responses use `{ data, meta: { requestId } }`; lists ' +
+        'add `page`, `pageSize` and `total` to `meta`. Errors use ' +
         '`{ error: { code, message, fields?, requestId } }`. State-changing requests made with a ' +
-        `session require the \`${HEADERS.csrfToken}\` header returned by /auth/login and /auth/me.`,
+        `session require the \`${HEADERS.csrfToken}\` header returned by /auth/login and /auth/me. ` +
+        'Updates, archive and restore carry the `version` that was read; a stale version ' +
+        'answers 409 VERSION_CONFLICT.',
     },
     servers: [{ url: '/api/v1' }],
     components: {
@@ -137,6 +136,8 @@ export function buildOpenApiDocument(config: Pick<Config, 'release' | 'session'>
           },
         },
       },
+      ...administrationPaths(),
+      ...(enabled.has('master-data') ? masterDataPaths() : {}),
     },
   };
 }

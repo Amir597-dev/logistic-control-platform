@@ -75,8 +75,10 @@ export const errors = {
 
   notFound: () => new AppError('NOT_FOUND', 404, 'The requested resource was not found'),
 
-  conflict: (message = 'The request conflicts with existing data') =>
-    new AppError('CONFLICT', 409, message),
+  conflict: (
+    message = 'The request conflicts with existing data',
+    fields?: Readonly<Record<string, string>>,
+  ) => new AppError('CONFLICT', 409, message, fields ? { fields } : {}),
 
   versionConflict: () =>
     new AppError(

@@ -1,0 +1,109 @@
+import type { ModuleId, PermissionCode } from '@lcs/contracts';
+
+export interface SectionTab {
+  readonly label: string;
+  readonly href: string;
+  /** Shown when the user holds any of these permissions. */
+  readonly anyOf: readonly PermissionCode[];
+  /** Shown only while this module is switched on (its API paths answer 404 otherwise). */
+  readonly module?: ModuleId;
+  /** The page's primary action in the section header, e.g. "Add customer". */
+  readonly add?: { readonly label: string; readonly permission: PermissionCode };
+}
+
+/** What decides tab visibility; an `AuthSession` satisfies it. */
+export interface SectionAccess {
+  readonly permissions: readonly PermissionCode[];
+  readonly modules: readonly ModuleId[];
+}
+
+export function canOpenTab(tab: SectionTab, access: SectionAccess): boolean {
+  if (tab.module && !access.modules.includes(tab.module)) return false;
+  return tab.anyOf.some((code) => access.permissions.includes(code));
+}
+
+/** The tab a path belongs to (its own page or a page below it). */
+export function tabForPath(tabs: readonly SectionTab[], pathname: string): SectionTab | undefined {
+  return tabs.find((tab) => pathname === tab.href || pathname.startsWith(`${tab.href}/`));
+}
+
+/** The header action of the current tab, when the user may use it. */
+export function addActionFor(
+  tabs: readonly SectionTab[],
+  pathname: string,
+  access: SectionAccess,
+): SectionTab['add'] {
+  const tab = tabForPath(tabs, pathname);
+  if (!tab?.add || !canOpenTab(tab, access)) return undefined;
+  return access.permissions.includes(tab.add.permission) ? tab.add : undefined;
+}
+
+/** The first tab the user may open, for section index redirects. */
+export function firstPermittedTab(
+  tabs: readonly SectionTab[],
+  access: SectionAccess,
+): SectionTab | undefined {
+  return tabs.find((tab) => canOpenTab(tab, access));
+}
+
+/** Master data (client "New" menu). */
+export const MASTER_DATA_TABS: readonly SectionTab[] = [
+  {
+    label: 'Customers',
+    href: '/master-data/customers',
+    anyOf: ['customers.view'],
+    module: 'master-data',
+    add: { label: 'Add customer', permission: 'customers.manage' },
+  },
+  {
+    label: 'Employees',
+    href: '/master-data/employees',
+    anyOf: ['employees.view'],
+    module: 'master-data',
+    add: { label: 'Add employee', permission: 'employees.manage' },
+  },
+  {
+    label: 'Agents',
+    href: '/master-data/agents',
+    anyOf: ['agents.view'],
+    module: 'master-data',
+    add: { label: 'Add agent', permission: 'agents.manage' },
+  },
+  {
+    label: 'Expense types',
+    href: '/master-data/expense-types',
+    anyOf: ['expense-types.view'],
+    module: 'master-data',
+    add: { label: 'Add expense type', permission: 'expense-types.manage' },
+  },
+];
+
+/** Administration (client "Setup" menu and "New > User / Department"). */
+export const ADMIN_TABS: readonly SectionTab[] = [
+  { label: 'Company', href: '/admin/company', anyOf: ['company.view'], module: 'master-data' },
+  {
+    label: 'Exchange rates',
+    href: '/admin/exchange-rates',
+    anyOf: ['exchange-rates.view'],
+    module: 'master-data',
+    add: { label: 'Record rate', permission: 'exchange-rates.manage' },
+  },
+  {
+    label: 'Users',
+    href: '/admin/users',
+    anyOf: ['users.view'],
+    add: { label: 'Add user', permission: 'users.manage' },
+  },
+  {
+    label: 'Departments',
+    href: '/admin/departments',
+    anyOf: ['departments.view'],
+    add: { label: 'Add department', permission: 'departments.manage' },
+  },
+  {
+    label: 'User roles',
+    href: '/admin/user-roles',
+    anyOf: ['department-permissions.manage', 'departments.view'],
+  },
+  { label: 'Audit log', href: '/admin/audit', anyOf: ['audit.view'] },
+];

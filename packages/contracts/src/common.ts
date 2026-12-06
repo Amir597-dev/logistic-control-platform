@@ -76,6 +76,19 @@ export const PaginationMetaSchema = ResponseMetaSchema.extend({
   pageSize: z.number().int(),
   total: z.number().int(),
 });
+export type PaginationMeta = z.infer<typeof PaginationMetaSchema>;
+
+/** Paginated list envelope: `{ data: T[], meta: { requestId, page, pageSize, total } }`. */
+export function pageEnvelope<T extends z.ZodType>(item: T) {
+  return z.object({ data: z.array(item), meta: PaginationMetaSchema });
+}
+
+export interface Page<T> {
+  readonly items: readonly T[];
+  readonly page: number;
+  readonly pageSize: number;
+  readonly total: number;
+}
 
 /** HTTP header names shared by the web client and the API. */
 export const HEADERS = {

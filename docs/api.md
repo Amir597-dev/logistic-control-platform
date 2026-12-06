@@ -56,6 +56,53 @@ Every response carries `X-Request-Id`; quote it when reporting a problem.
 | POST   | `/auth/logout`          | session + CSRF      | End the current session                               |
 | POST   | `/auth/change-password` | session + CSRF      | Replace password; ends all sessions, starts a new one |
 
+## Phase 3 endpoints
+
+All require a session; writes also require the CSRF token. List endpoints return
+`meta: { requestId, page, pageSize, total }`. Every write of an existing record carries the
+`version` that was read and answers 409 `VERSION_CONFLICT` when it is stale.
+
+### Identity administration (always on)
+
+| Method | Path                           | Permission                                                 | Purpose                                                        |
+| ------ | ------------------------------ | ---------------------------------------------------------- | -------------------------------------------------------------- |
+| GET    | `/departments?status=`         | `departments.view`, `employees.view` or `employees.manage` | Department list with active user and employee counts           |
+| GET    | `/departments/:id`             | `departments.view`                                         | One department                                                 |
+| POST   | `/departments`                 | `departments.manage`                                       | Create (code derived from the name)                            |
+| PATCH  | `/departments/:id`             | `departments.manage`                                       | Rename (code never changes)                                    |
+| POST   | `/departments/:id/archive`     | `departments.manage`                                       | Archive; refused for seeded departments or while in use        |
+| POST   | `/departments/:id/restore`     | `departments.manage`                                       | Restore                                                        |
+| GET    | `/department-permissions`      | `department-permissions.manage` or `departments.view`      | User Role matrix (catalogue + grants per department)           |
+| PUT    | `/departments/:id/permissions` | `department-permissions.manage`                            | Replace one department's grants (lock-out protected)           |
+| GET    | `/users`                       | `users.view`                                               | Search; `status` and `departmentId` take comma-separated lists |
+| GET    | `/users/linkable-employees`    | `users.manage`                                             | Active employees without an account (max 50, search)           |
+| GET    | `/users/:id`                   | `users.view`                                               | One account                                                    |
+| POST   | `/users`                       | `users.manage`                                             | Create for an employee, with a temporary password              |
+| PATCH  | `/users/:id`                   | `users.manage`                                             | Display name; link or move to an employee                      |
+| POST   | `/users/:id/status`            | `users.manage`                                             | Enable / disable (disable ends sessions; not yourself)         |
+| POST   | `/users/:id/reset-password`    | `users.manage`                                             | Temporary password, ends sessions, clears lockout              |
+| POST   | `/users/:id/sign-out`          | `users.manage`                                             | End every session of the user                                  |
+| GET    | `/audit-events`                | `audit.view`                                               | Text `search`; actor, action prefix, record, date range        |
+
+### Master data (`ENABLED_MODULES` must include `master-data`; otherwise 404)
+
+| Method      | Path                                                    | Permission (view / manage)                      | Purpose                                                        |
+| ----------- | ------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------- |
+| GET / PUT   | `/company`                                              | `company.view` / `company.manage`               | System owner's profile; `version: null` creates it             |
+| GET / POST  | `/company/bank-accounts`                                | `company.view` / `company.manage`               | Accounts (numbers masked without `company.manage`)             |
+| PATCH       | `/company/bank-accounts/:id`                            | `company.manage`                                | Update; one active primary account                             |
+| POST        | `/company/bank-accounts/:id/archive`, `/restore`        | `company.manage`                                |                                                                |
+| GET / POST  | `/customers`, `/employees`, `/agents`, `/expense-types` | `<resource>.view` / `<resource>.manage`         | Paged list with search, status, sort / create                  |
+| GET / PATCH | `/<resource>/:id`                                       | `<resource>.view` / `<resource>.manage`         | One record / update                                            |
+| POST        | `/<resource>/:id/archive`, `/restore`                   | `<resource>.manage`                             | Archive and restore (history kept)                             |
+| GET         | `/exchange-rates/current`                               | `exchange-rates.view`                           | ETB and DJF rates in force today (Addis Ababa)                 |
+| GET / POST  | `/exchange-rates`                                       | `exchange-rates.view` / `exchange-rates.manage` | History (filter by currency) / record a new rate (append-only) |
+
+Employee salaries additionally need `employees.salary`: without it the salary is returned as
+`null` with `salaryHidden: true`, and sending one answers 403.
+
+Search uses case-insensitive "contains" matching; `%`, `_` and `\` are matched literally.
+
 ## Rules for new endpoints
 
 - Validate params, query and body with schemas from `@lcs/contracts` via `handle(...)`;

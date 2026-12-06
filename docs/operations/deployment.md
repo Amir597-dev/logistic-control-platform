@@ -5,6 +5,8 @@ reference deployment is a single Docker host running `infrastructure/compose/com
 (Caddy, web, API, PostgreSQL). The application contract is the same on a managed container
 platform.
 
+For a free, no-cost client demo (Neon + Render), see [free-demo-hosting.md](free-demo-hosting.md).
+
 ## Environments
 
 | Environment | Purpose                                  | Data                           |

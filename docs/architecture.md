@@ -35,12 +35,19 @@ same as in production.
 
 ## Module boundaries (`apps/api/src/modules`)
 
-| Module   | Owns                                                                      | Phase |
-| -------- | ------------------------------------------------------------------------- | ----- |
-| identity | Users, sessions, password hashing, login throttle, department permissions | 2–3   |
-| audit    | Append-only audit events; depends on no business module                   | 2     |
-| health   | Liveness and readiness                                                    | 2     |
-| …        | master-data, orders, operations, waybills, finance, reporting, documents  | 3–8   |
+| Module      | Owns                                                                                           | Phase |
+| ----------- | ---------------------------------------------------------------------------------------------- | ----- |
+| identity    | Users, sessions, password hashing, login throttle, departments and their permissions           | 2–3   |
+| audit       | Append-only audit events and audit search; depends on no business module                       | 2–3   |
+| health      | Liveness and readiness                                                                         | 2     |
+| master-data | Company profile and bank accounts, customers, employees, agents, expense types, exchange rates | 3     |
+| …           | orders, operations, waybills, finance, reporting, documents                                    | 4–8   |
+
+`master-data` depends on `identity` (department checks, keeping a user's department in step with
+its employee). `identity` needs employee data for the New User form but must not import
+`master-data`, so it declares an `EmployeeDirectory` port that `master-data` implements
+(`PrismaEmployeeDirectory`), wired in `container.ts`. Customer and employee balances come through
+a `BalanceReader` port that returns zero until the ledger exists (Phase 7).
 
 Rules, enforced by `pnpm check:architecture` in CI:
 
@@ -68,6 +75,14 @@ replace the clock, database client or storage provider.
   names. Effective permissions exclude codes of disabled modules. See ADR 0002.
 - Accounts created by an administrator start with `mustChangePassword`; until changed, only
   `/auth/me`, `/auth/logout` and `/auth/change-password` are allowed.
+- Lock-out protection: every change that can remove administrative access (grants, user
+  status, a user's employee link, an employee's department, department archive) takes a
+  transaction-level advisory lock and
+  then requires at least one active user in an active department holding both `users.manage`
+  and `department-permissions.manage`.
+- The web app hides navigation, tabs, buttons and Create-menu entries the user cannot use
+  (`section-tab-model.ts`, `navigation-items.ts`) and section pages are guarded on the server
+  (`require-section.ts`), but these only shape the UI; the API checks every request.
 
 ## Feature flags
 

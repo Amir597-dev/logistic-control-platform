@@ -24,6 +24,9 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
 COPY packages/configuration packages/configuration
 COPY packages/contracts packages/contracts
 COPY apps/web apps/web
+# Optional: only for hosts with no reverse proxy routing /api/* (see next.config.ts).
+ARG API_PROXY_URL=""
+ENV API_PROXY_URL=${API_PROXY_URL}
 RUN pnpm --filter @lcs/contracts build && pnpm --filter @lcs/web build
 
 FROM ${NODE_IMAGE} AS runtime

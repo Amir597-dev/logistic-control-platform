@@ -9,6 +9,7 @@ import {
   type PasswordHasher,
   type SessionService,
 } from '../modules/identity/index.js';
+import { OPERATOR_TRANSACTION_OPTIONS } from './transaction-options.js';
 
 export interface ResetPasswordDeps {
   readonly prisma: PrismaClient;
@@ -101,7 +102,7 @@ export async function resetUserPassword(
       tx,
     );
     return revoked;
-  });
+  }, OPERATOR_TRANSACTION_OPTIONS);
 
   await deps.throttle.reset(deps.throttle.accountKey(username));
   return { status: 'reset', userId: user.id, revokedSessions };

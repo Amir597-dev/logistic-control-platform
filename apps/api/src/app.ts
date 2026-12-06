@@ -9,11 +9,26 @@ import { apiRateLimiter, loginRateLimiter } from './http/middleware/rate-limit.j
 import { requestId } from './http/middleware/request-id.js';
 import { requestLogger } from './http/middleware/request-logger.js';
 import { corsPolicy, noStore, originCheck, securityHeaders } from './http/middleware/security.js';
+import { createAuditRouter } from './modules/audit/index.js';
 import { createHealthRouter } from './modules/health/index.js';
-import { authenticate, createAuthRouter } from './modules/identity/index.js';
+import {
+  authenticate,
+  createAdministrationRouter,
+  createAuthRouter,
+} from './modules/identity/index.js';
+import { createMasterDataRouter } from './modules/master-data/index.js';
 import { buildOpenApiDocument } from './openapi/document.js';
+import { requireModule } from './platform/modules.js';
 
 export const API_PREFIX = '/api/v1';
+const MASTER_DATA_PATHS = [
+  '/company',
+  '/customers',
+  '/employees',
+  '/agents',
+  '/expense-types',
+  '/exchange-rates',
+] as const;
 const LOGIN_PATH = `${API_PREFIX}/auth/login`;
 
 /**
@@ -60,6 +75,28 @@ export function createApp(container: Container): Express {
       config,
       enabledModules: config.modules.enabled,
       loginRateLimiter: loginRateLimiter(config.rateLimit),
+    }),
+  );
+
+  app.use(
+    API_PREFIX,
+    createAdministrationRouter({ departments: container.departments, users: container.users }),
+  );
+  app.use(`${API_PREFIX}/audit-events`, createAuditRouter(container.auditQuery));
+  // While the module is switched off, its paths answer 404 as if they did not exist.
+  app.use(
+    MASTER_DATA_PATHS.map((path) => `${API_PREFIX}${path}`),
+    requireModule(config.modules.enabled, 'master-data'),
+  );
+  app.use(
+    API_PREFIX,
+    createMasterDataRouter({
+      company: container.company,
+      customers: container.customers,
+      employees: container.employees,
+      agents: container.agents,
+      expenseTypes: container.expenseTypes,
+      exchangeRates: container.exchangeRates,
     }),
   );
 

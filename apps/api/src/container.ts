@@ -4,14 +4,26 @@ import type { Config } from './config/env.js';
 import { type Clock, systemClock } from './lib/clock.js';
 import type { Logger } from './lib/logger.js';
 import { createPrismaClient, type PrismaClient } from './lib/prisma.js';
-import { AuditService } from './modules/audit/index.js';
+import { AuditQueryService, AuditService } from './modules/audit/index.js';
 import { HealthService } from './modules/health/index.js';
 import {
   AuthService,
+  DepartmentService,
   LoginThrottleService,
   PasswordHasher,
   SessionService,
+  UserService,
 } from './modules/identity/index.js';
+import {
+  AgentService,
+  CompanyService,
+  CustomerService,
+  EmployeeService,
+  ExchangeRateService,
+  ExpenseTypeService,
+  PrismaEmployeeDirectory,
+  ZERO_BALANCES,
+} from './modules/master-data/index.js';
 import { createStorageProvider, type StorageProvider } from './platform/storage/index.js';
 
 /** Ended sessions are kept this long for investigation before housekeeping deletes them. */
@@ -24,10 +36,19 @@ export interface Container {
   readonly prisma: PrismaClient;
   readonly storage: StorageProvider;
   readonly audit: AuditService;
+  readonly auditQuery: AuditQueryService;
   readonly hasher: PasswordHasher;
   readonly sessions: SessionService;
   readonly throttle: LoginThrottleService;
   readonly auth: AuthService;
+  readonly departments: DepartmentService;
+  readonly users: UserService;
+  readonly company: CompanyService;
+  readonly customers: CustomerService;
+  readonly employees: EmployeeService;
+  readonly agents: AgentService;
+  readonly expenseTypes: ExpenseTypeService;
+  readonly exchangeRates: ExchangeRateService;
   readonly health: HealthService;
   dispose(): Promise<void>;
 }
@@ -53,10 +74,41 @@ export function createContainer(
   const storage = overrides.storage ?? createStorageProvider(config.storage);
 
   const audit = new AuditService(prisma);
+  const auditQuery = new AuditQueryService(prisma);
   const hasher = new PasswordHasher(config.passwordHashing);
   const sessions = new SessionService(prisma, config.session, config.modules.enabled, clock);
   const throttle = new LoginThrottleService(prisma, config.loginThrottle, clock);
   const auth = new AuthService({ prisma, hasher, sessions, throttle, audit, clock });
+
+  // Identity needs to read employees, which belong to master data: master
+  // data supplies the port so identity never imports it (one-way dependency).
+  const employeeDirectory = new PrismaEmployeeDirectory();
+  const departments = new DepartmentService({
+    prisma,
+    audit,
+    clock,
+    employees: employeeDirectory,
+    enabledModules: config.modules.enabled,
+  });
+  const users = new UserService({
+    prisma,
+    audit,
+    clock,
+    hasher,
+    sessions,
+    throttle,
+    employees: employeeDirectory,
+  });
+
+  // Balances come from the ledger in Phase 7; until then they are zero.
+  const balances = ZERO_BALANCES;
+  const company = new CompanyService({ prisma, audit, clock });
+  const customers = new CustomerService({ prisma, audit, clock, balances });
+  const employees = new EmployeeService({ prisma, audit, clock, balances, departments, users });
+  const agents = new AgentService({ prisma, audit, clock });
+  const expenseTypes = new ExpenseTypeService({ prisma, audit, clock });
+  const exchangeRates = new ExchangeRateService({ prisma, audit, clock });
+
   const health = new HealthService({
     prisma,
     storage,
@@ -72,10 +124,19 @@ export function createContainer(
     prisma,
     storage,
     audit,
+    auditQuery,
     hasher,
     sessions,
     throttle,
     auth,
+    departments,
+    users,
+    company,
+    customers,
+    employees,
+    agents,
+    expenseTypes,
+    exchangeRates,
     health,
     dispose: async () => {
       storage.close?.();

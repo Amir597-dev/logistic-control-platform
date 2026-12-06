@@ -38,12 +38,15 @@ cp apps/web/.env.example apps/web/.env.local
 
 docker compose up -d                # PostgreSQL with databases lcs and lcs_test
 pnpm db:migrate:deploy              # apply migrations (owner role)
-pnpm db:sync                        # permissions catalogue and seeded departments
+pnpm db:sync                        # permissions, seeded departments and system expense types
 pnpm db:bootstrap-admin             # first administrator "admin"; prints a one-time temporary
                                     # password (add --prompt to type your own instead)
 
 pnpm dev                            # API on :4000, web on :3000 (open http://localhost:3000)
 ```
+
+Master data (Phase 3) is behind a feature flag: set `ENABLED_MODULES=identity,master-data` in
+`apps/api/.env` to see the Master data section and the Company and Exchange rates pages.
 
 On Windows, run the commands in PowerShell or Git Bash; every `pnpm` script is cross-platform.
 
@@ -73,3 +76,4 @@ API documentation (development): `http://localhost:4000/api/v1/openapi.json`.
 - [First administrator and account recovery](docs/operations/account-recovery.md)
 - [Deployment runbook](docs/operations/deployment.md)
 - [Phase 2 delivery notes](docs/phases/phase-2-technical-foundation.md)
+- [Phase 3 delivery notes](docs/phases/phase-3-administration-master-data.md)

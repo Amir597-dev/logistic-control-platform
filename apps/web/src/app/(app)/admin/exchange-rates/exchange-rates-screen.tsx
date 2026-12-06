@@ -1,0 +1,399 @@
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  CreateExchangeRateRequestSchema,
+  CURRENCY_LABELS,
+  CurrentExchangeRatesSchema,
+  type ExchangeRate,
+  ExchangeRateSchema,
+  RATE_CURRENCIES,
+} from '@lcs/contracts';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useId, useRef, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import type { z } from 'zod';
+
+import { ClockIcon, CloseIcon } from '../../../../components/icons';
+import { ConfirmDialog } from '../../../../components/records/confirm-dialog';
+import { type Column, DataTable } from '../../../../components/records/data-table';
+import { SelectField, TextAreaField, TextField } from '../../../../components/records/fields';
+import { ListHeading } from '../../../../components/records/list-heading';
+import { Notice, type NoticeMessage } from '../../../../components/records/notice';
+import { LoadMore, Pagination } from '../../../../components/records/pagination';
+import { DiscardDialog } from '../../../../components/records/record-workspace';
+import styles from '../../../../components/records/records.module.css';
+import { useSectionAddHandler } from '../../../../components/records/section-frame';
+import type { FilterField } from '../../../../components/records/filters/filter-model';
+import { useFilters } from '../../../../components/records/filters/use-filters';
+import { ListToolbar } from '../../../../components/records/list-toolbar';
+import { useInlineForm } from '../../../../components/records/use-inline-form';
+import { useIsMobile } from '../../../../components/records/use-is-mobile';
+import { useListState } from '../../../../components/records/use-list-state';
+import { useRecordList } from '../../../../components/records/use-record-list';
+import { apiRequest } from '../../../../lib/api/client';
+import { applyFieldErrors, describeApiError } from '../../../../lib/api/form-errors';
+import { businessToday, formatDate, formatDateTime, formatDecimal } from '../../../../lib/format';
+import { useHasPermission } from '../../../../lib/session/session-provider';
+import rateStyles from './exchange-rates.module.css';
+
+const PATH = '/exchange-rates';
+type FormIn = z.input<typeof CreateExchangeRateRequestSchema>;
+type FormOut = z.output<typeof CreateExchangeRateRequestSchema>;
+const FIELDS = ['currency', 'unitsPerUsd', 'effectiveDate', 'note'] as const;
+
+const FILTER_FIELDS: readonly FilterField[] = [
+  {
+    kind: 'choice',
+    name: 'currency',
+    label: 'Currency',
+    options: [
+      { value: '', label: 'All currencies' },
+      ...RATE_CURRENCIES.map((code) => ({
+        value: code,
+        label: `${code} (${CURRENCY_LABELS[code]})`,
+      })),
+    ],
+    defaultValue: '',
+  },
+];
+
+const emptyValues = (): FormIn => ({
+  currency: 'ETB',
+  unitsPerUsd: '',
+  effectiveDate: businessToday(),
+  note: '',
+});
+
+const COLUMNS: readonly Column<ExchangeRate>[] = [
+  {
+    key: 'effectiveDate',
+    header: 'Effective from',
+    render: (row) => formatDate(row.effectiveDate),
+  },
+  { key: 'currency', header: 'Currency', render: (row) => row.currency },
+  {
+    key: 'rate',
+    header: 'Rate',
+    numeric: true,
+    // The card title on phones.
+    primary: true,
+    render: (row) => `1 USD = ${formatDecimal(row.unitsPerUsd)} ${row.currency}`,
+  },
+  { key: 'note', header: 'Note', render: (row) => row.note ?? '' },
+  { key: 'recordedBy', header: 'Recorded by', render: (row) => row.recordedBy.displayName },
+  { key: 'createdAt', header: 'Recorded at', render: (row) => formatDateTime(row.createdAt) },
+];
+
+/**
+ * Client "Setup > Rate". Rates are entered as the client states them,
+ * 1 USD = X units, and are append-only: a correction is a new rate. The rate
+ * in force on a date is the latest one effective on or before it.
+ */
+export function ExchangeRatesScreen() {
+  const canManage = useHasPermission('exchange-rates.manage');
+  const queryClient = useQueryClient();
+  const mobile = useIsMobile();
+  const titleId = useId();
+  const rowIdPrefix = useId();
+  const historyTitleId = useId();
+  const list = useListState({
+    sort: 'effectiveDate',
+    order: 'desc',
+    sortFields: ['effectiveDate'],
+  });
+  const filters = useFilters(FILTER_FIELDS);
+  const currency = filters.values.currency ?? '';
+  /** The form's outcome: in the form after an error, above the history after a success. */
+  const [notice, setNotice] = useState<{
+    readonly where: 'form' | 'list';
+    readonly message: NoticeMessage;
+  } | null>(null);
+  const [confirming, setConfirming] = useState<FormOut | null>(null);
+
+  const form = useForm<FormIn, unknown, FormOut>({
+    resolver: zodResolver(CreateExchangeRateRequestSchema),
+    defaultValues: emptyValues(),
+  });
+  const dirty = form.formState.isDirty;
+  const dirtyRef = useRef(dirty);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
+  const inline = useInlineForm({ isDirty: () => dirtyRef.current, titleId, rowIdPrefix });
+  // Rates are only ever added: the form opens for a new rate only.
+  const open = canManage && inline.target?.kind === 'new';
+
+  const { reset } = form;
+  useEffect(() => {
+    if (open) reset(emptyValues());
+  }, [open, reset]);
+
+  useSectionAddHandler(() => {
+    setNotice(null);
+    inline.open({ kind: 'new' });
+  });
+
+  const current = useQuery({
+    queryKey: [PATH, 'current'],
+    queryFn: ({ signal }) =>
+      apiRequest(`${PATH}/current`, { schema: CurrentExchangeRatesSchema, signal }),
+  });
+
+  const history = useRecordList({
+    path: PATH,
+    schema: ExchangeRateSchema,
+    params: { currency: currency || undefined },
+    page: list.state.page,
+    pageSize: list.state.pageSize,
+    loadMore: mobile,
+  });
+
+  const record = useMutation({
+    mutationFn: (values: FormOut) =>
+      apiRequest(PATH, { method: 'POST', body: values, schema: ExchangeRateSchema }),
+    onSuccess: (rate) => {
+      setConfirming(null);
+      void queryClient.invalidateQueries({ queryKey: [PATH] });
+      reset(emptyValues());
+      dirtyRef.current = false;
+      setNotice({
+        where: 'list',
+        message: {
+          tone: 'success',
+          text: `Recorded 1 USD = ${formatDecimal(rate.unitsPerUsd)} ${rate.currency}, effective ${formatDate(rate.effectiveDate)}.`,
+        },
+      });
+      inline.closeNow();
+    },
+    onError: (error) => {
+      setConfirming(null);
+      applyFieldErrors(error, form.setError, FIELDS);
+      setNotice({
+        where: 'form',
+        message: { tone: 'error', text: describeApiError(error, 'The rate was not recorded') },
+      });
+    },
+  });
+
+  return (
+    <div className={styles.workspace}>
+      {open ? (
+        <section className={`panel ${styles.formPanel}`} aria-labelledby={titleId}>
+          <div className={styles.formHeader}>
+            <h2 id={titleId} className={styles.formTitle} tabIndex={-1}>
+              Record a rate
+            </h2>
+            <span className={styles.formMeta}>
+              Rates cannot be edited. To correct one, record a new rate.
+            </span>
+            <button
+              type="button"
+              className={styles.closeButton}
+              aria-label="Close the form"
+              disabled={record.isPending}
+              onClick={() => {
+                setNotice(null);
+                inline.close();
+              }}
+            >
+              <CloseIcon size={20} />
+            </button>
+          </div>
+          <form
+            noValidate
+            onSubmit={(event) => {
+              setNotice(null);
+              void form.handleSubmit((values) => {
+                setConfirming(values);
+              })(event);
+            }}
+          >
+            <div className={styles.formGrid}>
+              <SelectField
+                form={form}
+                name="currency"
+                label="Currency"
+                required
+                options={RATE_CURRENCIES.map((code) => ({
+                  value: code,
+                  label: `${code} (${CURRENCY_LABELS[code]})`,
+                }))}
+                disabled={record.isPending}
+              />
+              <TextField
+                form={form}
+                name="unitsPerUsd"
+                label="Units per 1 USD"
+                required
+                inputMode="decimal"
+                maxLength={20}
+                hint="For example 155.25 means 1 USD = 155.25 ETB"
+                disabled={record.isPending}
+              />
+              <TextField
+                form={form}
+                name="effectiveDate"
+                label="Effective from"
+                type="date"
+                required
+                hint="Cannot be in the future"
+                disabled={record.isPending}
+              />
+              <TextAreaField
+                form={form}
+                name="note"
+                label="Note"
+                maxLength={300}
+                wide
+                disabled={record.isPending}
+              />
+            </div>
+            <div className={styles.actions}>
+              <button
+                type="submit"
+                className="button button-primary"
+                disabled={record.isPending}
+                aria-busy={record.isPending}
+              >
+                {record.isPending ? 'Recording…' : 'Record rate'}
+              </button>
+              <button
+                type="button"
+                className={`button ${styles.buttonQuiet}`}
+                disabled={record.isPending}
+                onClick={() => {
+                  setNotice(null);
+                  inline.close();
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+          <div className={styles.formNotice}>
+            <Notice message={notice?.where === 'form' ? notice.message : null} />
+          </div>
+        </section>
+      ) : null}
+
+      <section className={`panel ${styles.formPanel}`} aria-labelledby="current-rates-title">
+        <div className={styles.formHeader}>
+          <h2 id="current-rates-title" className={styles.formTitle}>
+            Rates in force
+          </h2>
+          {current.data ? (
+            <span className={styles.formMeta}>As of {formatDate(current.data.asOf)}</span>
+          ) : null}
+        </div>
+        {current.isError ? (
+          <Notice
+            message={{
+              tone: 'error',
+              text: describeApiError(current.error, 'The current rates could not be loaded'),
+            }}
+          />
+        ) : null}
+        <div className={rateStyles.cards}>
+          {RATE_CURRENCIES.map((code) => {
+            const rate = current.data?.rates[code];
+            return (
+              <div key={code} className={rateStyles.card}>
+                <span className={rateStyles.cardLabel}>{CURRENCY_LABELS[code]}</span>
+                {current.isPending ? (
+                  <span className={styles.muted}>Loading…</span>
+                ) : rate ? (
+                  <>
+                    <span className={rateStyles.cardValue}>
+                      1 USD = {formatDecimal(rate.unitsPerUsd)} {code}
+                    </span>
+                    <span className={styles.muted}>
+                      Effective {formatDate(rate.effectiveDate)} · {rate.recordedBy.displayName}
+                    </span>
+                  </>
+                ) : (
+                  <span className={rateStyles.missing}>No rate recorded yet</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className={styles.listSection} aria-labelledby={historyTitleId}>
+        <ListToolbar filters={filters} filterTitle="Filter rate history" />
+        <ListHeading id={historyTitleId} title="Rate history" total={history.total} />
+        <Notice message={notice?.where === 'list' ? notice.message : null} />
+        {history.error ? (
+          <Notice
+            message={{
+              tone: 'error',
+              text: describeApiError(history.error, 'The rate history could not be loaded'),
+            }}
+          />
+        ) : null}
+        <div className={mobile ? undefined : `panel ${styles.tablePanel}`}>
+          <DataTable
+            caption="Exchange rate history"
+            columns={COLUMNS}
+            rows={history.items}
+            loading={history.fetching}
+            emptyText="No rates recorded yet."
+            idPrefix={rowIdPrefix}
+            describeRow={(row) => `${row.currency} ${formatDate(row.effectiveDate)}`}
+            layout={mobile ? 'cards' : 'table'}
+            card={(row) => ({
+              lines: [
+                { label: 'Effective from', value: `From ${formatDate(row.effectiveDate)}` },
+                {
+                  label: 'Recorded',
+                  icon: <ClockIcon size={18} />,
+                  value: `${row.recordedBy.displayName}, ${formatDateTime(row.createdAt)}`,
+                },
+                ...(row.note ? [{ label: 'Note', value: row.note }] : []),
+              ],
+            })}
+          />
+        </div>
+        {history.total === null ? null : mobile ? (
+          <LoadMore
+            shown={history.items.length}
+            total={history.total}
+            noun="rates"
+            hasMore={history.hasMore}
+            loading={history.loadingMore}
+            onLoadMore={history.fetchMore}
+          />
+        ) : (
+          <Pagination
+            page={history.page}
+            pageSize={history.pageSize}
+            total={history.total}
+            noun="rates"
+            onPage={list.setPage}
+            onPageSize={list.setPageSize}
+          />
+        )}
+      </section>
+
+      <ConfirmDialog
+        open={confirming !== null}
+        title="Record this rate?"
+        message={
+          confirming
+            ? `1 USD = ${formatDecimal(confirming.unitsPerUsd)} ${confirming.currency}, effective ${formatDate(confirming.effectiveDate)}. Rates cannot be edited or deleted afterwards.`
+            : ''
+        }
+        confirmLabel="Record rate"
+        busy={record.isPending}
+        onCancel={() => {
+          setConfirming(null);
+        }}
+        onConfirm={() => {
+          if (confirming) record.mutate(confirming);
+        }}
+      />
+      <DiscardDialog {...inline.discardDialog} />
+    </div>
+  );
+}

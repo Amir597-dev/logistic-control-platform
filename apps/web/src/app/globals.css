@@ -84,6 +84,11 @@
   box-sizing: border-box;
 }
 
+/* Keeps content scrolled into view clear of the pinned header and section navigation. */
+html {
+  scroll-padding-top: 120px;
+}
+
 body {
   margin: 0;
   color: var(--navy-800);
@@ -407,6 +412,11 @@ svg {
 }
 
 @media (max-width: 767px) {
+  html {
+    /* Only the header is pinned on mobile; the section navigation is the bottom tab bar. */
+    scroll-padding-top: 72px;
+  }
+
   h1 {
     font-size: 28px;
   }
