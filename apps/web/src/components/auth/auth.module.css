@@ -3,7 +3,8 @@
 .layout {
   min-height: 100dvh;
   display: grid;
-  grid-template-columns: 42% 58%;
+  /* minmax(0, …) lets the columns shrink below their content's natural width. */
+  grid-template-columns: minmax(0, 42%) minmax(0, 58%);
 }
 
 /* Brand panel */
@@ -170,6 +171,8 @@
 }
 
 .input {
+  /* width: 0 drops the input's natural ~20-character width; flex: 1 fills the group. */
+  width: 0;
   min-width: 0;
   flex: 1;
   padding: 14px var(--space-5);
@@ -251,7 +254,7 @@
 /* Tablet */
 @media (max-width: 1199px) {
   .layout {
-    grid-template-columns: 36% 64%;
+    grid-template-columns: minmax(0, 36%) minmax(0, 64%);
   }
 
   .brand {
@@ -287,7 +290,8 @@
 /* Mobile */
 @media (max-width: 767px) {
   .layout {
-    grid-template-columns: 1fr;
+    /* A plain 1fr column is never narrower than its widest content (the inputs). */
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .brand {

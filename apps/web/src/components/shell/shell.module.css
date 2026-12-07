@@ -353,6 +353,7 @@
   }
 
   .platformTag,
+  .createMenu,
   .createButton,
   .dateBlock,
   .divider:last-of-type,
@@ -378,7 +379,21 @@
 /* Mobile */
 @media (max-width: 767px) {
   .header {
+    padding: 0 12px;
     gap: 12px;
+  }
+
+  /* The brand gives way (ellipsis) rather than pushing the header past the screen. */
+  .brand {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Only the user icon remains; the name and department show in the opened menu. */
+  .userText,
+  .divider {
+    display: none;
   }
 
   .search,
@@ -395,11 +410,7 @@
   }
 
   .headerActions {
-    gap: 10px;
-  }
-
-  .userName {
-    max-width: 90px;
-    white-space: normal;
+    flex-shrink: 0;
+    gap: 4px;
   }
 }
