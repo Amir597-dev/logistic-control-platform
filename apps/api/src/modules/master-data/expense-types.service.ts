@@ -37,8 +37,8 @@ const NAME_TAKEN = { name: 'An active expense type with this name already exists
 
 /**
  * Expense types with an optional default value in US dollars (client
- * "New > Expense Type"; client decision 2026-12-04). System types (File Cost,
- * Service Charge, Delivery Order, No9 Approved) are seeded at deployment and
+ * "New > Expense Type"; client decision 2026-12-04). System types (Delivery
+ * Order, No9 Approved) are seeded at deployment and
  * cannot be archived; they can be renamed and their default changed.
  */
 export class ExpenseTypeService {

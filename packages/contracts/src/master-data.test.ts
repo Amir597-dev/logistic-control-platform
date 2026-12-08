@@ -6,7 +6,11 @@ import {
   CreateEmployeeRequestSchema,
   CreateExchangeRateRequestSchema,
   CreateExpenseTypeRequestSchema,
+  CreateOrderChargeRateRequestSchema,
   CustomerListQuerySchema,
+  INITIAL_ORDER_CHARGE_RATES,
+  ORDER_CHARGE_KINDS,
+  ORDER_CHARGE_LABELS,
   SaveCompanyProfileRequestSchema,
   suggestInitials,
   UpdateCustomerRequestSchema,
@@ -140,6 +144,44 @@ describe('company profile', () => {
     expect(SaveCompanyProfileRequestSchema.safeParse({ ...base, initials: 'EXL' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('order charge rates', () => {
+  const rate = { kind: 'SERVICE_CHARGE_BULK_TON', amountUsd: '6.25', effectiveDate: '2027-01-01' };
+
+  it('accepts a positive USD amount with up to 4 decimals, from any date since 2000', () => {
+    expect(CreateOrderChargeRateRequestSchema.parse(rate)).toEqual(rate);
+    expect(
+      CreateOrderChargeRateRequestSchema.safeParse({ ...rate, effectiveDate: '2000-01-01' })
+        .success,
+    ).toBe(true);
+  });
+
+  it('rejects zero, too many decimals, dates before 2000 and unknown charges', () => {
+    for (const invalid of [
+      { ...rate, amountUsd: '0.0000' },
+      { ...rate, amountUsd: '6.12345' },
+      { ...rate, amountUsd: '-6' },
+      { ...rate, effectiveDate: '1999-12-31' },
+      { ...rate, kind: 'SERVICE_CHARGE' },
+      { ...rate, recordedByUserId: crypto.randomUUID() },
+    ]) {
+      expect(CreateOrderChargeRateRequestSchema.safeParse(invalid).success).toBe(false);
+    }
+  });
+
+  it('labels every charge and seeds the client rates', () => {
+    for (const kind of ORDER_CHARGE_KINDS) {
+      expect(ORDER_CHARGE_LABELS[kind].name).not.toBe('');
+      expect(INITIAL_ORDER_CHARGE_RATES[kind]).toMatch(/^[1-9]\d*$/);
+    }
+    expect(INITIAL_ORDER_CHARGE_RATES).toEqual({
+      FILE_COST: '30',
+      SERVICE_CHARGE_20FT: '250',
+      SERVICE_CHARGE_40FT: '400',
+      SERVICE_CHARGE_BULK_TON: '6',
+    });
   });
 });
 

@@ -382,18 +382,21 @@ describe('expense types', () => {
     const list = (await admin.get('/api/v1/expense-types?pageSize=100').expect(200))
       .body as Envelope<ExpenseTypeDto[]>;
     const keys = list.data.map((type) => type.systemKey).filter((key) => key !== null);
-    expect(keys.sort()).toEqual(['DELIVERY_ORDER', 'FILE_COST', 'NO9_APPROVED', 'SERVICE_CHARGE']);
+    // File Cost and Service Charge are order charges, not expense types (2026-12-08).
+    expect(keys.sort()).toEqual(['DELIVERY_ORDER', 'NO9_APPROVED']);
 
-    const fileCost = list.data.find((type) => type.systemKey === 'FILE_COST');
-    expect(fileCost).toBeDefined();
-    if (!fileCost) return;
+    const deliveryOrder = list.data.find((type) => type.systemKey === 'DELIVERY_ORDER');
+    expect(deliveryOrder).toBeDefined();
+    if (!deliveryOrder) return;
     await admin
-      .post(`/api/v1/expense-types/${fileCost.id}/archive`, { version: fileCost.version })
+      .post(`/api/v1/expense-types/${deliveryOrder.id}/archive`, {
+        version: deliveryOrder.version,
+      })
       .expect(409);
     const updated = (
       await admin
-        .patch(`/api/v1/expense-types/${fileCost.id}`, {
-          version: fileCost.version,
+        .patch(`/api/v1/expense-types/${deliveryOrder.id}`, {
+          version: deliveryOrder.version,
           defaultValueUsd: '1500',
         })
         .expect(200)
@@ -403,10 +406,18 @@ describe('expense types', () => {
     // The database protects the key and the archive rule as well.
     await expect(
       container.prisma.expenseType.update({
-        where: { id: fileCost.id },
-        data: { systemKey: 'SERVICE_CHARGE' },
+        where: { id: deliveryOrder.id },
+        data: { systemKey: 'NO9_APPROVED' },
       }),
     ).rejects.toThrow();
+  });
+
+  it('accepts only the remaining system keys', async () => {
+    for (const systemKey of ['FILE_COST', 'SERVICE_CHARGE']) {
+      await expect(
+        container.prisma.expenseType.create({ data: { name: unique('Retired key'), systemKey } }),
+      ).rejects.toThrow();
+    }
   });
 
   it('creates, archives and restores an ordinary expense type', async () => {
@@ -426,6 +437,138 @@ describe('expense types', () => {
     await admin
       .post(`/api/v1/expense-types/${created.id}/restore`, { version: archived.version })
       .expect(200);
+  });
+});
+
+describe('order charge rates (client decisions 2026-12-08)', () => {
+  interface ChargeRateDto {
+    id: string;
+    kind: string;
+    amountUsd: string;
+    effectiveDate: string;
+    recordedBy: { id: string; displayName: string } | null;
+  }
+  interface CurrentDto {
+    asOf: string;
+    rates: { kind: string; current: ChargeRateDto | null; next: ChargeRateDto | null }[];
+  }
+  const currentRates = async () =>
+    (
+      (await admin.get('/api/v1/order-charge-rates/current').expect(200))
+        .body as Envelope<CurrentDto>
+    ).data;
+
+  it('seeds the client rates and records changes with history, including scheduled ones', async () => {
+    const seeded = await currentRates();
+    expect(seeded.asOf).toBe(today);
+    const seededAmount = (kind: string) => seeded.rates.find((rate) => rate.kind === kind)?.current;
+    expect(seededAmount('FILE_COST')).toMatchObject({
+      amountUsd: '30.0000',
+      effectiveDate: '2000-01-01',
+      recordedBy: null,
+    });
+    expect(seededAmount('SERVICE_CHARGE_20FT')?.amountUsd).toBe('250.0000');
+    expect(seededAmount('SERVICE_CHARGE_40FT')?.amountUsd).toBe('400.0000');
+    expect(seededAmount('SERVICE_CHARGE_BULK_TON')?.amountUsd).toBe('6.0000');
+
+    // A change from today replaces the rate in force; a scheduled one shows as next.
+    const changed = (
+      (
+        await admin
+          .post('/api/v1/order-charge-rates', {
+            kind: 'SERVICE_CHARGE_20FT',
+            amountUsd: '275.50',
+            effectiveDate: today,
+            note: 'New tariff',
+          })
+          .expect(201)
+      ).body as Envelope<ChargeRateDto>
+    ).data;
+    const scheduled = (
+      (
+        await admin
+          .post('/api/v1/order-charge-rates', {
+            kind: 'SERVICE_CHARGE_20FT',
+            amountUsd: '300',
+            effectiveDate: nextDay(today),
+          })
+          .expect(201)
+      ).body as Envelope<ChargeRateDto>
+    ).data;
+    const now = (await currentRates()).rates.find((rate) => rate.kind === 'SERVICE_CHARGE_20FT');
+    expect(now?.current?.id).toBe(changed.id);
+    expect(now?.current?.recordedBy?.id).toBeDefined();
+    expect(now?.next?.id).toBe(scheduled.id);
+
+    // Orders on an earlier date keep the rate in force then.
+    expect(
+      (
+        await container.orderChargeRates.rateOn(
+          container.prisma,
+          'SERVICE_CHARGE_20FT',
+          '2026-01-01',
+        )
+      )?.amountUsd,
+    ).toBe('250.0000');
+    expect(
+      (
+        await container.orderChargeRates.rateOn(
+          container.prisma,
+          'SERVICE_CHARGE_20FT',
+          nextDay(today),
+        )
+      )?.amountUsd,
+    ).toBe('300.0000');
+
+    const history = (
+      (await admin.get('/api/v1/order-charge-rates?kind=SERVICE_CHARGE_20FT').expect(200))
+        .body as Envelope<ChargeRateDto[]>
+    ).data;
+    expect(history.map((rate) => rate.amountUsd)).toEqual(['300.0000', '275.5000', '250.0000']);
+
+    const event = await container.prisma.auditEvent.findFirst({
+      where: { action: 'order-charge-rate.recorded', entityId: changed.id },
+    });
+    expect(event?.metadata).toMatchObject({ kind: 'SERVICE_CHARGE_20FT', amountUsd: '275.5000' });
+  });
+
+  it('refuses zero, too many decimals, early dates and any change to history', async () => {
+    const post = (body: object) => admin.post('/api/v1/order-charge-rates', body);
+    await post({ kind: 'FILE_COST', amountUsd: '0', effectiveDate: today }).expect(422);
+    await post({ kind: 'FILE_COST', amountUsd: '30.12345', effectiveDate: today }).expect(422);
+    await post({ kind: 'FILE_COST', amountUsd: '30', effectiveDate: '1999-12-31' }).expect(422);
+    await post({ kind: 'STORAGE', amountUsd: '30', effectiveDate: today }).expect(422);
+
+    const rate = await container.prisma.orderChargeRate.findFirstOrThrow();
+    await expect(
+      container.prisma.orderChargeRate.update({ where: { id: rate.id }, data: { note: 'x' } }),
+    ).rejects.toThrow();
+    await expect(
+      container.prisma.orderChargeRate.delete({ where: { id: rate.id } }),
+    ).rejects.toThrow();
+  });
+
+  it('requires charge-rates.view to read and charge-rates.manage to record', async () => {
+    const viewer = await apiAs(
+      app,
+      await createUser(container, {
+        departmentCode: await createDepartmentWith(container, ['charge-rates.view']),
+      }),
+    );
+    await viewer.get('/api/v1/order-charge-rates/current').expect(200);
+    await viewer
+      .post('/api/v1/order-charge-rates', {
+        kind: 'FILE_COST',
+        amountUsd: '35',
+        effectiveDate: today,
+      })
+      .expect(403);
+
+    const outsider = await apiAs(
+      app,
+      await createUser(container, { departmentCode: await createDepartmentWith(container, []) }),
+    );
+    await outsider.get('/api/v1/order-charge-rates').expect(403);
   });
 });
 

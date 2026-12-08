@@ -45,6 +45,10 @@ import {
   UserAccountSchema,
   UserListQuerySchema,
   VersionedActionSchema,
+  CreateOrderChargeRateRequestSchema,
+  CurrentOrderChargeRatesSchema,
+  OrderChargeRateListQuerySchema,
+  OrderChargeRateSchema,
 } from '@lcs/contracts';
 import { z } from 'zod';
 
@@ -496,6 +500,38 @@ export function masterDataPaths(): Record<string, JsonSchema> {
         summary: 'Rates in force today (Africa/Addis_Ababa)',
         permissions: ['exchange-rates.view'],
         response: CurrentExchangeRatesSchema,
+      }),
+    },
+    '/order-charge-rates': {
+      get: operation({
+        tag: 'Order charge rates',
+        summary: 'File Cost and Service Charge rate history, newest effective date first',
+        permissions: ['charge-rates.view'],
+        query: OrderChargeRateListQuerySchema,
+        response: OrderChargeRateSchema,
+        page: true,
+        errors: VALIDATION,
+      }),
+      post: operation({
+        tag: 'Order charge rates',
+        summary: 'Record a USD rate for File Cost or the Service Charge',
+        description:
+          'History is append-only: a change is a new rate. The effective date may be in the ' +
+          'future to schedule a change. An order uses the rate in force on its order date.',
+        permissions: ['charge-rates.manage'],
+        mutation: true,
+        body: CreateOrderChargeRateRequestSchema,
+        response: OrderChargeRateSchema,
+        status: '201',
+        errors: VALIDATION,
+      }),
+    },
+    '/order-charge-rates/current': {
+      get: operation({
+        tag: 'Order charge rates',
+        summary: 'Rates in force today (Africa/Addis_Ababa) and the next scheduled change',
+        permissions: ['charge-rates.view'],
+        response: CurrentOrderChargeRatesSchema,
       }),
     },
   };

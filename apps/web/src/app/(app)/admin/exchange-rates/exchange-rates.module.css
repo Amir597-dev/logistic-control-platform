@@ -32,3 +32,15 @@
   color: var(--warning-text);
   font-weight: 600;
 }
+
+/* A rate change scheduled for a later date (order charge rates). */
+.scheduled {
+  margin-top: var(--space-1);
+  padding: 4px 8px;
+  color: var(--processing-text);
+  background: var(--processing-bg);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  width: fit-content;
+}

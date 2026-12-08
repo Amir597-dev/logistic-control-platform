@@ -116,6 +116,7 @@ model User {
   sessions                     Session[]
   grantedDepartmentPermissions DepartmentPermission[] @relation("PermissionGrantedBy")
   recordedExchangeRates        ExchangeRate[]
+  recordedOrderChargeRates     OrderChargeRate[]
 
   @@index([departmentId])
   @@map("users")
@@ -269,6 +270,40 @@ model ExchangeRate {
 
   @@index([currency, effectiveDate, createdAt])
   @@map("exchange_rates")
+}
+
+/// What an order charge rate prices (client decisions 2026-12-08). File Cost
+/// is charged once per order; the Service Charge per planned 20-foot or
+/// 40-foot container, or per ton of a bulk order's weight.
+enum OrderChargeKind {
+  FILE_COST
+  SERVICE_CHARGE_20FT
+  SERVICE_CHARGE_40FT
+  SERVICE_CHARGE_BULK_TON
+
+  @@map("order_charge_kind")
+}
+
+/// USD rates of the automatic order charges, append-only (a trigger rejects
+/// UPDATE, DELETE and TRUNCATE). A change is a new rate with its own
+/// effective date, which may be in the future. The rate an order uses is the
+/// one in force on its order date: the latest effective_date on or before it,
+/// then the latest recorded. Orders store the amounts they were charged
+/// (Phase 4), so a later rate never changes them.
+model OrderChargeRate {
+  id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind             OrderChargeKind
+  amountUsd        Decimal         @map("amount_usd") @db.Decimal(19, 4)
+  effectiveDate    DateTime        @map("effective_date") @db.Date
+  note             String?
+  /// Null only for the initial rates seeded by reference-data synchronisation.
+  recordedByUserId String?         @map("recorded_by_user_id") @db.Uuid
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  recordedBy User? @relation(fields: [recordedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([kind, effectiveDate, createdAt])
+  @@map("order_charge_rates")
 }
 
 /// Server-side session. The browser only holds an opaque random token; the

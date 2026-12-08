@@ -338,16 +338,12 @@ export type AgentListQuery = z.infer<typeof AgentListQuerySchema>;
 // ---------------------------------------------------------------------------
 
 /**
- * System expense types referenced by business rules in Phases 4 and 5. They
- * are seeded at deployment, identified by this key (never by their display
- * name) and cannot be archived (client decision 2026-12-03).
+ * System expense types referenced by business rules in Phase 5. They are
+ * seeded at deployment, identified by this key (never by their display name)
+ * and cannot be archived (client decision 2026-12-03). File Cost and Service
+ * Charge are order charges, not expenses (client decision 2026-12-08).
  */
-export const EXPENSE_TYPE_SYSTEM_KEYS = [
-  'FILE_COST',
-  'SERVICE_CHARGE',
-  'DELIVERY_ORDER',
-  'NO9_APPROVED',
-] as const;
+export const EXPENSE_TYPE_SYSTEM_KEYS = ['DELIVERY_ORDER', 'NO9_APPROVED'] as const;
 export type ExpenseTypeSystemKey = (typeof EXPENSE_TYPE_SYSTEM_KEYS)[number];
 export const ExpenseTypeSystemKeySchema = z.enum(EXPENSE_TYPE_SYSTEM_KEYS);
 
@@ -428,3 +424,89 @@ export const ExchangeRateListQuerySchema = PaginationQuerySchema.extend({
   currency: RateCurrencySchema.optional(),
 }).strict();
 export type ExchangeRateListQuery = z.infer<typeof ExchangeRateListQuerySchema>;
+
+// ---------------------------------------------------------------------------
+// Order charge rates (client decisions 2026-12-08)
+// ---------------------------------------------------------------------------
+
+/**
+ * The automatic charges of every order: File Cost once per order, and the
+ * Service Charge per planned 20-foot or 40-foot container or per ton of a
+ * bulk order's weight (never rounded). They are the company's own fees,
+ * charged to the customer only.
+ */
+export const ORDER_CHARGE_KINDS = [
+  'FILE_COST',
+  'SERVICE_CHARGE_20FT',
+  'SERVICE_CHARGE_40FT',
+  'SERVICE_CHARGE_BULK_TON',
+] as const;
+export type OrderChargeKind = (typeof ORDER_CHARGE_KINDS)[number];
+export const OrderChargeKindSchema = z.enum(ORDER_CHARGE_KINDS);
+
+/** Name and unit of each charge, e.g. "Service Charge, 20-foot container" / "per container". */
+export const ORDER_CHARGE_LABELS: Readonly<
+  Record<OrderChargeKind, { readonly name: string; readonly unit: string }>
+> = {
+  FILE_COST: { name: 'File Cost', unit: 'per order' },
+  SERVICE_CHARGE_20FT: { name: 'Service Charge, 20-foot container', unit: 'per container' },
+  SERVICE_CHARGE_40FT: { name: 'Service Charge, 40-foot container', unit: 'per container' },
+  SERVICE_CHARGE_BULK_TON: { name: 'Service Charge, bulk', unit: 'per ton' },
+};
+
+/** The rates confirmed by the client, seeded at deployment (effective from 2000-01-01). */
+export const INITIAL_ORDER_CHARGE_RATES: Readonly<Record<OrderChargeKind, string>> = {
+  FILE_COST: '30',
+  SERVICE_CHARGE_20FT: '250',
+  SERVICE_CHARGE_40FT: '400',
+  SERVICE_CHARGE_BULK_TON: '6',
+};
+
+/**
+ * A rate in USD. Rates are append-only: a change records a new rate with its
+ * own effective date, which may lie in the future. An order uses the rate in
+ * force on its order date.
+ */
+export const OrderChargeRateSchema = z.object({
+  id: z.uuid(),
+  kind: OrderChargeKindSchema,
+  amountUsd: z.string(),
+  effectiveDate: DateOnlySchema,
+  note: z.string().nullable(),
+  /** Null for the initial rates seeded at deployment. */
+  recordedBy: z.object({ id: z.uuid(), displayName: z.string() }).nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type OrderChargeRate = z.infer<typeof OrderChargeRateSchema>;
+
+/** Rates in force today (Africa/Addis_Ababa), and the next scheduled change of each, if any. */
+export const CurrentOrderChargeRatesSchema = z.object({
+  asOf: DateOnlySchema,
+  rates: z.array(
+    z.object({
+      kind: OrderChargeKindSchema,
+      current: OrderChargeRateSchema.nullable(),
+      next: OrderChargeRateSchema.nullable(),
+    }),
+  ),
+});
+export type CurrentOrderChargeRates = z.infer<typeof CurrentOrderChargeRatesSchema>;
+
+export const CreateOrderChargeRateRequestSchema = z.strictObject({
+  kind: OrderChargeKindSchema,
+  amountUsd: MoneySchema.refine(
+    (value) => /[1-9]/.test(value),
+    'Enter an amount greater than zero',
+  ),
+  effectiveDate: DateOnlySchema.refine(
+    (value) => value >= '2000-01-01',
+    'Enter a date from 1 January 2000',
+  ),
+  note: optionalText(300),
+});
+export type CreateOrderChargeRateRequest = z.input<typeof CreateOrderChargeRateRequestSchema>;
+
+export const OrderChargeRateListQuerySchema = PaginationQuerySchema.extend({
+  kind: OrderChargeKindSchema.optional(),
+}).strict();
+export type OrderChargeRateListQuery = z.infer<typeof OrderChargeRateListQuerySchema>;

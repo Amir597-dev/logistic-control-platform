@@ -145,5 +145,15 @@ describe('section header action', () => {
         access(['exchange-rates.view', 'exchange-rates.manage']),
       )?.label,
     ).toBe('Record rate');
+    expect(
+      addActionFor(ADMIN_TABS, '/admin/charge-rates', access(['charge-rates.view']))?.label,
+    ).toBeUndefined();
+    expect(
+      addActionFor(
+        ADMIN_TABS,
+        '/admin/charge-rates',
+        access(['charge-rates.view', 'charge-rates.manage']),
+      )?.label,
+    ).toBe('Record rate');
   });
 });

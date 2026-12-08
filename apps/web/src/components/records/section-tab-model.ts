@@ -89,6 +89,13 @@ export const ADMIN_TABS: readonly SectionTab[] = [
     add: { label: 'Record rate', permission: 'exchange-rates.manage' },
   },
   {
+    label: 'Charge rates',
+    href: '/admin/charge-rates',
+    anyOf: ['charge-rates.view'],
+    module: 'master-data',
+    add: { label: 'Record rate', permission: 'charge-rates.manage' },
+  },
+  {
     label: 'Users',
     href: '/admin/users',
     anyOf: ['users.view'],

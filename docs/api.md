@@ -86,17 +86,19 @@ All require a session; writes also require the CSRF token. List endpoints return
 
 ### Master data (`ENABLED_MODULES` must include `master-data`; otherwise 404)
 
-| Method      | Path                                                    | Permission (view / manage)                      | Purpose                                                        |
-| ----------- | ------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------- |
-| GET / PUT   | `/company`                                              | `company.view` / `company.manage`               | System owner's profile; `version: null` creates it             |
-| GET / POST  | `/company/bank-accounts`                                | `company.view` / `company.manage`               | Accounts (numbers masked without `company.manage`)             |
-| PATCH       | `/company/bank-accounts/:id`                            | `company.manage`                                | Update; one active primary account                             |
-| POST        | `/company/bank-accounts/:id/archive`, `/restore`        | `company.manage`                                |                                                                |
-| GET / POST  | `/customers`, `/employees`, `/agents`, `/expense-types` | `<resource>.view` / `<resource>.manage`         | Paged list with search, status, sort / create                  |
-| GET / PATCH | `/<resource>/:id`                                       | `<resource>.view` / `<resource>.manage`         | One record / update                                            |
-| POST        | `/<resource>/:id/archive`, `/restore`                   | `<resource>.manage`                             | Archive and restore (history kept)                             |
-| GET         | `/exchange-rates/current`                               | `exchange-rates.view`                           | ETB and DJF rates in force today (Addis Ababa)                 |
-| GET / POST  | `/exchange-rates`                                       | `exchange-rates.view` / `exchange-rates.manage` | History (filter by currency) / record a new rate (append-only) |
+| Method      | Path                                                    | Permission (view / manage)                      | Purpose                                                         |
+| ----------- | ------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------- |
+| GET / PUT   | `/company`                                              | `company.view` / `company.manage`               | System owner's profile; `version: null` creates it              |
+| GET / POST  | `/company/bank-accounts`                                | `company.view` / `company.manage`               | Accounts (numbers masked without `company.manage`)              |
+| PATCH       | `/company/bank-accounts/:id`                            | `company.manage`                                | Update; one active primary account                              |
+| POST        | `/company/bank-accounts/:id/archive`, `/restore`        | `company.manage`                                |                                                                 |
+| GET / POST  | `/customers`, `/employees`, `/agents`, `/expense-types` | `<resource>.view` / `<resource>.manage`         | Paged list with search, status, sort / create                   |
+| GET / PATCH | `/<resource>/:id`                                       | `<resource>.view` / `<resource>.manage`         | One record / update                                             |
+| POST        | `/<resource>/:id/archive`, `/restore`                   | `<resource>.manage`                             | Archive and restore (history kept)                              |
+| GET         | `/exchange-rates/current`                               | `exchange-rates.view`                           | ETB and DJF rates in force today (Addis Ababa)                  |
+| GET / POST  | `/exchange-rates`                                       | `exchange-rates.view` / `exchange-rates.manage` | History (filter by currency) / record a new rate (append-only)  |
+| GET         | `/order-charge-rates/current`                           | `charge-rates.view`                             | File Cost and Service Charge rates in force, next scheduled     |
+| GET / POST  | `/order-charge-rates`                                   | `charge-rates.view` / `charge-rates.manage`     | History (filter by charge) / record a rate, future date allowed |
 
 Employee salaries additionally need `employees.salary`: without it the salary is returned as
 `null` with `salaryHidden: true`, and sending one answers 403.

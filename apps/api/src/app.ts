@@ -97,6 +97,7 @@ export function createApp(container: Container): Express {
       agents: container.agents,
       expenseTypes: container.expenseTypes,
       exchangeRates: container.exchangeRates,
+      orderChargeRates: container.orderChargeRates,
     }),
   );
 

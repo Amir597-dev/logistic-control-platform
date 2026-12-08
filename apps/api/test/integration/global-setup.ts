@@ -10,7 +10,7 @@ import { AuditService } from '../../src/modules/audit/index.js';
  *  1. applies all migrations as the migration owner role;
  *  2. empties every table except the append-only audit trail;
  *  3. synchronises reference data (permissions, seeded departments, system
- *     expense types).
+ *     expense types, initial order charge rates).
  *
  * As a safeguard the database name must end in `_test`, so a misconfigured
  * environment can never truncate a development or production database.
@@ -34,18 +34,18 @@ export default async function setup(): Promise<void> {
 
   const owner = createPrismaClient({ url: ownerUrl, poolMax: 2 });
   try {
-    // Exchange-rate history refuses TRUNCATE (append-only trigger). Only here,
-    // on a *_test database and as the owner, the trigger is switched off for
-    // the duration of one transaction. RESTART IDENTITY resets record codes.
+    // Rate histories refuse TRUNCATE (append-only triggers). Only here, on a
+    // *_test database and as the owner, the triggers are switched off for the
+    // duration of one transaction. RESTART IDENTITY resets record codes.
     await owner.$transaction([
-      owner.$executeRawUnsafe(
-        'ALTER TABLE "exchange_rates" DISABLE TRIGGER "exchange_rates_prevent_truncate"',
+      ...APPEND_ONLY_TRUNCATE_TRIGGERS.map(([table, trigger]) =>
+        owner.$executeRawUnsafe(`ALTER TABLE "${table}" DISABLE TRIGGER "${trigger}"`),
       ),
       owner.$executeRawUnsafe(
         `TRUNCATE TABLE ${TRUNCATED_TABLES.map((table) => `"${table}"`).join(', ')} RESTART IDENTITY`,
       ),
-      owner.$executeRawUnsafe(
-        'ALTER TABLE "exchange_rates" ENABLE TRIGGER "exchange_rates_prevent_truncate"',
+      ...APPEND_ONLY_TRUNCATE_TRIGGERS.map(([table, trigger]) =>
+        owner.$executeRawUnsafe(`ALTER TABLE "${table}" ENABLE TRIGGER "${trigger}"`),
       ),
     ]);
   } finally {
@@ -60,8 +60,15 @@ export default async function setup(): Promise<void> {
   }
 }
 
+/** Rate tables and the trigger that refuses TRUNCATE on each. */
+const APPEND_ONLY_TRUNCATE_TRIGGERS = [
+  ['exchange_rates', 'exchange_rates_prevent_truncate'],
+  ['order_charge_rates', 'order_charge_rates_prevent_truncate'],
+] as const;
+
 /** Every table except the append-only audit trail and Prisma's migration history. */
 const TRUNCATED_TABLES = [
+  'order_charge_rates',
   'exchange_rates',
   'expense_types',
   'agents',

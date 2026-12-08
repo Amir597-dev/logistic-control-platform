@@ -21,6 +21,7 @@ import {
   EmployeeService,
   ExchangeRateService,
   ExpenseTypeService,
+  OrderChargeRateService,
   PrismaEmployeeDirectory,
   ZERO_BALANCES,
 } from './modules/master-data/index.js';
@@ -49,6 +50,7 @@ export interface Container {
   readonly agents: AgentService;
   readonly expenseTypes: ExpenseTypeService;
   readonly exchangeRates: ExchangeRateService;
+  readonly orderChargeRates: OrderChargeRateService;
   readonly health: HealthService;
   dispose(): Promise<void>;
 }
@@ -108,6 +110,7 @@ export function createContainer(
   const agents = new AgentService({ prisma, audit, clock });
   const expenseTypes = new ExpenseTypeService({ prisma, audit, clock });
   const exchangeRates = new ExchangeRateService({ prisma, audit, clock });
+  const orderChargeRates = new OrderChargeRateService({ prisma, audit, clock });
 
   const health = new HealthService({
     prisma,
@@ -137,6 +140,7 @@ export function createContainer(
     agents,
     expenseTypes,
     exchangeRates,
+    orderChargeRates,
     health,
     dispose: async () => {
       storage.close?.();

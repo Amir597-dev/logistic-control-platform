@@ -7,11 +7,13 @@ import {
   CreateEmployeeRequestSchema,
   CreateExchangeRateRequestSchema,
   CreateExpenseTypeRequestSchema,
+  CreateOrderChargeRateRequestSchema,
   CustomerListQuerySchema,
   EmployeeListQuerySchema,
   ExchangeRateListQuerySchema,
   ExpenseTypeListQuerySchema,
   IdParamsSchema,
+  OrderChargeRateListQuerySchema,
   type Page,
   type PermissionCode,
   SaveCompanyProfileRequestSchema,
@@ -35,6 +37,7 @@ import type { CustomerService } from './customers.service.js';
 import type { EmployeeService } from './employees.service.js';
 import type { ExchangeRateService } from './exchange-rates.service.js';
 import type { ExpenseTypeService } from './expense-types.service.js';
+import type { OrderChargeRateService } from './order-charge-rates.service.js';
 
 export interface MasterDataRouterDeps {
   readonly company: CompanyService;
@@ -43,6 +46,7 @@ export interface MasterDataRouterDeps {
   readonly agents: AgentService;
   readonly expenseTypes: ExpenseTypeService;
   readonly exchangeRates: ExchangeRateService;
+  readonly orderChargeRates: OrderChargeRateService;
 }
 
 /**
@@ -132,7 +136,8 @@ function mountArchivable<
 
 /** Master data under /api/v1 (Phase 3), mounted behind the `master-data` module flag. */
 export function createMasterDataRouter(deps: MasterDataRouterDeps): Router {
-  const { company, customers, employees, agents, expenseTypes, exchangeRates } = deps;
+  const { company, customers, employees, agents, expenseTypes, exchangeRates, orderChargeRates } =
+    deps;
   const router = Router();
 
   // ------------------------------------------------------------------ company
@@ -295,6 +300,32 @@ export function createMasterDataRouter(deps: MasterDataRouterDeps): Router {
     requirePermission('exchange-rates.manage'),
     handle({ body: CreateExchangeRateRequestSchema }, async ({ body }, req, res) => {
       sendData(res, 201, await exchangeRates.record(body, commandContext(req)));
+    }),
+  );
+
+  // ------------------------------------------------------- order charge rates
+
+  router.get(
+    '/order-charge-rates/current',
+    requirePermission('charge-rates.view'),
+    handle({}, async (_input, _req, res) => {
+      sendData(res, 200, await orderChargeRates.current());
+    }),
+  );
+
+  router.get(
+    '/order-charge-rates',
+    requirePermission('charge-rates.view'),
+    handle({ query: OrderChargeRateListQuerySchema }, async ({ query }, _req, res) => {
+      sendPage(res, await orderChargeRates.list(query));
+    }),
+  );
+
+  router.post(
+    '/order-charge-rates',
+    requirePermission('charge-rates.manage'),
+    handle({ body: CreateOrderChargeRateRequestSchema }, async ({ body }, req, res) => {
+      sendData(res, 201, await orderChargeRates.record(body, commandContext(req)));
     }),
   );
 

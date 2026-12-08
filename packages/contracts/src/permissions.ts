@@ -101,6 +101,14 @@ export const PERMISSION_CATALOGUE = {
     module: 'master-data',
     description: 'Record new ETB and DJF exchange rates',
   },
+  'charge-rates.view': {
+    module: 'master-data',
+    description: 'View the File Cost and Service Charge rates and their history',
+  },
+  'charge-rates.manage': {
+    module: 'master-data',
+    description: 'Record new File Cost and Service Charge rates',
+  },
 } as const satisfies Record<string, PermissionDefinition>;
 
 export type PermissionCode = keyof typeof PERMISSION_CATALOGUE;

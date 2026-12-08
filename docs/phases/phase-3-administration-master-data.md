@@ -22,6 +22,7 @@ rates for ETB, DJF and USD; search, filters, pagination and archive.
 | Agents                                 | `/agents` (+ archive/restore)                                     | Master data › Agents                    |
 | Expense types (USD default values)     | `/expense-types` (+ archive/restore)                              | Master data › Expense types             |
 | Exchange rates ETB / DJF per USD       | `GET /exchange-rates/current`, `GET/POST /exchange-rates`         | Admin › Exchange rates                  |
+| File Cost and Service Charge rates     | `GET /order-charge-rates/current`, `GET/POST /order-charge-rates` | Admin › Charge rates                    |
 | Navigation                             | —                                                                 | Main menu, mobile "More", header Create |
 
 USD is the reference currency, so it carries no rate of its own; ETB and DJF rates are stored
@@ -68,7 +69,11 @@ protection. In short:
 - balances are read-only and come from the ledger (zero until Phase 7);
 - a user always has their employee's department; moving the employee moves the account;
 - exchange rates are append-only; the rate in force is the latest effective on or before a day;
-- the four system expense types cannot be archived;
+- the two system expense types (Delivery Order, No9 Approved) cannot be archived;
+- File Cost and the Service Charge are order charges, not expense types (2026-12-08): USD
+  rates (30 per order; 250 per 20-foot and 400 per 40-foot container; 6 per bulk ton) kept as
+  append-only history with effective dates, future dates allowed. An order uses the rates in
+  force on its order date; the automatic charging arrives with orders in Phase 4;
 - salaries need `employees.salary`; bank account numbers are masked without `company.manage`;
 - each customer has File Number initials (2–5 letters), suggested from its company name and
   editable; they are unique across all customers (archived included) and lock once that
@@ -79,7 +84,8 @@ protection. In short:
 
 `company.view`, `company.manage`, `customers.view`, `customers.manage`, `employees.view`,
 `employees.manage`, `employees.salary`, `agents.view`, `agents.manage`, `expense-types.view`,
-`expense-types.manage`, `exchange-rates.view`, `exchange-rates.manage`. As with every new
+`expense-types.manage`, `exchange-rates.view`, `exchange-rates.manage`, `charge-rates.view`,
+`charge-rates.manage`. As with every new
 code, `db:sync` grants them to the Admin department only; other departments receive them on
 the User roles screen.
 
@@ -93,7 +99,9 @@ the User roles screen.
 - `company.created`, `company.updated`
 - `bank-account.*`, `customer.*`, `employee.*`, `agent.*`, `expense-type.*`, each with
   `created`, `updated`, `archived` and `restored`
-- `exchange-rate.recorded`
+- `exchange-rate.recorded`, `order-charge-rate.recorded`
+- `expense-type.archived` written by the migration that retired the File Cost and Service
+  Charge system types (no user; the reason is in the metadata)
 
 Salaries and bank account numbers are recorded as `[REDACTED]`.
 
@@ -101,8 +109,8 @@ Salaries and bank account numbers are recorded as `[REDACTED]`.
 
 Master data ships behind `ENABLED_MODULES` (`master-data`). While it is off, its endpoints
 answer 404, they are left out of the OpenAPI document, their permissions are removed from
-sessions, and the web app hides the Master data section, the Company and Exchange rates
-pages and the matching Create entries. Identity administration (users, departments, user
+sessions, and the web app hides the Master data section, the Company, Exchange rates and
+Charge rates pages and the matching Create entries. Identity administration (users, departments, user
 roles, audit) is always on. The staging stack keeps `identity` only until the client accepts
 the phase.
 

@@ -90,6 +90,12 @@ export const CREATE_ITEMS: readonly CreateItem[] = [
     permission: 'exchange-rates.manage',
     module: 'master-data',
   },
+  {
+    label: 'Charge rate',
+    href: '/admin/charge-rates?form=new',
+    permission: 'charge-rates.manage',
+    module: 'master-data',
+  },
   { label: 'User', href: '/admin/users?form=new', permission: 'users.manage' },
   { label: 'Department', href: '/admin/departments?form=new', permission: 'departments.manage' },
 ];

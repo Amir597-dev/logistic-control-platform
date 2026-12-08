@@ -1,10 +1,13 @@
 import {
   type ExpenseTypeSystemKey,
+  INITIAL_ORDER_CHARGE_RATES,
   isPermissionCode,
+  ORDER_CHARGE_KINDS,
   PERMISSION_CATALOGUE,
   PERMISSION_CODES,
 } from '@lcs/contracts';
 
+import { dateOnlyToDb } from '../lib/dates.js';
 import { findActiveByNormalizedName } from '../lib/persistence.js';
 import type { PrismaClient } from '../lib/prisma.js';
 import type { AuditService } from '../modules/audit/index.js';
@@ -20,23 +23,25 @@ export const SEEDED_DEPARTMENTS = [
 export const ADMIN_DEPARTMENT_CODE = 'ADMIN';
 
 /**
- * Expense types that later phases refer to by key: File Cost (Phase 4),
- * Service Charge, Delivery Order and No9 Approved (Phase 5). They are created
- * once without a default value; administrators may rename them and set the
- * default (client decision 2026-12-03).
+ * Expense types that Phase 5 refers to by key: Delivery Order and No9
+ * Approved. They are created once without a default value; administrators may
+ * rename them and set the default (client decision 2026-12-03). File Cost and
+ * Service Charge are order charges with their own rates (2026-12-08).
  */
 export const SYSTEM_EXPENSE_TYPES: readonly { key: ExpenseTypeSystemKey; name: string }[] = [
-  { key: 'FILE_COST', name: 'File Cost' },
-  { key: 'SERVICE_CHARGE', name: 'Service Charge' },
   { key: 'DELIVERY_ORDER', name: 'Delivery Order' },
   { key: 'NO9_APPROVED', name: 'No9 Approved' },
 ];
+
+/** The initial rates take effect from the earliest date the table accepts, so every order has one. */
+export const INITIAL_RATES_EFFECTIVE_DATE = '2000-01-01';
 
 export interface ReferenceDataReport {
   readonly permissionsAdded: readonly string[];
   readonly permissionsRemoved: readonly string[];
   readonly departmentsCreated: readonly string[];
   readonly expenseTypesCreated: readonly string[];
+  readonly orderChargeRatesCreated: readonly string[];
 }
 
 /**
@@ -48,7 +53,8 @@ export interface ReferenceDataReport {
  *    even archived, is never recreated);
  *  - permissions that are new in this release are granted to the Admin
  *    department. Grants an administrator removed later are not restored;
- *  - system expense types are created once, identified by their key.
+ *  - system expense types are created once, identified by their key;
+ *  - each order charge without any rate gets the client's initial rate.
  * Everything runs in one transaction and is audited when anything changed.
  */
 export async function syncReferenceData(
@@ -119,17 +125,36 @@ export async function syncReferenceData(
       expenseTypesCreated.push(expenseType.key);
     }
 
+    // Rates are never deleted, so a charge without any rate has never been seeded.
+    const orderChargeRatesCreated: string[] = [];
+    for (const kind of ORDER_CHARGE_KINDS) {
+      const found = await tx.orderChargeRate.findFirst({ where: { kind }, select: { id: true } });
+      if (found) continue;
+      await tx.orderChargeRate.create({
+        data: {
+          kind,
+          amountUsd: INITIAL_ORDER_CHARGE_RATES[kind],
+          effectiveDate: dateOnlyToDb(INITIAL_RATES_EFFECTIVE_DATE),
+          note: 'Initial rate confirmed by the client',
+          recordedByUserId: null,
+        },
+      });
+      orderChargeRatesCreated.push(kind);
+    }
+
     const report = {
       permissionsAdded,
       permissionsRemoved,
       departmentsCreated,
       expenseTypesCreated,
+      orderChargeRatesCreated,
     };
     const changed =
       permissionsAdded.length +
       permissionsRemoved.length +
       departmentsCreated.length +
-      expenseTypesCreated.length;
+      expenseTypesCreated.length +
+      orderChargeRatesCreated.length;
     if (changed > 0) {
       await audit.record(
         {
