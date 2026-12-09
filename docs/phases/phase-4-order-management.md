@@ -50,6 +50,30 @@ Rules confirmed on 2026-12-09 are in [ADR 0006](../decisions/0006-phase-4-order-
 Not in this phase (by decision): the **Reopen completed order** panel (Phase 6, ADR 0006);
 shipped quantities and waybill numbers (Phase 6) show as 0 / "—" / "Not shipped".
 
+### Deliberate differences from the templates (reviewed 2026-12-09)
+
+- **Status stepper** shows Pending → Processing → Goods in Freezone → Completed (plus Partially
+  Shipped when the order went through it). The template's three steps skip Goods in Freezone,
+  which contradicts the state machine and the template's own status history.
+- **Reopen**: the "Reopen completed order" panel, its text "Reopening requires a reason and
+  elevated permission" and "Open full details to request an authorized reopen" are left out until
+  Phase 6 builds reopening (ADR 0006); the locked banner and note remain.
+- **B/L No. on Edit** is editable while Pending (template shows it locked); ADR 0006.
+- **Weight unit** is shown as a fixed "ton" (template shows a drop-down with a single option);
+  ADR 0006.
+- **Charge wording** is "File Cost" and "Service Charge · 2 × 20 ft at USD 250" everywhere; the
+  templates mix "File cost", "Container service", "Bulk service" and "1 × 40 ft service".
+- **Agent and Shipment type** filters stay in the Filters panel, not separate toolbar buttons
+  (decision 2026-12-09). A **date range** button is also kept on phones.
+- **Phone container rows** use two fields per line instead of four, which are too narrow to read
+  at 360–375 px.
+- **Shared look kept from Phase 3** for consistency across lists and forms: dates as "9 Dec 2026"
+  (templates "09 Dec 2026"), 10 rows per page by default (template 25), icon-only previous / next
+  page buttons, the sliders icon on Filters (template funnel), the native date input, and input
+  heights and label sizes of the design system.
+- **Added**: Created / Last changed on the detail page, "Rows left empty can be completed later",
+  the rate note under the charges, and a close (×) button on the list's order summary.
+
 ## Rules and where they are enforced
 
 Every rule is checked by the API service and again by the database:

@@ -2,6 +2,7 @@
 
 import {
   CONTAINER_SIZE_LABELS,
+  ORDER_STATUS_LABELS,
   type OrderCharges,
   type OrderDetail,
   OrderDetailSchema,
@@ -9,11 +10,17 @@ import {
 } from '@lcs/contracts';
 import { useQuery } from '@tanstack/react-query';
 
-import { CoinsIcon } from '../../../components/icons';
+import { CheckCircleSolidIcon, CoinsIcon } from '../../../components/icons';
 import { OrderStatusBadge } from '../../../components/status-badge';
 import { apiRequest } from '../../../lib/api/client';
 import { formatDecimal } from '../../../lib/format';
-import { chargeLineText, formatUsd, progressAmount, progressPercent } from './order-display';
+import {
+  chargeLineText,
+  formatUsd,
+  progressAmount,
+  progressPercent,
+  statusSteps,
+} from './order-display';
 import styles from './orders.module.css';
 
 /** Every order query key starts with this, so invalidating it refreshes lists and details. */
@@ -172,5 +179,32 @@ export function ContainersTable({
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Horizontal status steps of the order summary (approved list templates). */
+export function StatusStepper({ order }: { readonly order: OrderDetail }) {
+  const steps = statusSteps(
+    order.status,
+    order.statusHistory.map((change) => change.toStatus),
+  );
+  return (
+    <ol className={styles.statusStepper} aria-label="Status progress">
+      {steps.map((step) => (
+        <li
+          key={step.status}
+          className={step.reached ? styles.stepReached : undefined}
+          aria-current={step.current ? 'step' : undefined}
+        >
+          <span className={styles.stepMarker} aria-hidden="true">
+            {step.reached ? <CheckCircleSolidIcon size={30} /> : null}
+          </span>
+          <span className={styles.stepLabel}>
+            {ORDER_STATUS_LABELS[step.status]}
+            <span className="visually-hidden">{step.reached ? ' (reached)' : ' (not yet)'}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }

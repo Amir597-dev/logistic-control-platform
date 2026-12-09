@@ -15,6 +15,8 @@ interface ListToolbarProps {
   readonly searchLabel?: string;
   /** Before the search box, e.g. the audit log's date range. */
   readonly leading?: ReactNode;
+  /** After the Filters button, e.g. the order list's date range and sort. */
+  readonly trailing?: ReactNode;
   /** The list's filters: a Filters button with a count, its panel and the applied chips. */
   readonly filters?: FiltersState;
   /** Title of the Filters panel, e.g. "Filter users". */
@@ -98,6 +100,7 @@ export function ListToolbar(props: ListToolbarProps) {
             ) : null}
           </button>
         ) : null}
+        {props.trailing}
       </div>
       {filters ? (
         <>

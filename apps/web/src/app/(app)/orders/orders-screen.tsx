@@ -17,7 +17,18 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useId, useMemo } from 'react';
 import { z } from 'zod';
 
-import { ChevronRightIcon, ExternalLinkIcon, LockIcon, PlusIcon } from '../../../components/icons';
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  CloseIcon,
+  ContainerIcon,
+  ExternalLinkIcon,
+  FileIcon,
+  InfoIcon,
+  LockIcon,
+  PlusIcon,
+  SortIcon,
+} from '../../../components/icons';
 import { addDays, parseDayRange } from '../../../components/records/filters/date-range';
 import { DateRangeButton } from '../../../components/records/filters/date-range-button';
 import type { FilterField } from '../../../components/records/filters/filter-model';
@@ -36,22 +47,22 @@ import { formatDate } from '../../../lib/format';
 import { useHasPermission } from '../../../lib/session/session-provider';
 import {
   agentLabel,
-  customerLabel,
+  planText,
   progressAmount,
   progressPercent,
   progressSummary,
   shipmentText,
 } from './order-display';
-import { ChargesPanel, ContainersTable, ORDERS_PATH, useOrder } from './order-parts';
+import { ChargesPanel, ContainersTable, ORDERS_PATH, StatusStepper, useOrder } from './order-parts';
 import styles from './orders.module.css';
 
 /** Sort choices of the toolbar: field and direction together. */
 const SORT_OPTIONS = [
-  { value: 'orderDate:desc', label: 'Order Date (newest)' },
-  { value: 'orderDate:asc', label: 'Order Date (oldest)' },
-  { value: 'orderNumber:asc', label: 'Order No. (A–Z)' },
-  { value: 'orderNumber:desc', label: 'Order No. (Z–A)' },
-  { value: 'createdAt:desc', label: 'Recently created' },
+  { value: 'orderDate:desc', field: 'Order Date', direction: 'newest' },
+  { value: 'orderDate:asc', field: 'Order Date', direction: 'oldest' },
+  { value: 'orderNumber:asc', field: 'Order No.', direction: 'A–Z' },
+  { value: 'orderNumber:desc', field: 'Order No.', direction: 'Z–A' },
+  { value: 'createdAt:desc', field: 'Created', direction: 'newest' },
 ] as const;
 const SORT_FIELDS = ['orderDate', 'orderNumber', 'createdAt'] as const;
 
@@ -133,7 +144,9 @@ export function OrdersScreen() {
     if (mobile) openDetail(order);
     else write({ selected: order.id });
   };
-  const sortValue = `${list.state.sort}:${list.state.order}`;
+  const sortOption =
+    SORT_OPTIONS.find((option) => option.value === `${list.state.sort}:${list.state.order}`) ??
+    SORT_OPTIONS[0];
 
   return (
     <div className="page-container">
@@ -176,40 +189,52 @@ export function OrdersScreen() {
           searchLabel="Search B/L, customer, agent or container"
           filters={filters}
           filterTitle="Filter orders"
-          leading={
-            <DateRangeButton
-              value={range}
-              subject="Order"
-              onChange={(next) => {
-                write({ from: next?.from ?? null, to: next?.to ?? null, page: null });
-              }}
-            />
+          trailing={
+            <div className={styles.toolbarTrailing}>
+              <DateRangeButton
+                value={range}
+                subject="Order"
+                emptyLabel="Date range"
+                onChange={(next) => {
+                  write({ from: next?.from ?? null, to: next?.to ?? null, page: null });
+                }}
+              />
+              <div className={styles.sortBox}>
+                <span className={styles.sortFace} aria-hidden="true">
+                  <SortIcon size={20} />
+                  <span className={styles.notMobile}>
+                    Sort: <strong>{sortOption.field}</strong> ({sortOption.direction})
+                  </span>
+                  <span className={styles.mobileOnly}>Sort</span>
+                  <ChevronDownIcon size={18} />
+                </span>
+                <label htmlFor={ids.sort} className="visually-hidden">
+                  Sort orders
+                </label>
+                <select
+                  id={ids.sort}
+                  className={styles.sortSelect}
+                  value={sortOption.value}
+                  onChange={(event) => {
+                    const [sort = 'orderDate', order = 'desc'] = event.target.value.split(':');
+                    const isDefault = sort === 'orderDate' && order === 'desc';
+                    write({
+                      sort: isDefault ? null : sort,
+                      order: isDefault ? null : order,
+                      page: null,
+                    });
+                  }}
+                >
+                  {SORT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.field} ({option.direction})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
           }
         />
-        <div className={styles.sortBox}>
-          <label htmlFor={ids.sort} className="visually-hidden">
-            Sort orders
-          </label>
-          <select
-            id={ids.sort}
-            className="form-control"
-            value={sortValue}
-            onChange={(event) => {
-              const [sort = 'orderDate', order = 'desc'] = event.target.value.split(':');
-              write({
-                sort: sort === 'orderDate' && order === 'desc' ? null : sort,
-                order: sort === 'orderDate' && order === 'desc' ? null : order,
-                page: null,
-              });
-            }}
-          >
-            {SORT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                Sort: {option.label}
-              </option>
-            ))}
-          </select>
-        </div>
         <p className={styles.orderCount} aria-live="polite">
           {orders.total === null
             ? ''
@@ -240,7 +265,12 @@ export function OrdersScreen() {
               <thead>
                 <tr>
                   <th scope="col">
-                    Order No. / B/L No.<span className={styles.mobileOnly}> · Customer</span>
+                    <span className={styles.notMobile}>Order No. / B/L No.</span>
+                    <span className={styles.mobileOnly}>
+                      B/L No.
+                      <br />
+                      Customer
+                    </span>
                   </th>
                   <th scope="col" className={styles.notMobile}>
                     Customer
@@ -308,7 +338,14 @@ export function OrdersScreen() {
                         </td>
                         <td className={styles.notMobile}>{order.customer.companyName}</td>
                         <td className={styles.desktopOnly}>{order.agent.name}</td>
-                        <td>{shipmentText(order)}</td>
+                        <td>
+                          {shipmentText(order)}
+                          {order.bulk ? (
+                            <span className={`${styles.tabletOnly} ${styles.secondaryLine}`}>
+                              {progressAmount(order.progress, order.progress.planned)}
+                            </span>
+                          ) : null}
+                        </td>
                         <td className={`${styles.desktopOnly} ${styles.numericCell}`}>
                           {progressAmount(order.progress, order.progress.planned)}
                         </td>
@@ -320,7 +357,10 @@ export function OrdersScreen() {
                         </td>
                         <td className={styles.mobileOnly}>
                           {progressSummary(order.progress)}
-                          <span className={styles.miniBar} aria-hidden="true">
+                          <span
+                            className={`${styles.miniBar}${progressPercent(order.progress) === 100 ? ` ${styles.miniBarDone}` : ''}`}
+                            aria-hidden="true"
+                          >
                             <span
                               style={{ width: `${String(progressPercent(order.progress))}%` }}
                             />
@@ -371,7 +411,7 @@ export function OrdersScreen() {
   );
 }
 
-/** Summary of the selected order beside (tablet) or below (desktop) the list. */
+/** Summary of the selected order below (desktop) or beside (tablet) the list. */
 function OrderPreview({
   orderId,
   onClose,
@@ -380,7 +420,7 @@ function OrderPreview({
   readonly onClose: () => void;
 }) {
   const order = useOrder(orderId);
-  const ids = { title: useId(), charges: useId() };
+  const ids = { title: useId(), info: useId(), shipment: useId(), charges: useId() };
   if (order.isPending) {
     return (
       <section className={`panel ${styles.preview}`} aria-busy="true">
@@ -401,68 +441,72 @@ function OrderPreview({
     );
   }
   const data = order.data;
+  const completed = data.status === 'COMPLETED';
   return (
     <section className={`panel ${styles.preview}`} aria-labelledby={ids.title}>
       <div className={styles.previewHeader}>
         <div className={styles.titleRow}>
           <h2 id={ids.title}>Order {data.orderNumber}</h2>
           <OrderStatusBadge status={data.status} />
+          {completed ? (
+            <p className={styles.lockedNote}>
+              <LockIcon size={20} />
+              Completed order — locked
+            </p>
+          ) : null}
         </div>
-        {data.status === 'COMPLETED' ? (
-          <p className={styles.lockedNote}>
-            <LockIcon size={18} />
-            Completed order — locked
-          </p>
-        ) : null}
-        <button type="button" className={styles.linkButton} onClick={onClose}>
-          Close summary
+        <button
+          type="button"
+          className={styles.closeButton}
+          aria-label="Close the order summary"
+          onClick={onClose}
+        >
+          <CloseIcon size={22} />
         </button>
       </div>
+      <StatusStepper order={data} />
       <div className={styles.previewGrid}>
-        <div>
-          <h3 className={styles.previewHeading}>Order information</h3>
-          <dl className={styles.infoList}>
-            <div className={styles.infoRow}>
-              <dt>Customer</dt>
-              <dd>{customerLabel(data.customer)}</dd>
-            </div>
-            <div className={styles.infoRow}>
-              <dt>Agent</dt>
-              <dd>{agentLabel(data.agent)}</dd>
-            </div>
-            <div className={styles.infoRow}>
-              <dt>Order date</dt>
-              <dd>{formatDate(data.orderDate)}</dd>
-            </div>
-            <div className={styles.infoRow}>
-              <dt>Goods description</dt>
-              <dd>{data.goodsDescription}</dd>
-            </div>
-            <div className={styles.infoRow}>
-              <dt>Remarks</dt>
-              <dd>{data.remarks ?? '—'}</dd>
-            </div>
+        <section aria-labelledby={ids.info}>
+          <h3 id={ids.info} className={styles.previewHeading}>
+            <FileIcon size={22} />
+            Order information
+          </h3>
+          <dl className={`${styles.infoList} ${styles.previewInfo}`}>
+            <InfoRow label="Customer" value={data.customer.companyName} />
+            <InfoRow label="Agent" value={agentLabel(data.agent)} />
+            <InfoRow label="Order date" value={formatDate(data.orderDate)} />
+            <InfoRow label="B/L No." value={data.orderNumber} strong />
+            <InfoRow label="Goods description" value={data.goodsDescription} />
+            <InfoRow label="Remarks" value={data.remarks ?? '—'} />
           </dl>
-        </div>
-        <div>
-          <h3 className={styles.previewHeading}>Shipment</h3>
-          <dl className={styles.infoList}>
-            <div className={styles.infoRow}>
-              <dt>Type</dt>
-              <dd>
-                {SHIPMENT_TYPE_LABELS[data.shipmentType]} — {shipmentText(data)}
-              </dd>
-            </div>
-            <div className={styles.infoRow}>
-              <dt>Planned</dt>
+        </section>
+        <section aria-labelledby={ids.shipment}>
+          <h3 id={ids.shipment} className={styles.previewHeading}>
+            <ContainerIcon size={22} />
+            {data.shipmentType === 'CONTAINER' ? 'Shipment & container' : 'Shipment'}
+          </h3>
+          <dl className={`${styles.infoList} ${styles.previewInfo}`}>
+            <InfoRow label="Type" value={SHIPMENT_TYPE_LABELS[data.shipmentType]} />
+            <InfoRow
+              label="Cargo"
+              value={
+                data.containerPlan
+                  ? `${planText(data)} — ${data.goodsDescription}`
+                  : `${progressAmount(data.progress, data.progress.planned)} — ${data.goodsDescription}`
+              }
+            />
+          </dl>
+          <dl className={styles.progressInline}>
+            <div>
+              <dt>Planned:</dt>
               <dd>{progressAmount(data.progress, data.progress.planned)}</dd>
             </div>
-            <div className={styles.infoRow}>
-              <dt>Shipped</dt>
+            <div>
+              <dt>Shipped:</dt>
               <dd>{progressAmount(data.progress, data.progress.shipped)}</dd>
             </div>
-            <div className={styles.infoRow}>
-              <dt>Remaining</dt>
+            <div>
+              <dt>Remaining:</dt>
               <dd>{progressAmount(data.progress, data.progress.remaining)}</dd>
             </div>
           </dl>
@@ -472,9 +516,15 @@ function OrderPreview({
               caption={`Containers of order ${data.orderNumber}`}
             />
           ) : null}
-        </div>
+        </section>
         <div>
           <ChargesPanel charges={data.charges} headingId={ids.charges} />
+          {completed ? (
+            <p className={styles.previewNote}>
+              <InfoIcon size={20} />
+              Completed orders are locked.
+            </p>
+          ) : null}
           <Link
             href={`/orders/${data.id}`}
             className={`button button-secondary ${styles.fullDetails}`}
@@ -485,5 +535,22 @@ function OrderPreview({
         </div>
       </div>
     </section>
+  );
+}
+
+function InfoRow({
+  label,
+  value,
+  strong = false,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly strong?: boolean;
+}) {
+  return (
+    <div className={styles.infoRow}>
+      <dt>{label}</dt>
+      <dd>{strong ? <strong>{value}</strong> : value}</dd>
+    </div>
   );
 }

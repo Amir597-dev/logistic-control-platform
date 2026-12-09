@@ -32,8 +32,9 @@ import {
 
 import {
   AlertCircleIcon,
+  CalendarIcon,
   CheckCircleIcon,
-  ClockIcon,
+  CheckCircleSolidIcon,
   ContainerIcon,
   InfoIcon,
   LayersIcon,
@@ -41,14 +42,10 @@ import {
   MinusIcon,
   PlusIcon,
   UserIcon,
+  UsersIcon,
 } from '../../../components/icons';
 import { ConfirmDialog } from '../../../components/records/confirm-dialog';
-import {
-  FieldFrame,
-  SelectField,
-  TextAreaField,
-  TextField,
-} from '../../../components/records/fields';
+import { FieldFrame, SelectField, TextField } from '../../../components/records/fields';
 import { Notice, type NoticeMessage } from '../../../components/records/notice';
 import { OrderStatusBadge } from '../../../components/status-badge';
 import { apiRequest, queryString } from '../../../lib/api/client';
@@ -121,8 +118,11 @@ function EditOrderLoader({ orderId }: { readonly orderId: string }) {
       <div className="page-container">
         <Breadcrumb current={order.data.orderNumber} orderId={order.data.id} />
         <p className={`${styles.banner} ${styles.bannerLocked}`}>
-          <LockIcon size={24} />
-          Completed order — shipment totals are locked and the order cannot be edited.
+          <LockIcon size={28} />
+          <span className={styles.bannerDivider} aria-hidden="true" />
+          <strong>
+            Completed order — shipment totals are locked and the order cannot be edited.
+          </strong>
         </p>
         <Link href={`/orders/${order.data.id}`}>Back to the order</Link>
       </div>
@@ -468,7 +468,7 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
             </FormSection>
 
             <FormSection title="Parties">
-              <div className={styles.twoColumns}>
+              <div className={`${styles.twoColumns} ${styles.partiesColumns}`}>
                 <PartyCombobox
                   id="field-customerId"
                   label="Customer"
@@ -521,14 +521,7 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
                 maxLength={300}
                 wide
               />
-              <TextAreaField
-                form={form}
-                name="remarks"
-                label="Remarks"
-                maxLength={1000}
-                rows={2}
-                wide
-              />
+              <TextField form={form} name="remarks" label="Remarks" maxLength={1000} wide />
               <fieldset className={styles.segmentedField}>
                 <legend className="form-label">
                   Shipment type
@@ -636,10 +629,12 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
                   ) : (
                     <div className={styles.containerRows}>
                       <div className={styles.containerHeader} aria-hidden="true">
-                        <span>Container No. *</span>
-                        <span>Seal No. *</span>
-                        <span>Type *</span>
-                        <span>Weight (kg) *</span>
+                        {['Container No.', 'Seal No.', 'Type', 'Weight'].map((heading) => (
+                          <span key={heading}>
+                            {heading}
+                            <span className={styles.required}>*</span>
+                          </span>
+                        ))}
                       </div>
                       {rows.fields.map((row, index) => {
                         const rowErrors = errors.containers?.[index];
@@ -666,10 +661,14 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
                             <div className={styles.rowField}>
                               <label className={styles.rowLabel} htmlFor={`${prefix}.size`}>
                                 Type
+                                <span className={styles.required} aria-hidden="true">
+                                  *
+                                </span>
                               </label>
                               <select
                                 id={`${prefix}.size`}
                                 className="form-control"
+                                aria-required
                                 aria-invalid={rowErrors?.size ? true : undefined}
                                 aria-describedby={
                                   rowErrors?.size ? `${prefix}.size-error` : undefined
@@ -694,7 +693,7 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
                             </div>
                             <RowInput
                               id={`${prefix}.weightKg`}
-                              label="Weight (kg)"
+                              label="Weight"
                               error={rowErrors?.weightKg?.message}
                               input={register(`containers.${index}.weightKg`)}
                               inputMode="decimal"
@@ -716,11 +715,11 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
                 <h2 className={styles.blockTitle}>Order summary</h2>
                 <dl className={styles.summaryList}>
                   <SummaryItem
-                    icon={<UserIcon size={20} />}
+                    icon={<UsersIcon size={22} />}
                     label="Customer"
                     value={labels.customer}
                   />
-                  <SummaryItem icon={<UserIcon size={20} />} label="Agent" value={labels.agent} />
+                  <SummaryItem icon={<UsersIcon size={22} />} label="Agent" value={labels.agent} />
                   <SummaryItem
                     icon={<ContainerIcon size={20} />}
                     label="Shipment"
@@ -768,11 +767,11 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
 
             {conflict && base ? (
               <section className={styles.asideBlock} aria-labelledby={ids.conflict}>
-                <h2 id={ids.conflict} className={styles.blockTitle}>
+                <h2 id={ids.conflict} className={`${styles.blockTitle} ${styles.blockTitleError}`}>
                   <AlertCircleIcon size={24} />
                   Conflict details
                 </h2>
-                <dl className={styles.summaryList}>
+                <dl className={`${styles.summaryList} ${styles.summaryPlain}`}>
                   <SummaryItem
                     icon={<LayersIcon size={20} />}
                     label="Server version"
@@ -789,7 +788,7 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
                     value={conflict.updatedBy.displayName}
                   />
                   <SummaryItem
-                    icon={<ClockIcon size={20} />}
+                    icon={<CalendarIcon size={20} />}
                     label="Changed at"
                     value={formatDateTime(conflict.updatedAt)}
                   />
@@ -803,7 +802,10 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
                 className={`${styles.asideBlock} ${styles.checks}`}
                 aria-labelledby={ids.checks}
               >
-                <h2 id={ids.checks} className={styles.blockTitle}>
+                <h2
+                  id={ids.checks}
+                  className={`${styles.blockTitle}${errorCount > 0 ? ` ${styles.blockTitleError}` : ''}`}
+                >
                   {errorCount > 0 ? <AlertCircleIcon size={24} /> : <CheckCircleIcon size={24} />}
                   Validation
                 </h2>
@@ -813,7 +815,7 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
                       {check.state === 'error' ? (
                         <AlertCircleIcon size={22} title="Problem" />
                       ) : check.state === 'ok' ? (
-                        <CheckCircleIcon size={22} title="Complete" />
+                        <CheckCircleSolidIcon size={24} title="Complete" />
                       ) : (
                         <span className={styles.checkTodo} role="img" aria-label="To complete" />
                       )}
@@ -1003,6 +1005,9 @@ function RowInput({
     <div className={styles.rowField}>
       <label className={styles.rowLabel} htmlFor={id}>
         {label}
+        <span className={styles.required} aria-hidden="true">
+          *
+        </span>
       </label>
       <div className={suffix ? styles.inputWithSuffix : undefined}>
         <input
@@ -1011,6 +1016,7 @@ function RowInput({
           autoComplete="off"
           placeholder={placeholder}
           inputMode={inputMode}
+          aria-required
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           {...input}

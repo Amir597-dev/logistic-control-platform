@@ -3,6 +3,7 @@ import {
   type OrderAgentRef,
   type OrderChargeLine,
   type OrderCustomerRef,
+  type OrderStatus,
   type OrderSummary,
   type ShipmentProgress,
 } from '@lcs/contracts';
@@ -96,4 +97,35 @@ export function chargeLineText(line: OrderChargeLine): {
         detail: `${quantity} ${line.quantity === '1.0000' ? 'ton' : 'tons'} at ${rate}`,
       };
   }
+}
+
+export interface StatusStep {
+  readonly status: OrderStatus;
+  readonly reached: boolean;
+  readonly current: boolean;
+}
+
+/**
+ * Steps of the status stepper: Pending, Processing, Goods in Freezone and
+ * Completed (spec 5.1), with Partially Shipped only for an order that is or
+ * was partially shipped. Steps up to the current status are reached.
+ */
+export function statusSteps(
+  status: OrderStatus,
+  history: readonly OrderStatus[],
+): readonly StatusStep[] {
+  const partial = status === 'PARTIALLY_SHIPPED' || history.includes('PARTIALLY_SHIPPED');
+  const path: OrderStatus[] = [
+    'PENDING',
+    'PROCESSING',
+    'GOODS_IN_FREEZONE',
+    ...(partial ? (['PARTIALLY_SHIPPED'] as const) : []),
+    'COMPLETED',
+  ];
+  const currentIndex = path.indexOf(status);
+  return path.map((step, index) => ({
+    status: step,
+    reached: index <= currentIndex,
+    current: index === currentIndex,
+  }));
 }

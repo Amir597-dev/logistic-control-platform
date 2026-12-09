@@ -10,6 +10,7 @@ import {
   progressPercent,
   progressSummary,
   shipmentText,
+  statusSteps,
 } from '../app/(app)/orders/order-display';
 import {
   buildOrderRequest,
@@ -257,5 +258,42 @@ describe('order form model', () => {
     const { body } = buildOrderRequest(values, 4);
     expect(body).toMatchObject({ version: 4, containers: [{ id: CONTAINER_ID }] });
     expect(validateOrderForm(values, 4).valid).toBe(true);
+  });
+});
+
+describe('status stepper', () => {
+  const shown = (steps: ReturnType<typeof statusSteps>) =>
+    steps.map((step) => `${step.status}${step.current ? '*' : step.reached ? '+' : ''}`);
+
+  it('shows the main path with the steps reached and the current one', () => {
+    expect(shown(statusSteps('PENDING', ['PENDING']))).toEqual([
+      'PENDING*',
+      'PROCESSING',
+      'GOODS_IN_FREEZONE',
+      'COMPLETED',
+    ]);
+    expect(shown(statusSteps('COMPLETED', ['PENDING', 'PROCESSING', 'GOODS_IN_FREEZONE']))).toEqual(
+      ['PENDING+', 'PROCESSING+', 'GOODS_IN_FREEZONE+', 'COMPLETED*'],
+    );
+  });
+
+  it('adds Partially Shipped only for an order that is or was partially shipped', () => {
+    expect(shown(statusSteps('PARTIALLY_SHIPPED', ['PENDING']))).toContain('PARTIALLY_SHIPPED*');
+    expect(
+      shown(
+        statusSteps('COMPLETED', [
+          'PENDING',
+          'PROCESSING',
+          'GOODS_IN_FREEZONE',
+          'PARTIALLY_SHIPPED',
+        ]),
+      ),
+    ).toEqual([
+      'PENDING+',
+      'PROCESSING+',
+      'GOODS_IN_FREEZONE+',
+      'PARTIALLY_SHIPPED+',
+      'COMPLETED*',
+    ]);
   });
 });

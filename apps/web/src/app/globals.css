@@ -306,8 +306,12 @@ svg {
   background: var(--table-header);
   font-size: 13px;
   font-weight: 700;
-  text-align: left;
   white-space: nowrap;
+}
+
+/* Zero specificity, so a column's own alignment class (numbers, actions) reaches its header too. */
+:where(.data-table th) {
+  text-align: left;
 }
 
 .data-table th:first-child {

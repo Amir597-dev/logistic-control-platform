@@ -7,7 +7,7 @@
 
 .subtitle {
   margin-top: var(--space-1);
-  color: var(--gray-600);
+  color: var(--navy-800);
   font-size: 18px;
 }
 
@@ -91,6 +91,14 @@
   border-color: #f2a8ae;
 }
 
+.bannerDivider {
+  align-self: stretch;
+  width: 1px;
+  margin: 0 var(--space-1);
+  background: currentColor;
+  opacity: 0.35;
+}
+
 .bannerTitle {
   font-weight: 700;
 }
@@ -106,16 +114,20 @@
 .blockTitle {
   margin-bottom: var(--space-3);
   color: var(--navy-950);
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 700;
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
 
+.blockTitleError svg {
+  color: var(--danger-text);
+}
+
 .sectionTitle {
   margin-bottom: var(--space-3);
-  font-size: 22px;
+  font-size: 24px;
 }
 
 .sectionDescription {
@@ -131,7 +143,8 @@
 
 .compactTable th,
 .compactTable td {
-  padding: 8px 12px;
+  padding: 8px 10px;
+  white-space: nowrap;
 }
 
 /* Charges */
@@ -235,8 +248,14 @@
 .listTitleBlock {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-2) var(--space-4);
+}
+
+.listTitleBlock .subtitle {
+  margin: 0;
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--gray-300);
 }
 
 .newOrder {
@@ -289,17 +308,54 @@
   flex: 1 1 520px;
 }
 
-.sortBox select {
-  min-height: 44px;
-  padding-block: 8px;
-  font-size: 15px;
-}
-
 .orderCount {
   margin-left: auto;
   padding-top: 10px;
   color: var(--gray-700);
   white-space: nowrap;
+}
+
+.toolbarTrailing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.sortBox {
+  position: relative;
+}
+
+.sortFace {
+  min-height: 44px;
+  padding: 8px 14px;
+  color: var(--navy-800);
+  background: var(--white);
+  border: 1px solid var(--gray-300);
+  border-radius: var(--radius-md);
+  font-size: 15px;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sortBox:focus-within .sortFace {
+  border-color: var(--primary-500);
+  box-shadow: var(--focus-ring);
+}
+
+/* The native select sits over the visible face: keyboard and screen readers use it. */
+.sortSelect {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  font: inherit;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tabletOnly {
+  display: none;
 }
 
 .listLayout {
@@ -391,6 +447,10 @@
   display: block;
 }
 
+.miniBarDone span {
+  background: #1f8a3c;
+}
+
 .mobileOnly {
   display: none;
 }
@@ -405,17 +465,105 @@
   padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--border-color);
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
 }
 
+.previewHeader > .titleRow {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.previewHeader > .closeButton {
+  flex-shrink: 0;
+}
+
 .lockedNote {
-  color: var(--gray-700);
+  padding-left: var(--space-4);
+  color: var(--navy-800);
+  border-left: 1px solid var(--gray-300);
   display: flex;
   align-items: center;
   gap: var(--space-2);
+}
+
+.closeButton {
+  width: 40px;
+  height: 40px;
+  color: var(--gray-700);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.closeButton:hover {
+  background: var(--gray-100);
+}
+
+.statusStepper {
+  margin: 0 0 var(--space-5);
+  padding: 0 0 var(--space-4);
+  border-bottom: 1px solid var(--border-color);
+  list-style: none;
+  display: flex;
+}
+
+.statusStepper li {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  text-align: center;
+}
+
+/* Connector to the previous step, green when this step is reached. */
+.statusStepper li + li::before {
+  position: absolute;
+  top: 15px;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--gray-300);
+  content: '';
+}
+
+.statusStepper li.stepReached + li.stepReached::before {
+  background: #1f8a3c;
+}
+
+.stepMarker {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  color: #1f8a3c;
+  background: var(--white);
+  border: 2px solid var(--gray-300);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+}
+
+.stepReached .stepMarker {
+  border: 0;
+}
+
+.stepLabel {
+  color: var(--gray-600);
+  font-size: 15px;
+}
+
+.stepReached .stepLabel {
+  color: var(--navy-950);
+  font-weight: 600;
 }
 
 .previewGrid {
@@ -430,8 +578,68 @@
 }
 
 .previewHeading {
-  margin-bottom: var(--space-3);
-  font-size: 18px;
+  margin: 0 0 var(--space-3);
+  color: var(--navy-950);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.previewInfo .infoRow {
+  grid-template-columns: 150px minmax(0, 1fr);
+}
+
+.previewInfo .infoRow dt {
+  color: var(--navy-800);
+  font-weight: 400;
+}
+
+.progressInline {
+  margin: var(--space-3) 0;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.progressInline > div {
+  padding: 0 var(--space-4);
+  display: flex;
+  gap: var(--space-2);
+}
+
+.progressInline > div:first-child {
+  padding-left: 0;
+}
+
+.progressInline > div + div {
+  border-left: 1px solid var(--gray-300);
+}
+
+.progressInline dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.preview .blockTitle {
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.preview .blockTitle svg {
+  width: 22px;
+  height: 22px;
+}
+
+.previewNote {
+  margin-top: var(--space-3);
+  color: var(--navy-800);
+  font-size: 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
 }
 
 .fullDetails {
@@ -463,6 +671,28 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+.formMain :global(.field-error) {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+/* Alert icon before every field message, as in the templates (the text carries the meaning). */
+.formMain :global(.field-error)::before {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  background: currentColor;
+  content: '';
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5v.5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.formMain :global(.form-control)[aria-invalid='true'] {
+  background: #fff5f5;
+  border-color: var(--danger-text);
 }
 
 .twoColumns {
@@ -773,6 +1003,10 @@
   overflow-wrap: anywhere;
 }
 
+.summaryPlain .summaryItem dt {
+  font-weight: 400;
+}
+
 .infoBox {
   margin-top: var(--space-4);
   padding: var(--space-3) var(--space-4);
@@ -869,7 +1103,7 @@
 }
 
 .infoRow dt {
-  color: var(--primary-700);
+  color: var(--navy-800);
   font-weight: 600;
 }
 
@@ -926,6 +1160,12 @@
   color: #1f8a3c;
 }
 
+.timeline li.timelineCurrent::before {
+  background: var(--white);
+  border: 3px solid #1f8a3c;
+  box-sizing: border-box;
+}
+
 .editButton,
 .editLocked {
   margin-top: var(--space-4);
@@ -942,6 +1182,25 @@
 @media (max-width: 1199px) {
   .desktopOnly {
     display: none;
+  }
+
+  .tabletOnly {
+    display: block;
+  }
+
+  .listTitleBlock {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .listTitleBlock .subtitle {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .partiesColumns {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .listLayoutWithPreview {
@@ -980,8 +1239,32 @@
 }
 
 @media (max-width: 767px) {
-  .notMobile {
+  .notMobile,
+  .tabletOnly {
     display: none;
+  }
+
+  .stepperField {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .stepperField :global(.form-label) {
+    margin: 0;
+  }
+
+  .stepperField {
+    flex-wrap: wrap;
+  }
+
+  .stepperField :global(.field-error) {
+    flex-basis: 100%;
+  }
+
+  .stepLabel {
+    font-size: 13px;
   }
 
   .mobileOnly {
@@ -1027,6 +1310,23 @@
     border-bottom-color: var(--primary-500);
   }
 
+  /* Date range and Sort share one row under the search on phones. */
+  .toolbarTrailing {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+
+  .toolbarTrailing > div {
+    width: auto;
+    flex: 1 1 0;
+  }
+
+  .toolbarTrailing > div > button:global(.button),
+  .toolbarTrailing .sortFace {
+    width: 100%;
+    justify-content: center;
+  }
+
   .orderCount {
     margin-left: 0;
     padding-top: 0;
@@ -1046,6 +1346,28 @@
 
   .orderNumberButton {
     white-space: normal;
+  }
+
+  .formMain :global(.field-error) {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  /* Alert icon before every field message, as in the templates (the text carries the meaning). */
+  .formMain :global(.field-error)::before {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    background: currentColor;
+    content: '';
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5v.5'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+
+  .formMain :global(.form-control)[aria-invalid='true'] {
+    background: #fff5f5;
+    border-color: var(--danger-text);
   }
 
   .twoColumns {
@@ -1069,7 +1391,9 @@
     width: auto;
     height: auto;
     clip: auto;
-    padding: 0;
+    padding: 6px var(--space-3);
+    background: var(--table-header);
+    border-radius: var(--radius-sm);
     font-weight: 700;
     grid-column: 1 / -1;
   }

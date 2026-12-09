@@ -16,6 +16,8 @@ interface DateRangeButtonProps {
   readonly onChange: (range: DayRange | null) => void;
   /** What the range filters, for screen readers: "Audit events". */
   readonly subject: string;
+  /** Button text while no range is applied; "All dates" by default. */
+  readonly emptyLabel?: string;
 }
 
 function toPicker(range: DayRange | null): DateRange | undefined {
@@ -29,7 +31,12 @@ function toPicker(range: DayRange | null): DateRange | undefined {
  * (Addis Ababa) cannot be picked. Escape or a click outside closes the
  * calendar without changing the filter.
  */
-export function DateRangeButton({ value, onChange, subject }: DateRangeButtonProps) {
+export function DateRangeButton({
+  value,
+  onChange,
+  subject,
+  emptyLabel = 'All dates',
+}: DateRangeButtonProps) {
   const panelId = useId();
   const headingId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -57,7 +64,7 @@ export function DateRangeButton({ value, onChange, subject }: DateRangeButtonPro
   }, [open]);
 
   const today = dayToDate(businessToday());
-  const label = value ? formatDayRange(value) : 'All dates';
+  const label = value ? formatDayRange(value) : emptyLabel;
   const draftRange: DayRange | null = draft?.from
     ? { from: dateToDay(draft.from), to: dateToDay(draft.to ?? draft.from) }
     : null;
@@ -71,7 +78,7 @@ export function DateRangeButton({ value, onChange, subject }: DateRangeButtonPro
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        aria-label={`${subject} dates: ${label}`}
+        aria-label={`${subject} dates: ${value ? label : 'all dates'}`}
         onClick={() => {
           if (!open) setDraft(toPicker(value));
           setOpen((current) => !current);

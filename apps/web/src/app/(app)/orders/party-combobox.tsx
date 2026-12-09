@@ -50,22 +50,25 @@ export function PartyCombobox<T>(props: PartyComboboxProps<T>) {
   const [search, setSearch] = useState('');
   const [active, setActive] = useState(-1);
   const listRef = useRef<HTMLUListElement>(null);
+  // Enter pressed before the results for the typed text arrived: choose a single match then.
+  const pendingEnter = useRef(false);
 
   // Follow a choice made elsewhere (form reset, latest values loaded).
   useEffect(() => {
     if (!open) setText(selectedLabel);
   }, [selectedLabel, open]);
 
+  // What the user typed; the chosen record's label means "no search".
+  const typed = text === selectedLabel ? '' : text.trim();
   useEffect(() => {
     if (!open) return undefined;
-    const typed = text === selectedLabel ? '' : text.trim();
     const timer = setTimeout(() => {
       setSearch(typed);
     }, SEARCH_DELAY_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [text, open, selectedLabel]);
+  }, [typed, open]);
 
   const listSchema = z.array(props.schema);
   const results = useQuery({
@@ -79,6 +82,7 @@ export function PartyCombobox<T>(props: PartyComboboxProps<T>) {
     placeholderData: keepPreviousData,
   });
   const options = (results.data ?? []).map(props.toOption);
+  const settled = open && search === typed && !results.isFetching;
 
   useEffect(() => {
     setActive(-1);
@@ -92,12 +96,21 @@ export function PartyCombobox<T>(props: PartyComboboxProps<T>) {
   }, [active]);
 
   const choose = (option: PartyOption) => {
+    pendingEnter.current = false;
     onSelect(option);
     setText(option.label);
     setOpen(false);
   };
 
+  useEffect(() => {
+    if (!settled || !pendingEnter.current) return;
+    pendingEnter.current = false;
+    const [only, ...others] = options;
+    if (only && others.length === 0) choose(only);
+  });
+
   const close = () => {
+    pendingEnter.current = false;
     setOpen(false);
     setText(selectedLabel);
     setSearch('');
@@ -136,6 +149,7 @@ export function PartyCombobox<T>(props: PartyComboboxProps<T>) {
             setOpen(true);
           }}
           onChange={(event) => {
+            pendingEnter.current = false;
             setText(event.target.value);
             setOpen(true);
           }}
@@ -153,8 +167,9 @@ export function PartyCombobox<T>(props: PartyComboboxProps<T>) {
               setActive((current) => Math.max(0, current - 1));
             } else if (event.key === 'Enter' && open) {
               event.preventDefault();
-              const option = activeOption ?? (options.length === 1 ? options[0] : undefined);
-              if (option) choose(option);
+              if (activeOption) choose(activeOption);
+              else if (!settled) pendingEnter.current = true;
+              else if (options.length === 1 && options[0]) choose(options[0]);
             } else if (event.key === 'Escape' && open) {
               event.preventDefault();
               close();

@@ -101,7 +101,8 @@ function OrderDetailView({
       />
       {completed ? (
         <p className={`${styles.banner} ${styles.bannerLocked}`}>
-          <LockIcon size={26} />
+          <LockIcon size={28} />
+          <span className={styles.bannerDivider} aria-hidden="true" />
           <strong>Completed order — shipment totals are locked.</strong>
         </p>
       ) : null}

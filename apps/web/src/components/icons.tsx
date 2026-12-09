@@ -283,3 +283,27 @@ export const ExternalLinkIcon = (props: IconProps) => (
     <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
   </Icon>
 );
+
+export const UsersIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20c0-3.3 2.9-5.5 6.5-5.5s6.5 2.2 6.5 5.5" />
+    <path d="M15.5 4.8a3.5 3.5 0 0 1 0 6.4" />
+    <path d="M18 14.9c2 .7 3.5 2.5 3.5 5.1" />
+  </Icon>
+);
+
+export const SortIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M8 19V5M4.5 8.5 8 5l3.5 3.5" />
+    <path d="M16 5v14M12.5 15.5 16 19l3.5-3.5" />
+  </Icon>
+);
+
+/** Filled green check, for completed validation items (meaning is also in the text). */
+export const CheckCircleSolidIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx="12" cy="12" r="10" fill="currentColor" stroke="none" />
+    <path d="m7.8 12.4 2.8 2.7 5.6-5.8" stroke="#ffffff" strokeWidth={2.2} />
+  </Icon>
+);
