@@ -19,6 +19,9 @@ export const TEST_PASSWORD = 'Correct horse battery 9';
 /** Phase 3 routes live in the master-data module, which tests switch on explicitly. */
 export const WITH_MASTER_DATA = { ENABLED_MODULES: 'identity,master-data' } as const;
 
+/** Phase 4 orders need master data (customers, agents, charge rates) as well. */
+export const WITH_ORDERS = { ENABLED_MODULES: 'identity,master-data,orders' } as const;
+
 /** Controllable clock for session expiry and lockout scenarios. */
 export class TestClock implements Clock {
   private current = new Date();

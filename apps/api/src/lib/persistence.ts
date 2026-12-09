@@ -63,6 +63,34 @@ export async function mapUniqueViolation<T>(
   }
 }
 
+/** Tables whose rows services lock explicitly (fixed list: the name is spliced into SQL). */
+const LOCKABLE_TABLES = ['customers', 'agents', 'orders'] as const;
+export type LockableTable = (typeof LOCKABLE_TABLES)[number];
+
+/**
+ * Locks one row until the transaction ends and reports whether it exists.
+ * `update` (FOR UPDATE) serialises changes to the record; `share` (FOR SHARE)
+ * keeps it from changing while the transaction relies on it, for example an
+ * order relying on its customer staying active. Archiving a customer locks
+ * its row first, so a new order for it either commits before the archive
+ * checks for open orders or sees the customer archived.
+ */
+export async function lockRow(
+  tx: DbClient,
+  table: LockableTable,
+  id: string,
+  mode: 'update' | 'share',
+): Promise<{ readonly archivedAt: Date | null } | undefined> {
+  if (!LOCKABLE_TABLES.includes(table)) throw new Error(`Table ${table} cannot be locked`);
+  const tableSql = Prisma.raw(`"${table}"`);
+  const archivedSql = Prisma.raw(table === 'orders' ? 'NULL::timestamptz' : '"archived_at"');
+  const lockSql = Prisma.raw(mode === 'update' ? 'FOR UPDATE' : 'FOR SHARE');
+  const rows = await tx.$queryRaw<{ archived_at: Date | null }[]>`
+    SELECT ${archivedSql} AS "archived_at" FROM ${tableSql} WHERE "id" = ${id}::uuid ${lockSql}`;
+  const row = rows[0];
+  return row ? { archivedAt: row.archived_at } : undefined;
+}
+
 /** NUMERIC(19,4) money at database precision, e.g. "1250.5000". */
 export function moneyToString(value: Prisma.Decimal): string {
   return value.toFixed(4);

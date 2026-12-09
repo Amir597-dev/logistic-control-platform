@@ -4,6 +4,7 @@ import {
   ADMIN_TABS,
   canOpenTab,
   MASTER_DATA_TABS,
+  ORDER_TABS,
   type SectionAccess,
   type SectionTab,
 } from '../records/section-tab-model';
@@ -20,11 +21,19 @@ export interface NavigationItem {
   readonly tabs?: readonly SectionTab[];
   /** Always reachable (the dashboard). */
   readonly always?: boolean;
+  /**
+   * The module of a section from the approved layout: while it is switched
+   * off the section stays in place, disabled, like sections of later phases.
+   * Without it a switched-off section is hidden (master data, ADR 0005).
+   */
+  readonly module?: ModuleId;
+  /** Has its own entry in the mobile bottom bar, so "More" leaves it out. */
+  readonly inBottomBar?: boolean;
 }
 
 export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
   { label: 'Dashboard', href: '/', always: true },
-  { label: 'Orders', href: '/orders' },
+  { label: 'Orders', href: '/orders', tabs: ORDER_TABS, module: 'orders', inBottomBar: true },
   { label: 'Operations', href: '/operations' },
   { label: 'Waybills', href: '/waybills' },
   { label: 'Finance', href: '/finance' },
@@ -39,7 +48,15 @@ export type NavigationState = 'link' | 'unavailable' | 'hidden';
 export function navigationState(item: NavigationItem, access: SectionAccess): NavigationState {
   if (item.always) return 'link';
   if (!item.tabs) return 'unavailable';
+  if (item.module && !access.modules.includes(item.module)) return 'unavailable';
   return item.tabs.some((tab) => canOpenTab(tab, access)) ? 'link' : 'hidden';
+}
+
+/** Delivered sections the mobile "More" tab lists: those without their own bottom-bar entry. */
+export function moreSections(access: SectionAccess): readonly NavigationItem[] {
+  return NAVIGATION_ITEMS.filter(
+    (item) => item.tabs && !item.inBottomBar && navigationState(item, access) === 'link',
+  );
 }
 
 export const UNAVAILABLE_HINT = 'Available in a later phase';
@@ -56,6 +73,8 @@ export interface CreateItem {
   readonly label: string;
   readonly href: string;
   readonly permission: PermissionCode;
+  /** A further permission the screen needs, e.g. reading orders to open the order pages. */
+  readonly alsoNeeds?: PermissionCode;
   readonly module?: ModuleId;
 }
 
@@ -65,6 +84,13 @@ export const CREATE_ITEMS: readonly CreateItem[] = [
     href: '/master-data/customers?form=new',
     permission: 'customers.manage',
     module: 'master-data',
+  },
+  {
+    label: 'Order',
+    href: '/orders/new',
+    permission: 'orders.manage',
+    alsoNeeds: 'orders.view',
+    module: 'orders',
   },
   {
     label: 'Employee',
@@ -104,6 +130,7 @@ export function createItemsFor(access: SectionAccess): readonly CreateItem[] {
   return CREATE_ITEMS.filter(
     (item) =>
       access.permissions.includes(item.permission) &&
+      (!item.alsoNeeds || access.permissions.includes(item.alsoNeeds)) &&
       (!item.module || access.modules.includes(item.module)),
   );
 }

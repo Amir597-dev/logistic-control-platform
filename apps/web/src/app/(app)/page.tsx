@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import {
@@ -14,8 +15,9 @@ import {
   UserIcon,
 } from '../../components/icons';
 import { BUSINESS_TIME_ZONE } from '../../components/shell/app-shell';
-import { UNAVAILABLE_HINT } from '../../components/shell/navigation-items';
+import { createItemsFor, UNAVAILABLE_HINT } from '../../components/shell/navigation-items';
 import { OrderStatusBadge } from '../../components/status-badge';
+import { getServerSession } from '../../lib/api/server';
 import { ORDER_STATUS_DISPLAY, ORDER_STATUS_ORDER } from '../../lib/order-status';
 import styles from './dashboard.module.css';
 import {
@@ -39,9 +41,13 @@ const NEXT_ACTIONS: Readonly<
 /**
  * Operations dashboard - layout only (approved templates for desktop, tablet
  * and mobile). Figures come from dashboard-preview-data.ts until the live
- * order queries are built in Phase 8; actions are shown but not yet active.
+ * order queries are built in Phase 8; actions are shown but not yet active,
+ * except "New order" (Phase 4) for users who may create orders.
  */
-export default function DashboardPage() {
+export default async function DashboardPage() {
+  const session = await getServerSession();
+  const canCreateOrder =
+    session !== null && createItemsFor(session).some((item) => item.href === '/orders/new');
   const today = new Intl.DateTimeFormat('en-GB', {
     weekday: 'long',
     day: 'numeric',
@@ -62,15 +68,22 @@ export default function DashboardPage() {
           </p>
           <p className={`helper-text ${styles.subtitleDate}`}>{today}</p>
         </div>
-        <button
-          type="button"
-          className={`button button-primary ${styles.newOrder}`}
-          aria-disabled="true"
-          title={UNAVAILABLE_HINT}
-        >
-          <PlusIcon size={22} />
-          New order
-        </button>
+        {canCreateOrder ? (
+          <Link href="/orders/new" className={`button button-primary ${styles.newOrder}`}>
+            <PlusIcon size={22} />
+            New order
+          </Link>
+        ) : (
+          <button
+            type="button"
+            className={`button button-primary ${styles.newOrder}`}
+            aria-disabled="true"
+            title="You cannot create orders with your current permissions"
+          >
+            <PlusIcon size={22} />
+            New order
+          </button>
+        )}
       </div>
 
       <section className={`panel ${styles.statusSummary}`} aria-label="Orders by status">

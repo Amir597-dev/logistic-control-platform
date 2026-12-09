@@ -109,6 +109,16 @@ export const PERMISSION_CATALOGUE = {
     module: 'master-data',
     description: 'Record new File Cost and Service Charge rates',
   },
+
+  // Phase 4 - orders (client "New > Order").
+  'orders.view': {
+    module: 'orders',
+    description: 'View orders, their containers, automatic charges and status history',
+  },
+  'orders.manage': {
+    module: 'orders',
+    description: 'Create orders and update open orders and their containers',
+  },
 } as const satisfies Record<string, PermissionDefinition>;
 
 export type PermissionCode = keyof typeof PERMISSION_CATALOGUE;

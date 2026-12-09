@@ -1,6 +1,7 @@
 import type { Clock } from '../../lib/clock.js';
 import { businessToday } from '../../lib/dates.js';
 import { errors } from '../../lib/errors.js';
+import type { DbClient } from '../../lib/prisma.js';
 
 /**
  * Customer and employee balances are never stored on the master record: they
@@ -22,6 +23,19 @@ export const ZERO_BALANCES: BalanceReader = {
   customerBalances: () => Promise.resolve(new Map()),
   employeeBalances: () => Promise.resolve(new Map()),
 };
+
+/**
+ * Whether a customer or agent has orders that are not Completed. Orders
+ * belong to the orders module, which implements this port, so master data
+ * never reads its tables (ADR 0006: neither may be archived while it has
+ * open orders). Called inside the archive transaction after the row lock.
+ */
+export interface OpenOrderReader {
+  hasOpenOrders(
+    tx: DbClient,
+    party: { readonly customerId: string } | { readonly agentId: string },
+  ): Promise<boolean>;
+}
 
 export function pageWindow(query: { readonly page: number; readonly pageSize: number }) {
   return { skip: (query.page - 1) * query.pageSize, take: query.pageSize };

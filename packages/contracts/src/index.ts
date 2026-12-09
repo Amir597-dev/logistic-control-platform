@@ -5,4 +5,5 @@ export * from './fields.js';
 export * from './health.js';
 export * from './master-data.js';
 export * from './modules.js';
+export * from './orders.js';
 export * from './permissions.js';

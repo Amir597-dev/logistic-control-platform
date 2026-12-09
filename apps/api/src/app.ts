@@ -17,6 +17,7 @@ import {
   createAuthRouter,
 } from './modules/identity/index.js';
 import { createMasterDataRouter } from './modules/master-data/index.js';
+import { createOrdersRouter } from './modules/orders/index.js';
 import { buildOpenApiDocument } from './openapi/document.js';
 import { requireModule } from './platform/modules.js';
 
@@ -28,6 +29,7 @@ const MASTER_DATA_PATHS = [
   '/agents',
   '/expense-types',
   '/exchange-rates',
+  '/order-charge-rates',
 ] as const;
 const LOGIN_PATH = `${API_PREFIX}/auth/login`;
 
@@ -99,6 +101,11 @@ export function createApp(container: Container): Express {
       exchangeRates: container.exchangeRates,
       orderChargeRates: container.orderChargeRates,
     }),
+  );
+  app.use(
+    `${API_PREFIX}/orders`,
+    requireModule(config.modules.enabled, 'orders'),
+    createOrdersRouter({ orders: container.orders, lookups: container.orderLookups }),
   );
 
   if (config.apiDocsEnabled) {

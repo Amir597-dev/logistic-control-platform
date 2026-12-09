@@ -2,6 +2,7 @@
 //   Phase 2: identity (departments, permissions, users, sessions) and audit.
 //   Phase 3: company profile and bank accounts, customers, employees, agents,
 //            expense types, exchange rates, and the user-employee link.
+//   Phase 4: orders, their containers, automatic charges and status history.
 //
 // Conventions (docs/database.md):
 //   * Tables and columns are snake_case; Prisma models are PascalCase/camelCase.
@@ -117,6 +118,11 @@ model User {
   grantedDepartmentPermissions DepartmentPermission[] @relation("PermissionGrantedBy")
   recordedExchangeRates        ExchangeRate[]
   recordedOrderChargeRates     OrderChargeRate[]
+  createdOrders                Order[]                @relation("OrderCreatedBy")
+  updatedOrders                Order[]                @relation("OrderUpdatedBy")
+  createdOrderCharges          OrderCharge[]          @relation("OrderChargeCreatedBy")
+  supersededOrderCharges       OrderCharge[]          @relation("OrderChargeSupersededBy")
+  orderStatusChanges           OrderStatusChange[]
 
   @@index([departmentId])
   @@map("users")
@@ -190,6 +196,8 @@ model Customer {
   updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   version          Int       @default(1)
 
+  orders Order[]
+
   @@index([archivedAt, code])
   @@map("customers")
 }
@@ -231,6 +239,8 @@ model Agent {
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   version    Int       @default(1)
+
+  orders Order[]
 
   @@map("agents")
 }
@@ -300,10 +310,164 @@ model OrderChargeRate {
   recordedByUserId String?         @map("recorded_by_user_id") @db.Uuid
   createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  recordedBy User? @relation(fields: [recordedByUserId], references: [id], onDelete: Restrict)
+  recordedBy   User?         @relation(fields: [recordedByUserId], references: [id], onDelete: Restrict)
+  orderCharges OrderCharge[]
 
   @@index([kind, effectiveDate, createdAt])
   @@map("order_charge_rates")
+}
+
+/// Order status (spec section 5.1). Pending on creation; operations (Phase 5)
+/// and waybills (Phase 6) move it forward. Allowed transitions are enforced
+/// by the orders_check_update trigger as well as the API.
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  GOODS_IN_FREEZONE
+  PARTIALLY_SHIPPED
+  COMPLETED
+
+  @@map("order_status")
+}
+
+enum ShipmentType {
+  BULK
+  CONTAINER
+
+  @@map("shipment_type")
+}
+
+enum ContainerSize {
+  FT20
+  FT40
+
+  @@map("container_size")
+}
+
+/// Unit of a bulk order's quantity; the weight is always in metric tons (ADR 0006).
+enum BulkQuantityUnit {
+  MT
+  BAG
+  PIECE
+  UNIT
+
+  @@map("bulk_quantity_unit")
+}
+
+/// Order identified by the manually entered Bill of Lading number (spec ORD 01).
+/// Bulk orders carry quantity and weight; container orders the planned 20-foot
+/// and 40-foot quantities, with the actual containers in order_containers.
+/// Check constraints allow exactly one of the two detail sets (spec ORD 03).
+/// Orders are never deleted.
+model Order {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Trimmed, single-spaced capitals; unique across all orders.
+  orderNumber      String            @unique @map("order_number")
+  customerId       String            @map("customer_id") @db.Uuid
+  agentId          String            @map("agent_id") @db.Uuid
+  orderDate        DateTime          @map("order_date") @db.Date
+  goodsDescription String            @map("goods_description")
+  remarks          String?
+  shipmentType     ShipmentType      @map("shipment_type")
+  status           OrderStatus       @default(PENDING)
+  bulkQuantity     Decimal?          @map("bulk_quantity") @db.Decimal(19, 4)
+  bulkQuantityUnit BulkQuantityUnit? @map("bulk_quantity_unit")
+  /// Metric tons to 3 decimals: the basis of the per-ton Service Charge.
+  bulkWeightTons   Decimal?          @map("bulk_weight_tons") @db.Decimal(19, 4)
+  planned20ft      Int?              @map("planned_20ft")
+  planned40ft      Int?              @map("planned_40ft")
+  createdByUserId  String            @map("created_by_user_id") @db.Uuid
+  /// Who saved the current version.
+  updatedByUserId  String            @map("updated_by_user_id") @db.Uuid
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version          Int               @default(1)
+
+  customer      Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  agent         Agent               @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  createdBy     User                @relation("OrderCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedBy     User                @relation("OrderUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: Restrict)
+  containers    OrderContainer[]
+  charges       OrderCharge[]
+  statusChanges OrderStatusChange[]
+
+  @@index([status, orderDate])
+  @@index([orderDate])
+  @@index([customerId, status])
+  @@index([agentId, status])
+  @@map("orders")
+}
+
+/// An actual container of a container order (client: "Containers must be
+/// maintained in a separate table linked to the Order"). A removed container
+/// keeps its row (removed_at). A container number may be on one open order
+/// at a time (ADR 0006): order_open mirrors the order's status (trigger) and
+/// a partial unique index covers number_key while the order is open.
+model OrderContainer {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId         String        @map("order_id") @db.Uuid
+  /// As entered, in capitals.
+  containerNumber String        @map("container_number")
+  /// Letters and digits of the number only: what identifies the container.
+  numberKey       String        @map("number_key")
+  sealNumber      String        @map("seal_number")
+  size            ContainerSize
+  weightKg        Decimal       @map("weight_kg") @db.Decimal(19, 4)
+  /// False once the order is Completed; maintained by triggers.
+  orderOpen       Boolean       @default(true) @map("order_open")
+  removedAt       DateTime?     @map("removed_at") @db.Timestamptz(3)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@map("order_containers")
+}
+
+/// Automatic charge lines of an order (spec OPS 06, "Order charge"): File
+/// Cost and the Service Charge per container size or per bulk ton, with the
+/// quantity, the rate applied and the amount. Append-only: a recalculation
+/// supersedes the lines that changed and adds new ones, so every amount ever
+/// charged stays traceable. One line in force per order and kind.
+model OrderCharge {
+  id                 String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId            String          @map("order_id") @db.Uuid
+  kind               OrderChargeKind
+  quantity           Decimal         @db.Decimal(19, 4)
+  rateUsd            Decimal         @map("rate_usd") @db.Decimal(19, 4)
+  amountUsd          Decimal         @map("amount_usd") @db.Decimal(19, 4)
+  orderChargeRateId  String          @map("order_charge_rate_id") @db.Uuid
+  createdByUserId    String          @map("created_by_user_id") @db.Uuid
+  createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  supersededAt       DateTime?       @map("superseded_at") @db.Timestamptz(3)
+  supersededByUserId String?         @map("superseded_by_user_id") @db.Uuid
+
+  order        Order           @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  rate         OrderChargeRate @relation(fields: [orderChargeRateId], references: [id], onDelete: Restrict)
+  createdBy    User            @relation("OrderChargeCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  supersededBy User?           @relation("OrderChargeSupersededBy", fields: [supersededByUserId], references: [id], onDelete: Restrict)
+
+  @@index([orderId, supersededAt])
+  @@map("order_charges")
+}
+
+/// Status history of an order, append-only (shown as "Status history").
+model OrderStatusChange {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId         String       @map("order_id") @db.Uuid
+  /// Null for the first entry (order created as Pending).
+  fromStatus      OrderStatus? @map("from_status")
+  toStatus        OrderStatus  @map("to_status")
+  changedAt       DateTime     @default(now()) @map("changed_at") @db.Timestamptz(3)
+  changedByUserId String?      @map("changed_by_user_id") @db.Uuid
+  reason          String?
+
+  order     Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  changedBy User? @relation(fields: [changedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([orderId, changedAt])
+  @@map("order_status_changes")
 }
 
 /// Server-side session. The browser only holds an opaque random token; the

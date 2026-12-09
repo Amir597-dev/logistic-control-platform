@@ -14,23 +14,27 @@ import {
   containsText,
   assertVersion,
   findActiveByNormalizedName,
+  lockRow,
   mapUniqueViolation,
   updateVersioned,
 } from '../../lib/persistence.js';
 import type { DbClient, Prisma, PrismaClient } from '../../lib/prisma.js';
 import { type AuditService, diffFields } from '../audit/index.js';
-import { isoOrNull, pageWindow, sortThenCode } from './shared.js';
+import { isoOrNull, type OpenOrderReader, pageWindow, sortThenCode } from './shared.js';
 
 interface AgentServiceDeps {
   readonly prisma: PrismaClient;
   readonly audit: AuditService;
   readonly clock: Clock;
+  readonly openOrders: OpenOrderReader;
 }
 
 type AgentRow = Prisma.AgentGetPayload<object>;
 
 const FIELDS = ['name', 'address'] as const;
 const NAME_TAKEN = { name: 'An active agent with this name already exists' } as const;
+const OPEN_ORDERS =
+  'This agent has open orders. It can be archived once all of its orders are Completed';
 
 /**
  * Shipping agents (client "New > Agent"). Two active agents cannot share a
@@ -139,12 +143,18 @@ export class AgentService {
     return toAgent(updated);
   }
 
+  /**
+   * An agent with open (not Completed) orders cannot be archived (ADR 0006);
+   * the row is locked first, as for customers.
+   */
   async archive(id: string, version: number, context: CommandContext): Promise<Agent> {
-    const { prisma, audit, clock } = this.deps;
+    const { prisma, audit, clock, openOrders } = this.deps;
     const archived = await prisma.$transaction(async (tx) => {
+      if (!(await lockRow(tx, 'agents', id, 'update'))) throw errors.notFound();
       const current = await load(tx, id);
       assertVersion(current.version, version);
       if (current.archivedAt !== null) throw errors.conflict('The agent is already archived');
+      if (await openOrders.hasOpenOrders(tx, { agentId: id })) throw errors.conflict(OPEN_ORDERS);
       const row = await updateVersioned(() =>
         tx.agent.update({
           where: { id, version },

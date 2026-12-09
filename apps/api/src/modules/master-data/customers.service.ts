@@ -16,6 +16,7 @@ import {
   assertVersion,
   findActiveByNormalizedName,
   isUniqueViolation,
+  lockRow,
   updateVersioned,
 } from '../../lib/persistence.js';
 import type { DbClient, Prisma, PrismaClient } from '../../lib/prisma.js';
@@ -24,6 +25,7 @@ import {
   assertNotInFuture,
   type BalanceReader,
   isoOrNull,
+  type OpenOrderReader,
   pageWindow,
   sortThenCode,
   ZERO_BALANCE,
@@ -34,6 +36,7 @@ interface CustomerServiceDeps {
   readonly audit: AuditService;
   readonly clock: Clock;
   readonly balances: BalanceReader;
+  readonly openOrders: OpenOrderReader;
 }
 
 type CustomerRow = Prisma.CustomerGetPayload<object>;
@@ -56,6 +59,8 @@ const INITIALS_LOCKED = {
   initials: 'The initials are used in issued File Numbers and can no longer change',
 } as const;
 const FUTURE_DATE = 'The registration date cannot be in the future';
+const OPEN_ORDERS =
+  'This customer has open orders. It can be archived once all of its orders are Completed';
 
 /**
  * Customers (client "New > Customer"; spec MDM 02). A customer's initials
@@ -214,14 +219,20 @@ export class CustomerService {
 
   /**
    * Archived customers disappear from selection lists but keep their history.
-   * Phase 4 adds: a customer with open orders cannot be archived.
+   * A customer with open (not Completed) orders cannot be archived (ADR 0006).
+   * The row is locked first, so an order being created for the customer at
+   * the same time either commits before the check or sees the archive.
    */
   async archive(id: string, version: number, context: CommandContext): Promise<Customer> {
-    const { prisma, audit, clock } = this.deps;
+    const { prisma, audit, clock, openOrders } = this.deps;
     const archived = await prisma.$transaction(async (tx) => {
+      if (!(await lockRow(tx, 'customers', id, 'update'))) throw errors.notFound();
       const current = await load(tx, id);
       assertVersion(current.version, version);
       if (current.archivedAt !== null) throw errors.conflict('The customer is already archived');
+      if (await openOrders.hasOpenOrders(tx, { customerId: id })) {
+        throw errors.conflict(OPEN_ORDERS);
+      }
       const row = await updateVersioned(() =>
         tx.customer.update({
           where: { id, version },

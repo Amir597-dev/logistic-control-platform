@@ -25,6 +25,12 @@ import {
   PrismaEmployeeDirectory,
   ZERO_BALANCES,
 } from './modules/master-data/index.js';
+import {
+  OrderChargeCalculator,
+  OrderLookupService,
+  OrderService,
+  PrismaOpenOrderReader,
+} from './modules/orders/index.js';
 import { createStorageProvider, type StorageProvider } from './platform/storage/index.js';
 
 /** Ended sessions are kept this long for investigation before housekeeping deletes them. */
@@ -51,6 +57,8 @@ export interface Container {
   readonly expenseTypes: ExpenseTypeService;
   readonly exchangeRates: ExchangeRateService;
   readonly orderChargeRates: OrderChargeRateService;
+  readonly orders: OrderService;
+  readonly orderLookups: OrderLookupService;
   readonly health: HealthService;
   dispose(): Promise<void>;
 }
@@ -104,13 +112,20 @@ export function createContainer(
 
   // Balances come from the ledger in Phase 7; until then they are zero.
   const balances = ZERO_BALANCES;
+  // Orders own the orders tables; master data asks them through this port
+  // before archiving a customer or agent (one-way dependency).
+  const openOrders = new PrismaOpenOrderReader();
   const company = new CompanyService({ prisma, audit, clock });
-  const customers = new CustomerService({ prisma, audit, clock, balances });
+  const customers = new CustomerService({ prisma, audit, clock, balances, openOrders });
   const employees = new EmployeeService({ prisma, audit, clock, balances, departments, users });
-  const agents = new AgentService({ prisma, audit, clock });
+  const agents = new AgentService({ prisma, audit, clock, openOrders });
   const expenseTypes = new ExpenseTypeService({ prisma, audit, clock });
   const exchangeRates = new ExchangeRateService({ prisma, audit, clock });
   const orderChargeRates = new OrderChargeRateService({ prisma, audit, clock });
+
+  const orderCharges = new OrderChargeCalculator(orderChargeRates);
+  const orders = new OrderService({ prisma, audit, clock, charges: orderCharges });
+  const orderLookups = new OrderLookupService({ prisma, charges: orderCharges });
 
   const health = new HealthService({
     prisma,
@@ -141,6 +156,8 @@ export function createContainer(
     expenseTypes,
     exchangeRates,
     orderChargeRates,
+    orders,
+    orderLookups,
     health,
     dispose: async () => {
       storage.close?.();

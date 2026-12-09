@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 
 import styles from '../../../components/records/records.module.css';
 import { canOpenTab } from '../../../components/records/section-tab-model';
-import { NAVIGATION_ITEMS, navigationState } from '../../../components/shell/navigation-items';
+import { moreSections } from '../../../components/shell/navigation-items';
 import { getServerSession } from '../../../lib/api/server';
 import moreStyles from './more.module.css';
 
@@ -13,9 +13,7 @@ export const metadata = { title: 'More' };
 export default async function MorePage() {
   const session = await getServerSession();
   if (!session) redirect('/login');
-  const sections = NAVIGATION_ITEMS.filter(
-    (item) => item.tabs && navigationState(item, session) === 'link',
-  );
+  const sections = moreSections(session);
 
   return (
     <div className="page-container">

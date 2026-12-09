@@ -46,6 +46,20 @@ export function firstPermittedTab(
   return tabs.find((tab) => canOpenTab(tab, access));
 }
 
+/**
+ * Orders (client "New > Order"): one list page with its own new, detail and
+ * edit routes, so the section shows no tab bar.
+ */
+export const ORDER_TABS: readonly SectionTab[] = [
+  {
+    label: 'Orders',
+    href: '/orders',
+    anyOf: ['orders.view'],
+    module: 'orders',
+    add: { label: 'New order', permission: 'orders.manage' },
+  },
+];
+
 /** Master data (client "New" menu). */
 export const MASTER_DATA_TABS: readonly SectionTab[] = [
   {

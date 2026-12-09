@@ -41,13 +41,17 @@ same as in production.
 | audit       | Append-only audit events and audit search; depends on no business module                       | 2–3   |
 | health      | Liveness and readiness                                                                         | 2     |
 | master-data | Company profile and bank accounts, customers, employees, agents, expense types, exchange rates | 3     |
-| …           | orders, operations, waybills, finance, reporting, documents                                    | 4–8   |
+| orders      | Orders, containers, automatic order charges, status history and the state machine              | 4     |
+| …           | operations, waybills, finance, reporting, documents                                            | 5–8   |
 
 `master-data` depends on `identity` (department checks, keeping a user's department in step with
 its employee). `identity` needs employee data for the New User form but must not import
 `master-data`, so it declares an `EmployeeDirectory` port that `master-data` implements
 (`PrismaEmployeeDirectory`), wired in `container.ts`. Customer and employee balances come through
 a `BalanceReader` port that returns zero until the ledger exists (Phase 7).
+`orders` depends on `master-data` (charge rates, shared helpers). Master data must refuse to
+archive a customer or agent with open orders without reading the orders tables, so it declares an
+`OpenOrderReader` port that `orders` implements (`PrismaOpenOrderReader`), wired in `container.ts`.
 
 Rules, enforced by `pnpm check:architecture` in CI:
 

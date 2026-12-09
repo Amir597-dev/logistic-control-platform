@@ -7,4 +7,10 @@ export { ExchangeRateService } from './exchange-rates.service.js';
 export { ExpenseTypeService } from './expense-types.service.js';
 export { createMasterDataRouter, type MasterDataRouterDeps } from './master-data.routes.js';
 export { OrderChargeRateService } from './order-charge-rates.service.js';
-export { type BalanceReader, ZERO_BALANCES } from './shared.js';
+export {
+  assertNotInFuture,
+  type BalanceReader,
+  type OpenOrderReader,
+  pageWindow,
+  ZERO_BALANCES,
+} from './shared.js';

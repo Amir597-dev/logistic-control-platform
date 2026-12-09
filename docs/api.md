@@ -105,6 +105,27 @@ Employee salaries additionally need `employees.salary`: without it the salary is
 
 Search uses case-insensitive "contains" matching; `%`, `_` and `\` are matched literally.
 
+## Phase 4 endpoints (`ENABLED_MODULES` must include `orders`; otherwise 404)
+
+| Method | Path                          | Permission                       | Purpose                                                                                     |
+| ------ | ----------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------- |
+| GET    | `/orders`                     | `orders.view`                    | Search; `status` (comma list), `shipmentType`, `customerId`, `agentId`, `from` / `to`, sort |
+| GET    | `/orders/:id`                 | `orders.view`                    | Order with active containers, charges in force, status history, `editable`                  |
+| POST   | `/orders`                     | `orders.manage`                  | Create (Pending) with containers and automatic charges                                      |
+| PUT    | `/orders/:id`                 | `orders.manage`                  | Save the whole order with `version`; containers reconciled; charges recalculated            |
+| GET    | `/orders/number-availability` | `orders.manage`                  | Whether a (normalised) order number is free; `exceptId` for an edit                         |
+| GET    | `/orders/charge-preview`      | `orders.manage`                  | Charges for `orderDate`, `shipmentType`, `planned20ft`, `planned40ft`, `weightTons`         |
+| GET    | `/orders/customer-options`    | `orders.view` or `orders.manage` | Up to 50 customers (`search`; `status` active or all)                                       |
+| GET    | `/orders/agent-options`       | `orders.view` or `orders.manage` | Up to 50 agents (`search`; `status` active or all)                                          |
+
+The request body's `shipmentType` selects the detail structure: `bulk: { quantity, quantityUnit,
+weightTons }` or `containerPlan: { planned20ft, planned40ft }` with `containers: [{ id?,
+containerNumber, sealNumber, size, weightKg }]`; sending both is rejected. On `PUT`, containers with
+an `id` are kept or changed, those without are added, and active ones left out are removed (kept as
+history). Conflicts answer 409 with field-level messages, e.g. `orderNumber` or
+`containers.0.containerNumber` (`Already on open order BL-…`). See ADR 0006 for what may change in
+each status.
+
 ## Rules for new endpoints
 
 - Validate params, query and body with schemas from `@lcs/contracts` via `handle(...)`;

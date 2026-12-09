@@ -244,3 +244,42 @@ export const LogOutIcon = (props: IconProps) => (
     <path d="M10 17l-5-5 5-5M5 12h11" />
   </Icon>
 );
+
+export const CoinsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <ellipse cx="9" cy="6" rx="6" ry="2.5" />
+    <path d="M3 6v4c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V6" />
+    <path d="M3 10v4c0 1.4 2.7 2.5 6 2.5 1 0 1.9-.1 2.7-.3" />
+    <ellipse cx="16" cy="14" rx="5" ry="2.2" />
+    <path d="M11 14v3.8c0 1.2 2.2 2.2 5 2.2s5-1 5-2.2V14" />
+  </Icon>
+);
+
+export const CheckCircleIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m8 12.5 2.6 2.5L16 9.5" />
+  </Icon>
+);
+
+export const InfoIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5.5" />
+    <path d="M12 7.6v.4" />
+  </Icon>
+);
+
+export const MinusIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M5 12h14" />
+  </Icon>
+);
+
+export const ExternalLinkIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M14 4h6v6" />
+    <path d="M20 4 11 13" />
+    <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+  </Icon>
+);

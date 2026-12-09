@@ -1,0 +1,1027 @@
+'use client';
+
+import {
+  BULK_QUANTITY_UNIT_LABELS,
+  BULK_QUANTITY_UNITS,
+  CONTAINER_SIZE_LABELS,
+  CONTAINER_SIZES,
+  MAX_PLANNED_CONTAINERS,
+  normalizeOrderNumber,
+  ORDER_NUMBER_PATTERN,
+  OrderAgentOptionSchema,
+  OrderChargesSchema,
+  OrderCustomerOptionSchema,
+  type OrderDetail,
+  OrderDetailSchema,
+  OrderNumberAvailabilitySchema,
+  SHIPMENT_TYPE_LABELS,
+  type ShipmentType,
+  WeightTonsSchema,
+} from '@lcs/contracts';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import {
+  type FieldPath,
+  useFieldArray,
+  useForm,
+  type UseFormRegisterReturn,
+  useWatch,
+} from 'react-hook-form';
+
+import {
+  AlertCircleIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  ContainerIcon,
+  InfoIcon,
+  LayersIcon,
+  LockIcon,
+  MinusIcon,
+  PlusIcon,
+  UserIcon,
+} from '../../../components/icons';
+import { ConfirmDialog } from '../../../components/records/confirm-dialog';
+import {
+  FieldFrame,
+  SelectField,
+  TextAreaField,
+  TextField,
+} from '../../../components/records/fields';
+import { Notice, type NoticeMessage } from '../../../components/records/notice';
+import { OrderStatusBadge } from '../../../components/status-badge';
+import { apiRequest, queryString } from '../../../lib/api/client';
+import { ApiError } from '../../../lib/api/errors';
+import { describeApiError } from '../../../lib/api/form-errors';
+import { businessToday, formatDateTime } from '../../../lib/format';
+import { agentLabel, customerLabel, planText } from './order-display';
+import {
+  buildOrderRequest,
+  emptyOrderValues,
+  filledContainerCount,
+  formFieldForPath,
+  orderFormResolver,
+  type OrderFormValues,
+  orderToValues,
+  syncContainerRows,
+} from './order-form-model';
+import { ChargesPanel, ORDERS_PATH, orderQueryKey, useOrder } from './order-parts';
+import styles from './orders.module.css';
+import { PartyCombobox } from './party-combobox';
+
+const DEBOUNCE_MS = 350;
+
+function useDebouncedValue<T>(value: T, delay = DEBOUNCE_MS): T {
+  const [debounced, setDebounced] = useState(value);
+  const serialized = JSON.stringify(value);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebounced(JSON.parse(serialized) as T);
+    }, delay);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [serialized, delay]);
+  return debounced;
+}
+
+/** New order (`orderId` absent) or Edit order. */
+export function OrderFormScreen({ orderId }: { readonly orderId?: string }) {
+  if (!orderId) return <OrderForm initial={null} />;
+  return <EditOrderLoader orderId={orderId} />;
+}
+
+function EditOrderLoader({ orderId }: { readonly orderId: string }) {
+  const order = useOrder(orderId);
+  if (order.isPending) {
+    return (
+      <div className="page-container">
+        <p className="helper-text" role="status">
+          Loading the order…
+        </p>
+      </div>
+    );
+  }
+  if (order.isError) {
+    return (
+      <div className="page-container">
+        <Notice
+          message={{
+            tone: 'error',
+            text: describeApiError(order.error, 'The order could not be loaded'),
+          }}
+        />
+        <Link href="/orders">Back to orders</Link>
+      </div>
+    );
+  }
+  if (!order.data.editable.order) {
+    return (
+      <div className="page-container">
+        <Breadcrumb current={order.data.orderNumber} orderId={order.data.id} />
+        <p className={`${styles.banner} ${styles.bannerLocked}`}>
+          <LockIcon size={24} />
+          Completed order — shipment totals are locked and the order cannot be edited.
+        </p>
+        <Link href={`/orders/${order.data.id}`}>Back to the order</Link>
+      </div>
+    );
+  }
+  return <OrderForm key={order.data.id} initial={order.data} />;
+}
+
+function Breadcrumb({ current, orderId }: { readonly current: string; readonly orderId?: string }) {
+  return (
+    <nav aria-label="Breadcrumb" className={styles.breadcrumb}>
+      <ol>
+        <li>
+          <Link href="/orders">Orders</Link>
+        </li>
+        {orderId ? (
+          <li>
+            <Link href={`/orders/${orderId}`}>{current}</Link>
+          </li>
+        ) : (
+          <li aria-current="page">{current}</li>
+        )}
+      </ol>
+    </nav>
+  );
+}
+
+type CheckState = 'ok' | 'error' | 'todo';
+
+function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const ids = { form: useId(), charges: useId(), checks: useId(), conflict: useId() };
+  const today = businessToday();
+
+  // The saved order the form was loaded from: its version, rules and labels.
+  const [base, setBase] = useState(initial);
+  const versionRef = useRef<number | null>(initial?.version ?? null);
+  const isEdit = base !== null;
+
+  const form = useForm<OrderFormValues>({
+    defaultValues: initial ? orderToValues(initial) : emptyOrderValues(today),
+    resolver: orderFormResolver(() => versionRef.current),
+    mode: 'onSubmit',
+    reValidateMode: 'onChange',
+  });
+  const { control, formState, getValues, setValue, register } = form;
+  const rows = useFieldArray({ control, name: 'containers' });
+  const values = useWatch({ control }) as OrderFormValues;
+
+  const [labels, setLabels] = useState({
+    customer: initial ? customerLabel(initial.customer) : '',
+    agent: initial ? agentLabel(initial.agent) : '',
+  });
+  const [notice, setNotice] = useState<NoticeMessage | null>(null);
+  const [conflict, setConflict] = useState<OrderDetail | null>(null);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const leaving = useRef(false);
+
+  const editable = base?.editable ?? {
+    order: true,
+    orderNumber: true,
+    customer: true,
+    shipmentType: true,
+  };
+  const submitted = formState.isSubmitted;
+  const exitHref = base ? `/orders/${base.id}` : '/orders';
+
+  // Unsaved changes survive an accidental reload or tab close only with the browser's confirmation.
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (formState.isDirty && !leaving.current) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
+  }, [formState.isDirty]);
+
+  // Early warning for a taken order number (the save checks again).
+  const typedNumber = normalizeOrderNumber(values.orderNumber);
+  const numberToCheck = useDebouncedValue(typedNumber);
+  const checkNumber =
+    ORDER_NUMBER_PATTERN.test(numberToCheck) && numberToCheck !== base?.orderNumber;
+  const availability = useQuery({
+    queryKey: [ORDERS_PATH, 'number-availability', numberToCheck, base?.id],
+    queryFn: ({ signal }) =>
+      apiRequest(
+        `${ORDERS_PATH}/number-availability${queryString({ orderNumber: numberToCheck, exceptId: base?.id })}`,
+        { schema: OrderNumberAvailabilitySchema, signal },
+      ),
+    enabled: checkNumber,
+    staleTime: 10_000,
+  });
+  const numberTaken =
+    checkNumber &&
+    numberToCheck === typedNumber &&
+    availability.data?.orderNumber === typedNumber &&
+    !availability.data.available;
+
+  // Charges, calculated by the API exactly as saving will.
+  const weightValid = WeightTonsSchema.safeParse(values.bulkWeightTons).success;
+  const previewParams = useDebouncedValue({
+    orderDate: values.orderDate,
+    shipmentType: values.shipmentType,
+    planned20ft: values.shipmentType === 'CONTAINER' ? values.planned20ft : undefined,
+    planned40ft: values.shipmentType === 'CONTAINER' ? values.planned40ft : undefined,
+    weightTons:
+      values.shipmentType === 'BULK' && weightValid
+        ? values.bulkWeightTons.replace(/,/g, '')
+        : undefined,
+  });
+  const previewReady =
+    /^\d{4}-\d{2}-\d{2}$/.test(previewParams.orderDate) &&
+    previewParams.orderDate <= today &&
+    (previewParams.shipmentType === 'BULK'
+      ? previewParams.weightTons !== undefined
+      : (previewParams.planned20ft ?? 0) + (previewParams.planned40ft ?? 0) > 0);
+  const preview = useQuery({
+    queryKey: [ORDERS_PATH, 'charge-preview', previewParams],
+    queryFn: ({ signal }) =>
+      apiRequest(`${ORDERS_PATH}/charge-preview${queryString(previewParams)}`, {
+        schema: OrderChargesSchema,
+        signal,
+      }),
+    enabled: previewReady,
+    placeholderData: keepPreviousData,
+  });
+
+  const resyncRows = (planned20ft: number, planned40ft: number) => {
+    rows.replace(syncContainerRows(getValues('containers'), planned20ft, planned40ft));
+  };
+
+  const setPlan = (field: 'planned20ft' | 'planned40ft', next: number) => {
+    const clamped = Math.min(MAX_PLANNED_CONTAINERS, Math.max(0, next));
+    setValue(field, clamped, { shouldDirty: true, shouldValidate: submitted });
+    const plan = { planned20ft: getValues('planned20ft'), planned40ft: getValues('planned40ft') };
+    resyncRows(plan.planned20ft, plan.planned40ft);
+  };
+
+  const setShipmentType = (type: ShipmentType) => {
+    if (!editable.shipmentType || type === getValues('shipmentType')) return;
+    setValue('shipmentType', type, { shouldDirty: true, shouldValidate: submitted });
+    if (type === 'CONTAINER') resyncRows(getValues('planned20ft'), getValues('planned40ft'));
+  };
+
+  const loadLatest = (latest: OrderDetail) => {
+    setBase(latest);
+    versionRef.current = latest.version;
+    setLabels({ customer: customerLabel(latest.customer), agent: agentLabel(latest.agent) });
+    form.reset(orderToValues(latest));
+    setConflict(null);
+    setNotice({
+      tone: 'info',
+      text: 'The latest saved values are loaded. Apply your changes again.',
+    });
+  };
+
+  const onSubmit = form.handleSubmit(async (submittedValues) => {
+    setNotice(null);
+    if (numberTaken) return;
+    const { body, rowIndexes } = buildOrderRequest(submittedValues, versionRef.current);
+    try {
+      const saved = base
+        ? await apiRequest(`${ORDERS_PATH}/${base.id}`, {
+            method: 'PUT',
+            body,
+            schema: OrderDetailSchema,
+          })
+        : await apiRequest(ORDERS_PATH, { method: 'POST', body, schema: OrderDetailSchema });
+      queryClient.setQueryData(orderQueryKey(saved.id), saved);
+      await queryClient.invalidateQueries({ queryKey: [ORDERS_PATH, 'list'] });
+      leaving.current = true;
+      router.push(`/orders/${saved.id}?${base ? 'saved' : 'created'}=1`);
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'VERSION_CONFLICT' && base) {
+        try {
+          const latest = await apiRequest(`${ORDERS_PATH}/${base.id}`, {
+            schema: OrderDetailSchema,
+          });
+          queryClient.setQueryData(orderQueryKey(latest.id), latest);
+          setConflict(latest);
+        } catch (reloadError) {
+          setNotice({ tone: 'error', text: describeApiError(reloadError) });
+        }
+        return;
+      }
+      let marked = false;
+      if (error instanceof ApiError) {
+        for (const [path, message] of Object.entries(error.fields)) {
+          const field = formFieldForPath(path, rowIndexes);
+          if (field) {
+            form.setError(field as FieldPath<OrderFormValues>, { type: 'server', message });
+            marked = true;
+          }
+        }
+      }
+      setNotice({
+        tone: 'error',
+        text: marked ? 'Check the highlighted fields.' : describeApiError(error),
+      });
+    }
+  });
+
+  const leave = () => {
+    leaving.current = true;
+    router.push(exitHref);
+  };
+
+  // ---------------------------------------------------------------- checks
+  const errors = formState.errors;
+  const filled = filledContainerCount(values);
+  const plannedTotal = values.planned20ft + values.planned40ft;
+  const state = (hasError: boolean, done: boolean): CheckState =>
+    hasError ? 'error' : done ? 'ok' : 'todo';
+  const checks: { label: string; state: CheckState }[] = [
+    {
+      label: numberTaken ? `Duplicate B/L number (${typedNumber})` : 'Order number',
+      state: state(numberTaken || Boolean(errors.orderNumber), values.orderNumber.trim() !== ''),
+    },
+    { label: 'Order date', state: state(Boolean(errors.orderDate), values.orderDate !== '') },
+    {
+      label: 'Parties',
+      state: state(
+        Boolean(errors.customerId ?? errors.agentId),
+        values.customerId !== '' && values.agentId !== '',
+      ),
+    },
+    {
+      label: 'Shipment',
+      state: state(
+        Boolean(errors.goodsDescription ?? errors.remarks ?? errors.shipmentType),
+        values.goodsDescription.trim() !== '',
+      ),
+    },
+    ...(values.shipmentType === 'BULK'
+      ? [
+          {
+            label: 'Bulk details',
+            state: state(
+              Boolean(errors.bulkQuantity ?? errors.bulkWeightTons ?? errors.bulkQuantityUnit),
+              values.bulkQuantity !== '' && values.bulkWeightTons !== '',
+            ),
+          },
+        ]
+      : [
+          {
+            label: 'Container plan',
+            state: state(Boolean(errors.planned20ft ?? errors.planned40ft), plannedTotal > 0),
+          },
+          {
+            label: `Container details (${String(filled)} of ${String(plannedTotal)})`,
+            state: state(Boolean(errors.containers), filled === plannedTotal && plannedTotal > 0),
+          },
+        ]),
+  ];
+  const errorCount = checks.filter((check) => check.state === 'error').length;
+
+  // ------------------------------------------------------------- rendering
+  const title = isEdit ? 'Edit order' : 'New order';
+  return (
+    <div className="page-container">
+      <Breadcrumb current={base ? base.orderNumber : 'New order'} />
+      <header className={styles.formPageHeader}>
+        <div className={styles.titleRow}>
+          <h1>{title}</h1>
+          {base ? <OrderStatusBadge status={base.status} /> : null}
+        </div>
+        {isEdit ? null : <p className={styles.subtitle}>Enter order and shipment details</p>}
+      </header>
+
+      {conflict ? (
+        <div className={`${styles.banner} ${styles.bannerDanger}`} role="alert">
+          <AlertCircleIcon size={26} />
+          <div>
+            <p className={styles.bannerTitle}>
+              This order was updated by {conflict.updatedBy.displayName} at{' '}
+              {formatDateTime(conflict.updatedAt)}. Review the latest values before saving.
+            </p>
+            <div className={styles.bannerActions}>
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={() => {
+                  loadLatest(conflict);
+                }}
+              >
+                Review latest
+              </button>
+              <button type="button" className={styles.linkButton} onClick={leave}>
+                Discard my changes
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      <Notice message={notice} />
+
+      <form id={ids.form} noValidate onSubmit={(event) => void onSubmit(event)} aria-label={title}>
+        <div className={styles.formLayout}>
+          <div className={styles.formMain}>
+            <FormSection title="Order details">
+              <div className={styles.twoColumns}>
+                <FieldFrame
+                  id="field-orderNumber"
+                  label="B/L No. / Order No."
+                  required
+                  hint={
+                    editable.orderNumber
+                      ? isEdit
+                        ? 'Can be corrected while the order is Pending'
+                        : 'The Bill of Lading number, unique across all orders'
+                      : 'Locked: the order is no longer Pending'
+                  }
+                  error={
+                    errors.orderNumber?.message ??
+                    (numberTaken
+                      ? 'This B/L number already exists. Enter a unique Order Number.'
+                      : undefined)
+                  }
+                >
+                  <div className={styles.inputWithIcon}>
+                    {editable.orderNumber ? null : <LockIcon size={20} />}
+                    <input
+                      id="field-orderNumber"
+                      className="form-control"
+                      autoComplete="off"
+                      maxLength={50}
+                      readOnly={!editable.orderNumber}
+                      aria-required
+                      aria-invalid={errors.orderNumber || numberTaken ? true : undefined}
+                      aria-describedby={
+                        errors.orderNumber || numberTaken
+                          ? 'field-orderNumber-error'
+                          : 'field-orderNumber-hint'
+                      }
+                      {...register('orderNumber')}
+                    />
+                  </div>
+                </FieldFrame>
+                <TextField form={form} name="orderDate" label="Order Date" type="date" required />
+              </div>
+            </FormSection>
+
+            <FormSection title="Parties">
+              <div className={styles.twoColumns}>
+                <PartyCombobox
+                  id="field-customerId"
+                  label="Customer"
+                  required
+                  placeholder="Search by code, name or company"
+                  path={`${ORDERS_PATH}/customer-options`}
+                  schema={OrderCustomerOptionSchema}
+                  toOption={(customer) => ({ id: customer.id, label: customerLabel(customer) })}
+                  value={values.customerId}
+                  selectedLabel={labels.customer}
+                  disabled={!editable.customer}
+                  hint={editable.customer ? undefined : 'Locked: the order is no longer Pending'}
+                  error={errors.customerId?.message}
+                  onSelect={(option) => {
+                    setLabels((current) => ({ ...current, customer: option.label }));
+                    setValue('customerId', option.id, {
+                      shouldDirty: true,
+                      shouldValidate: submitted,
+                    });
+                  }}
+                />
+                <PartyCombobox
+                  id="field-agentId"
+                  label="Agent"
+                  required
+                  placeholder="Search agents"
+                  path={`${ORDERS_PATH}/agent-options`}
+                  schema={OrderAgentOptionSchema}
+                  toOption={(agent) => ({ id: agent.id, label: agentLabel(agent) })}
+                  value={values.agentId}
+                  selectedLabel={labels.agent}
+                  error={errors.agentId?.message}
+                  onSelect={(option) => {
+                    setLabels((current) => ({ ...current, agent: option.label }));
+                    setValue('agentId', option.id, {
+                      shouldDirty: true,
+                      shouldValidate: submitted,
+                    });
+                  }}
+                />
+              </div>
+            </FormSection>
+
+            <FormSection title="Shipment">
+              <TextField
+                form={form}
+                name="goodsDescription"
+                label="Goods description"
+                required
+                maxLength={300}
+                wide
+              />
+              <TextAreaField
+                form={form}
+                name="remarks"
+                label="Remarks"
+                maxLength={1000}
+                rows={2}
+                wide
+              />
+              <fieldset className={styles.segmentedField}>
+                <legend className="form-label">
+                  Shipment type
+                  <span className={styles.required} aria-hidden="true">
+                    *
+                  </span>
+                </legend>
+                <div className={styles.segmented}>
+                  {(['BULK', 'CONTAINER'] as const).map((type) => (
+                    <label
+                      key={type}
+                      className={`${styles.segment}${values.shipmentType === type ? ` ${styles.segmentActive}` : ''}`}
+                    >
+                      <input
+                        type="radio"
+                        name="shipmentType"
+                        value={type}
+                        className="visually-hidden"
+                        checked={values.shipmentType === type}
+                        disabled={!editable.shipmentType && values.shipmentType !== type}
+                        onChange={() => {
+                          setShipmentType(type);
+                        }}
+                      />
+                      {SHIPMENT_TYPE_LABELS[type]}
+                    </label>
+                  ))}
+                </div>
+                {editable.shipmentType ? null : (
+                  <p className={styles.mutedText}>Locked: the order is no longer Pending</p>
+                )}
+              </fieldset>
+            </FormSection>
+
+            {values.shipmentType === 'BULK' ? (
+              <FormSection title="Bulk details">
+                <div className={styles.twoColumns}>
+                  <TextField
+                    form={form}
+                    name="bulkQuantity"
+                    label="Quantity"
+                    required
+                    inputMode="decimal"
+                  />
+                  <SelectField
+                    form={form}
+                    name="bulkQuantityUnit"
+                    label="Quantity unit"
+                    options={BULK_QUANTITY_UNITS.map((unit) => ({
+                      value: unit,
+                      label: BULK_QUANTITY_UNIT_LABELS[unit],
+                    }))}
+                  />
+                  <TextField
+                    form={form}
+                    name="bulkWeightTons"
+                    label="Weight"
+                    required
+                    inputMode="decimal"
+                    hint="Metric tons, up to 3 decimals: the basis of the Service Charge"
+                  />
+                  <div className={styles.fixedUnit}>
+                    <span className="form-label">Weight unit</span>
+                    <p>ton</p>
+                  </div>
+                </div>
+                <p className={styles.mutedText}>
+                  <InfoIcon size={18} /> Quantity and weight must be positive.
+                </p>
+              </FormSection>
+            ) : (
+              <>
+                <FormSection title="Container plan">
+                  <div className={styles.planRow}>
+                    <Stepper
+                      id="field-planned20ft"
+                      label="Planned 20 ft"
+                      value={values.planned20ft}
+                      error={errors.planned20ft?.message}
+                      onChange={(next) => {
+                        setPlan('planned20ft', next);
+                      }}
+                    />
+                    <Stepper
+                      id="field-planned40ft"
+                      label="Planned 40 ft"
+                      value={values.planned40ft}
+                      error={errors.planned40ft?.message}
+                      onChange={(next) => {
+                        setPlan('planned40ft', next);
+                      }}
+                    />
+                    <p className={styles.planTotal}>
+                      <span>Total</span>
+                      <strong>{plannedTotal}</strong>
+                    </p>
+                  </div>
+                </FormSection>
+                <FormSection
+                  title={`Container details (${String(filled)} of ${String(plannedTotal)})`}
+                  description="Each container number must be unique. Rows left empty can be completed later."
+                >
+                  {rows.fields.length === 0 ? (
+                    <p className={styles.mutedText}>Plan containers to enter their details.</p>
+                  ) : (
+                    <div className={styles.containerRows}>
+                      <div className={styles.containerHeader} aria-hidden="true">
+                        <span>Container No. *</span>
+                        <span>Seal No. *</span>
+                        <span>Type *</span>
+                        <span>Weight (kg) *</span>
+                      </div>
+                      {rows.fields.map((row, index) => {
+                        const rowErrors = errors.containers?.[index];
+                        const prefix = `containers.${String(index)}` as const;
+                        return (
+                          <fieldset key={row.id} className={styles.containerRow}>
+                            <legend className={styles.containerLegend}>
+                              Container {index + 1}
+                              {row.containerId ? null : <span className={styles.newTag}>new</span>}
+                            </legend>
+                            <RowInput
+                              id={`${prefix}.containerNumber`}
+                              label="Container No."
+                              error={rowErrors?.containerNumber?.message}
+                              input={register(`containers.${index}.containerNumber`)}
+                              placeholder="e.g. MSCU-663201-4"
+                            />
+                            <RowInput
+                              id={`${prefix}.sealNumber`}
+                              label="Seal No."
+                              error={rowErrors?.sealNumber?.message}
+                              input={register(`containers.${index}.sealNumber`)}
+                            />
+                            <div className={styles.rowField}>
+                              <label className={styles.rowLabel} htmlFor={`${prefix}.size`}>
+                                Type
+                              </label>
+                              <select
+                                id={`${prefix}.size`}
+                                className="form-control"
+                                aria-invalid={rowErrors?.size ? true : undefined}
+                                aria-describedby={
+                                  rowErrors?.size ? `${prefix}.size-error` : undefined
+                                }
+                                {...register(`containers.${index}.size`, {
+                                  onChange: () => {
+                                    resyncRows(getValues('planned20ft'), getValues('planned40ft'));
+                                  },
+                                })}
+                              >
+                                {CONTAINER_SIZES.map((size) => (
+                                  <option key={size} value={size}>
+                                    {CONTAINER_SIZE_LABELS[size]}
+                                  </option>
+                                ))}
+                              </select>
+                              {rowErrors?.size?.message ? (
+                                <p id={`${prefix}.size-error`} className="field-error">
+                                  {rowErrors.size.message}
+                                </p>
+                              ) : null}
+                            </div>
+                            <RowInput
+                              id={`${prefix}.weightKg`}
+                              label="Weight (kg)"
+                              error={rowErrors?.weightKg?.message}
+                              input={register(`containers.${index}.weightKg`)}
+                              inputMode="decimal"
+                              suffix="kg"
+                            />
+                          </fieldset>
+                        );
+                      })}
+                    </div>
+                  )}
+                </FormSection>
+              </>
+            )}
+          </div>
+
+          <aside className={styles.formAside} aria-label="Order summary and checks">
+            {isEdit ? null : (
+              <section className={styles.asideBlock} aria-label="Order summary">
+                <h2 className={styles.blockTitle}>Order summary</h2>
+                <dl className={styles.summaryList}>
+                  <SummaryItem
+                    icon={<UserIcon size={20} />}
+                    label="Customer"
+                    value={labels.customer}
+                  />
+                  <SummaryItem icon={<UserIcon size={20} />} label="Agent" value={labels.agent} />
+                  <SummaryItem
+                    icon={<ContainerIcon size={20} />}
+                    label="Shipment"
+                    value={SHIPMENT_TYPE_LABELS[values.shipmentType]}
+                  />
+                  <SummaryItem
+                    icon={<LayersIcon size={20} />}
+                    label="Goods"
+                    value={values.goodsDescription}
+                  />
+                  <SummaryItem
+                    icon={<ContainerIcon size={20} />}
+                    label="Planned"
+                    value={planText({
+                      containerPlan:
+                        values.shipmentType === 'CONTAINER'
+                          ? { planned20ft: values.planned20ft, planned40ft: values.planned40ft }
+                          : null,
+                      bulk:
+                        values.shipmentType === 'BULK' && values.bulkQuantity
+                          ? {
+                              quantity: values.bulkQuantity.replace(/,/g, ''),
+                              quantityUnit: values.bulkQuantityUnit,
+                              weightTons: values.bulkWeightTons,
+                            }
+                          : null,
+                    })}
+                  />
+                </dl>
+              </section>
+            )}
+
+            <div className={styles.asideBlock}>
+              <ChargesPanel
+                headingId={ids.charges}
+                charges={previewReady ? preview.data : undefined}
+                pending={preview.isFetching}
+                note={
+                  preview.isError
+                    ? describeApiError(preview.error, 'The charges could not be calculated')
+                    : `Rates in force on the order date; saved with the order.`
+                }
+              />
+            </div>
+
+            {conflict && base ? (
+              <section className={styles.asideBlock} aria-labelledby={ids.conflict}>
+                <h2 id={ids.conflict} className={styles.blockTitle}>
+                  <AlertCircleIcon size={24} />
+                  Conflict details
+                </h2>
+                <dl className={styles.summaryList}>
+                  <SummaryItem
+                    icon={<LayersIcon size={20} />}
+                    label="Server version"
+                    value={String(conflict.version)}
+                  />
+                  <SummaryItem
+                    icon={<LayersIcon size={20} />}
+                    label="Your version"
+                    value={String(base.version)}
+                  />
+                  <SummaryItem
+                    icon={<UserIcon size={20} />}
+                    label="Changed by"
+                    value={conflict.updatedBy.displayName}
+                  />
+                  <SummaryItem
+                    icon={<ClockIcon size={20} />}
+                    label="Changed at"
+                    value={formatDateTime(conflict.updatedAt)}
+                  />
+                </dl>
+                <p className={styles.infoBox}>
+                  <InfoIcon size={20} /> Review latest values before continuing.
+                </p>
+              </section>
+            ) : (
+              <section
+                className={`${styles.asideBlock} ${styles.checks}`}
+                aria-labelledby={ids.checks}
+              >
+                <h2 id={ids.checks} className={styles.blockTitle}>
+                  {errorCount > 0 ? <AlertCircleIcon size={24} /> : <CheckCircleIcon size={24} />}
+                  Validation
+                </h2>
+                <ul className={styles.checkList}>
+                  {checks.map((check) => (
+                    <li key={check.label} className={styles[`check_${check.state}`]}>
+                      {check.state === 'error' ? (
+                        <AlertCircleIcon size={22} title="Problem" />
+                      ) : check.state === 'ok' ? (
+                        <CheckCircleIcon size={22} title="Complete" />
+                      ) : (
+                        <span className={styles.checkTodo} role="img" aria-label="To complete" />
+                      )}
+                      {check.label}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </aside>
+        </div>
+
+        {errorCount > 0 ? (
+          <p className={styles.errorSummary} role="status">
+            <AlertCircleIcon size={22} />
+            {errorCount === 1
+              ? '1 error must be fixed'
+              : `${String(errorCount)} errors must be fixed`}
+          </p>
+        ) : null}
+        <div className={styles.formFooter}>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => {
+              if (formState.isDirty) setConfirmLeave(true);
+              else leave();
+            }}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="button button-primary"
+            disabled={formState.isSubmitting || numberTaken || conflict !== null}
+            aria-busy={formState.isSubmitting}
+          >
+            {formState.isSubmitting ? 'Saving…' : isEdit ? 'Save changes' : 'Create order'}
+          </button>
+        </div>
+      </form>
+
+      <ConfirmDialog
+        open={confirmLeave}
+        title="Discard your changes?"
+        message={
+          isEdit
+            ? `The changes to order ${base.orderNumber} have not been saved and will be lost.`
+            : 'The new order has not been saved and will be lost.'
+        }
+        confirmLabel="Discard changes"
+        danger
+        onConfirm={() => {
+          setConfirmLeave(false);
+          leave();
+        }}
+        onCancel={() => {
+          setConfirmLeave(false);
+        }}
+      />
+    </div>
+  );
+}
+
+function FormSection({
+  title,
+  description,
+  children,
+}: {
+  readonly title: string;
+  readonly description?: string;
+  readonly children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <section className={styles.formSection} aria-labelledby={id}>
+      <h2 id={id} className={styles.sectionTitle}>
+        {title}
+      </h2>
+      {description ? <p className={styles.sectionDescription}>{description}</p> : null}
+      {children}
+    </section>
+  );
+}
+
+function SummaryItem({
+  icon,
+  label,
+  value,
+}: {
+  readonly icon: ReactNode;
+  readonly label: string;
+  readonly value: string;
+}) {
+  return (
+    <div className={styles.summaryItem}>
+      <dt>
+        {icon}
+        {label}:
+      </dt>
+      <dd>{value || '—'}</dd>
+    </div>
+  );
+}
+
+/** − n + control for a planned container count. */
+function Stepper({
+  id,
+  label,
+  value,
+  error,
+  onChange,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly value: number;
+  readonly error?: string;
+  readonly onChange: (next: number) => void;
+}) {
+  return (
+    <div className={styles.stepperField}>
+      <label className="form-label" htmlFor={id}>
+        {label}
+      </label>
+      <div className={styles.stepper}>
+        <button
+          type="button"
+          aria-label={`Fewer ${label.replace('Planned ', '')} containers`}
+          disabled={value <= 0}
+          onClick={() => {
+            onChange(value - 1);
+          }}
+        >
+          <MinusIcon size={20} />
+        </button>
+        <input
+          id={id}
+          className="form-control"
+          inputMode="numeric"
+          value={String(value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          onChange={(event) => {
+            const digits = event.target.value.replace(/\D/g, '');
+            onChange(digits === '' ? 0 : Number(digits));
+          }}
+        />
+        <button
+          type="button"
+          aria-label={`More ${label.replace('Planned ', '')} containers`}
+          disabled={value >= MAX_PLANNED_CONTAINERS}
+          onClick={() => {
+            onChange(value + 1);
+          }}
+        >
+          <PlusIcon size={20} />
+        </button>
+      </div>
+      {error ? (
+        <p id={`${id}-error`} className="field-error">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** One input of a container row; the label is visible on phones and read aloud everywhere. */
+function RowInput({
+  id,
+  label,
+  error,
+  input,
+  placeholder,
+  inputMode,
+  suffix,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly error: string | undefined;
+  readonly input: UseFormRegisterReturn;
+  readonly placeholder?: string;
+  readonly inputMode?: 'decimal';
+  readonly suffix?: string;
+}) {
+  return (
+    <div className={styles.rowField}>
+      <label className={styles.rowLabel} htmlFor={id}>
+        {label}
+      </label>
+      <div className={suffix ? styles.inputWithSuffix : undefined}>
+        <input
+          id={id}
+          className="form-control"
+          autoComplete="off"
+          placeholder={placeholder}
+          inputMode={inputMode}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          {...input}
+        />
+        {suffix ? <span aria-hidden="true">{suffix}</span> : null}
+      </div>
+      {error ? (
+        <p id={`${id}-error`} className="field-error">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}

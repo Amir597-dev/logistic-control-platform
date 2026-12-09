@@ -51,6 +51,21 @@ describe('buildOpenApiDocument', () => {
     );
   });
 
+  it('documents the Phase 4 order endpoints when the orders module is on', () => {
+    const withOrders = paths(build(['identity', 'master-data', 'orders']));
+    expect(withOrders).toEqual(
+      expect.arrayContaining([
+        '/orders',
+        '/orders/{id}',
+        '/orders/number-availability',
+        '/orders/charge-preview',
+        '/orders/customer-options',
+        '/orders/agent-options',
+      ]),
+    );
+    expect(paths(document).some((path) => path.startsWith('/orders'))).toBe(false);
+  });
+
   it('leaves out the paths of a module that is switched off', () => {
     const identityOnly = paths(build(['identity']));
     expect(identityOnly).toContain('/users');
