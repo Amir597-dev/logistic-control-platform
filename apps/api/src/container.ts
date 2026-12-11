@@ -17,6 +17,7 @@ import {
 import {
   AgentService,
   CompanyService,
+  CustomerInitials,
   CustomerService,
   EmployeeService,
   ExchangeRateService,
@@ -26,11 +27,18 @@ import {
   ZERO_BALANCES,
 } from './modules/master-data/index.js';
 import {
+  OperationDocumentStore,
+  OperationLookupService,
+  OperationService,
+} from './modules/operations/index.js';
+import {
   OrderChargeCalculator,
   OrderLookupService,
+  OrderProgress,
   OrderService,
   PrismaOpenOrderReader,
 } from './modules/orders/index.js';
+import { IdempotencyStore } from './platform/idempotency.js';
 import { createStorageProvider, type StorageProvider } from './platform/storage/index.js';
 
 /** Ended sessions are kept this long for investigation before housekeeping deletes them. */
@@ -59,6 +67,9 @@ export interface Container {
   readonly orderChargeRates: OrderChargeRateService;
   readonly orders: OrderService;
   readonly orderLookups: OrderLookupService;
+  readonly operations: OperationService;
+  readonly operationLookups: OperationLookupService;
+  readonly idempotency: IdempotencyStore;
   readonly health: HealthService;
   dispose(): Promise<void>;
 }
@@ -127,6 +138,23 @@ export function createContainer(
   const orders = new OrderService({ prisma, audit, clock, charges: orderCharges });
   const orderLookups = new OrderLookupService({ prisma, charges: orderCharges });
 
+  // Operations post through the orders module (status effect) and master data
+  // (customer initials, DJF rate); neither of them depends on operations.
+  const idempotency = new IdempotencyStore(prisma, clock);
+  const maxUploadBytes = config.storage.maxUploadBytes;
+  const operations = new OperationService({
+    prisma,
+    audit,
+    clock,
+    documents: new OperationDocumentStore(storage, clock, logger),
+    idempotency,
+    orders: new OrderProgress({ audit }),
+    customerInitials: new CustomerInitials({ audit, clock }),
+    exchangeRates,
+    maxUploadBytes,
+  });
+  const operationLookups = new OperationLookupService({ prisma, exchangeRates, maxUploadBytes });
+
   const health = new HealthService({
     prisma,
     storage,
@@ -158,6 +186,9 @@ export function createContainer(
     orderChargeRates,
     orders,
     orderLookups,
+    operations,
+    operationLookups,
+    idempotency,
     health,
     dispose: async () => {
       storage.close?.();

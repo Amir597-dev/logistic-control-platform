@@ -21,6 +21,7 @@ import {
 } from './builders.js';
 import { administrationPaths, masterDataPaths } from './phase-3-paths.js';
 import { ordersPaths } from './phase-4-paths.js';
+import { operationsPaths } from './phase-5-paths.js';
 
 /**
  * OpenAPI 3.1 document generated from the same Zod schemas that validate
@@ -140,6 +141,7 @@ export function buildOpenApiDocument(
       ...administrationPaths(),
       ...(enabled.has('master-data') ? masterDataPaths() : {}),
       ...(enabled.has('orders') ? ordersPaths() : {}),
+      ...(enabled.has('operations') ? operationsPaths() : {}),
     },
   };
 }

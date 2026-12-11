@@ -42,7 +42,8 @@ same as in production.
 | health      | Liveness and readiness                                                                         | 2     |
 | master-data | Company profile and bank accounts, customers, employees, agents, expense types, exchange rates | 3     |
 | orders      | Orders, containers, automatic order charges, status history and the state machine              | 4     |
-| …           | operations, waybills, finance, reporting, documents                                            | 5–8   |
+| operations  | Operations, File Number allocation, versions and corrections, operation documents              | 5     |
+| …           | waybills, finance, reporting                                                                   | 6–8   |
 
 `master-data` depends on `identity` (department checks, keeping a user's department in step with
 its employee). `identity` needs employee data for the New User form but must not import
@@ -52,6 +53,14 @@ a `BalanceReader` port that returns zero until the ledger exists (Phase 7).
 `orders` depends on `master-data` (charge rates, shared helpers). Master data must refuse to
 archive a customer or agent with open orders without reading the orders tables, so it declares an
 `OpenOrderReader` port that `orders` implements (`PrismaOpenOrderReader`), wired in `container.ts`.
+`operations` depends on `orders` (`OrderProgress` locks the order and applies the status effect of a
+posted operation in the same transaction) and on `master-data` (`CustomerInitials` locks a
+customer's initials when its first File Number is issued; `ExchangeRateService.rateOn` gives the
+DJF rate). Neither depends on `operations`. Documents are written to the private store through
+`OperationDocumentStore` before the database transaction and removed again if it fails; downloads
+stream through the API after a permission check. Duplicate-sensitive requests use the
+`IdempotencyStore` in `src/platform`, and multipart bodies are read by `src/http/multipart.ts`
+(busboy, size-limited, in memory).
 
 Rules, enforced by `pnpm check:architecture` in CI:
 

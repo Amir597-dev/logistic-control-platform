@@ -81,6 +81,7 @@ const EnvSchema = z
     RATE_LIMIT_MAX_REQUESTS: positiveInt(600),
     LOGIN_RATE_LIMIT_WINDOW_SECONDS: positiveInt(15 * 60),
     LOGIN_RATE_LIMIT_MAX_REQUESTS: positiveInt(30),
+    UPLOAD_RATE_LIMIT_MAX_REQUESTS: positiveInt(60),
 
     ARGON2_MEMORY_KIB: z.coerce.number().int().min(19_456).default(19_456),
     ARGON2_TIME_COST: z.coerce.number().int().min(2).default(2),
@@ -95,6 +96,8 @@ const EnvSchema = z
     S3_REGION: z.string().optional(),
     S3_ENDPOINT: z.url().optional(),
     S3_FORCE_PATH_STYLE: z.stringbool().default(false),
+    // Off for stores that do not implement SSE headers (e.g. Neon Object Storage).
+    S3_SERVER_SIDE_ENCRYPTION: z.stringbool().default(true),
     S3_ACCESS_KEY_ID: z.string().optional(),
     S3_SECRET_ACCESS_KEY: z.string().optional(),
 
@@ -212,6 +215,8 @@ export interface Config {
     readonly maxRequests: number;
     readonly loginWindowMs: number;
     readonly loginMaxRequests: number;
+    /** Document uploads per IP within `windowMs` (spec section 10: tighter for uploads). */
+    readonly uploadMaxRequests: number;
   };
   readonly passwordHashing: {
     readonly memoryCostKib: number;
@@ -227,6 +232,8 @@ export interface Config {
         readonly region: string;
         readonly endpoint: string | undefined;
         readonly forcePathStyle: boolean;
+        /** Send `x-amz-server-side-encryption: AES256` with every upload. */
+        readonly serverSideEncryption: boolean;
         readonly credentials:
           { readonly accessKeyId: string; readonly secretAccessKey: string } | undefined;
         readonly maxUploadBytes: number;
@@ -306,6 +313,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
       maxRequests: env.RATE_LIMIT_MAX_REQUESTS,
       loginWindowMs: env.LOGIN_RATE_LIMIT_WINDOW_SECONDS * 1000,
       loginMaxRequests: env.LOGIN_RATE_LIMIT_MAX_REQUESTS,
+      uploadMaxRequests: env.UPLOAD_RATE_LIMIT_MAX_REQUESTS,
     },
     passwordHashing: {
       memoryCostKib: env.ARGON2_MEMORY_KIB,
@@ -326,6 +334,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
             region: env.S3_REGION ?? '',
             endpoint: env.S3_ENDPOINT,
             forcePathStyle: env.S3_FORCE_PATH_STYLE,
+            serverSideEncryption: env.S3_SERVER_SIDE_ENCRYPTION,
             credentials:
               env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY
                 ? {

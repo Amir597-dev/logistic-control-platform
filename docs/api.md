@@ -126,6 +126,33 @@ history). Conflicts answer 409 with field-level messages, e.g. `orderNumber` or
 `containers.0.containerNumber` (`Already on open order BL-…`). See ADR 0006 for what may change in
 each status.
 
+## Phase 5 endpoints (`ENABLED_MODULES` must include `operations`; otherwise 404)
+
+| Method | Path                                            | Permission                                  | Purpose                                                                                           |
+| ------ | ----------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| GET    | `/operations`                                   | `operations.view`                           | List; `orderId`, `operationType`, `expenseTypeId`, `from` / `to`, `search`, sort                  |
+| GET    | `/operations/:id`                               | `operations.view`                           | Operation with its order, versions, documents in force, replaced documents and status effect      |
+| POST   | `/operations`                                   | `operations.manage`                         | **Multipart**: create and post with the PDF Invoice Attachment; optional `Idempotency-Key` header |
+| POST   | `/operations/:id/documents`                     | `operations.manage`                         | **Multipart**: upload documents still missing (409 when the category is already present)          |
+| POST   | `/operations/:id/corrections`                   | `operations.correct`                        | **Multipart**: next version (reason, amount, Free Time, remarks) and optional replacement PDFs    |
+| GET    | `/operations/:id/correction-preview`            | `operations.correct`                        | USD value and change from the current version for `amountDjf`, with the saved rate                |
+| GET    | `/operations/:id/documents/:documentId/content` | `operations.view`                           | Streams the PDF (`disposition=inline` to open it in the browser)                                  |
+| GET    | `/operations/order-options`                     | `operations.view` or `operations.manage`    | Up to 50 orders (`search`; `scope` open (default) or all)                                         |
+| GET    | `/operations/order-options/:id`                 | `operations.view` or `operations.manage`    | One order as the operation screens show it                                                        |
+| GET    | `/operations/expense-type-options`              | `operations.manage`                         | Active expense types                                                                              |
+| GET    | `/operations/employee-options`                  | `operations.manage`                         | Up to 50 active employees for Paid by (`search`)                                                  |
+| GET    | `/operations/form-defaults`                     | `operations.manage` or `operations.correct` | The signed-in user's employee (default Paid by) and the upload size limit                         |
+| GET    | `/operations/conversion`                        | `operations.manage` or `operations.correct` | DJF rate in force on `operationDate` and the USD value of `amountDjf`                             |
+
+Multipart requests: the JSON body goes in the `operation` (create) or `correction` field; files in
+`invoiceAttachment`, `commercialInvoice`, `packingList` and `certificateOfOrigin`, one PDF each, at
+most `STORAGE_MAX_UPLOAD_MB`. A file that is not a PDF (declared type and `%PDF-` signature), empty
+or too large answers 422 with the message on its field (e.g. `fields.invoiceAttachment`); a request
+that is not `multipart/form-data` answers 415. Uploads have their own per-IP rate limit
+(`UPLOAD_RATE_LIMIT_MAX_REQUESTS`). A repeated `POST /operations` with the same `Idempotency-Key`
+and content returns the operation already created with `Idempotent-Replayed: true`; the same key
+with other content answers 409. See ADR 0007 for the business rules.
+
 ## Rules for new endpoints
 
 - Validate params, query and body with schemas from `@lcs/contracts` via `handle(...)`;

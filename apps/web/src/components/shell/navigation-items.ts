@@ -4,6 +4,7 @@ import {
   ADMIN_TABS,
   canOpenTab,
   MASTER_DATA_TABS,
+  OPERATION_TABS,
   ORDER_TABS,
   type SectionAccess,
   type SectionTab,
@@ -34,7 +35,13 @@ export interface NavigationItem {
 export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
   { label: 'Dashboard', href: '/', always: true },
   { label: 'Orders', href: '/orders', tabs: ORDER_TABS, module: 'orders', inBottomBar: true },
-  { label: 'Operations', href: '/operations' },
+  {
+    label: 'Operations',
+    href: '/operations',
+    tabs: OPERATION_TABS,
+    module: 'operations',
+    inBottomBar: true,
+  },
   { label: 'Waybills', href: '/waybills' },
   { label: 'Finance', href: '/finance' },
   { label: 'Reports', href: '/reports' },
@@ -91,6 +98,13 @@ export const CREATE_ITEMS: readonly CreateItem[] = [
     permission: 'orders.manage',
     alsoNeeds: 'orders.view',
     module: 'orders',
+  },
+  {
+    label: 'Operation',
+    href: '/operations/new',
+    permission: 'operations.manage',
+    alsoNeeds: 'operations.view',
+    module: 'operations',
   },
   {
     label: 'Employee',

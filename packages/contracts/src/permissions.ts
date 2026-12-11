@@ -119,6 +119,20 @@ export const PERMISSION_CATALOGUE = {
     module: 'orders',
     description: 'Create orders and update open orders and their containers',
   },
+
+  // Phase 5 - operations and documents (client "Management > Operation").
+  'operations.view': {
+    module: 'operations',
+    description: 'View operations, their versions and document packages; download documents',
+  },
+  'operations.manage': {
+    module: 'operations',
+    description: 'Create (post) operations with their documents and upload missing documents',
+  },
+  'operations.correct': {
+    module: 'operations',
+    description: 'Correct posted operations: new amount version and replacement documents',
+  },
 } as const satisfies Record<string, PermissionDefinition>;
 
 export type PermissionCode = keyof typeof PERMISSION_CATALOGUE;

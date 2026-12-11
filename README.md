@@ -45,9 +45,9 @@ pnpm db:bootstrap-admin             # first administrator "admin"; prints a one-
 pnpm dev                            # API on :4000, web on :3000 (open http://localhost:3000)
 ```
 
-Master data (Phase 3) and orders (Phase 4) are behind feature flags: set
-`ENABLED_MODULES=identity,master-data,orders` in `apps/api/.env` to see the Master data section,
-the Company, Exchange rates and Charge rates pages, and Orders.
+Master data (Phase 3), orders (Phase 4) and operations (Phase 5) are behind feature flags: set
+`ENABLED_MODULES=identity,master-data,orders,operations` in `apps/api/.env` to see the Master data
+section, the Company, Exchange rates and Charge rates pages, Orders and Operations.
 
 On Windows, run the commands in PowerShell or Git Bash; every `pnpm` script is cross-platform.
 
@@ -79,3 +79,4 @@ API documentation (development): `http://localhost:4000/api/v1/openapi.json`.
 - [Phase 2 delivery notes](docs/phases/phase-2-technical-foundation.md)
 - [Phase 3 delivery notes](docs/phases/phase-3-administration-master-data.md)
 - [Phase 4 delivery notes](docs/phases/phase-4-order-management.md)
+- [Phase 5 delivery notes](docs/phases/phase-5-operation-document-management.md)

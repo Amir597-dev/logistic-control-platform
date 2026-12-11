@@ -53,6 +53,7 @@ Statement timeout (30 s), idle-in-transaction timeout (60 s) and UTC time zone a
 | `LOGIN_FAILURE_WINDOW_MINUTES`                                      | `30`                | no     | Counters reset after this quiet period                                  |
 | `RATE_LIMIT_WINDOW_SECONDS` / `RATE_LIMIT_MAX_REQUESTS`             | `300` / `600`       | no     | Per-IP API limit (per instance)                                         |
 | `LOGIN_RATE_LIMIT_WINDOW_SECONDS` / `LOGIN_RATE_LIMIT_MAX_REQUESTS` | `900` / `30`        | no     | Per-IP login request limit                                              |
+| `UPLOAD_RATE_LIMIT_MAX_REQUESTS`                                    | `60`                | no     | Per-IP document uploads within `RATE_LIMIT_WINDOW_SECONDS` (Phase 5)    |
 | `ARGON2_MEMORY_KIB` / `ARGON2_TIME_COST` / `ARGON2_PARALLELISM`     | `19456` / `2` / `1` | no     | Minimums enforced; raise for the production host                        |
 
 ### Document storage
@@ -64,6 +65,7 @@ Statement timeout (30 s), idle-in-transaction timeout (60 s) and UTC time zone a
 | `STORAGE_MAX_UPLOAD_MB`                    | `10`        | no     | Per-file limit (spec section 7.6)                    |
 | `S3_BUCKET`, `S3_REGION`                   | —           | no     | Required for `s3`; bucket must block public access   |
 | `S3_ENDPOINT`, `S3_FORCE_PATH_STYLE`       | —           | no     | For MinIO, R2 and other S3-compatible stores         |
+| `S3_SERVER_SIDE_ENCRYPTION`                | `true`      | no     | `false` for stores without SSE headers (Neon)        |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | —           | yes    | Optional; otherwise the default AWS credential chain |
 
 ### Passwords

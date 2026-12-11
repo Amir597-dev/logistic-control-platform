@@ -1,0 +1,1128 @@
+/*
+ * Operation screens (approved Operation list, form, detail and correction
+ * templates). Shared page structure (headers, tables, form sections, info
+ * lists) comes from the Order screens' stylesheet; this file holds what is
+ * specific to operations. Desktop from 1200px, tablet 768-1199px, mobile
+ * below 768px.
+ */
+
+.mutedText {
+  margin-top: var(--space-2);
+  color: var(--gray-600);
+  font-size: 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.mutedText svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.tableScroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.panelTitle {
+  margin-bottom: var(--space-3);
+  color: var(--navy-950);
+  font-size: 22px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.smallButton {
+  min-height: 34px;
+  padding: 4px 12px;
+  font-size: 14px;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ------------------------------------------------------- order bar */
+
+.orderBar {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  background: var(--white);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+.orderBar p {
+  margin: 0;
+}
+
+.orderBarNumber {
+  color: var(--navy-950);
+  font-size: 22px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.orderBarNumber a {
+  text-decoration: none;
+}
+
+.orderBarItem {
+  padding-left: var(--space-5);
+  border-left: 1px solid var(--gray-300);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.orderBarAction {
+  margin-left: auto;
+}
+
+.orderBarEmpty {
+  color: var(--gray-700);
+}
+
+.orderPickerRow {
+  margin-bottom: var(--space-4);
+  max-width: 560px;
+}
+
+.orderPickerActions {
+  margin-top: var(--space-2);
+  display: flex;
+  gap: var(--space-3);
+}
+
+/* ------------------------------------------------------------ list */
+
+.fileNumber {
+  color: var(--navy-950);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.fileNumberButton {
+  padding: 0;
+  color: var(--navy-950);
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fileNumberButton:hover {
+  color: var(--primary-600);
+  text-decoration: underline;
+}
+
+.operationsTable td {
+  vertical-align: middle;
+}
+
+.amountCell {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.docSummary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.docNote {
+  font-size: 14px;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.docReady {
+  color: #1f8a3c;
+}
+
+/* Amount column of the shorter tablet and phone tables. */
+.compactOnly {
+  display: none;
+}
+
+.docMissingNote {
+  color: var(--danger-text);
+}
+
+.stateBadge {
+  padding: 3px 10px;
+  color: var(--completed-text);
+  background: var(--completed-bg);
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-block;
+}
+
+.stateCorrected {
+  color: var(--processing-text);
+  background: var(--processing-bg);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.secondary {
+  color: var(--gray-700);
+}
+
+.operationsTable .amountLine {
+  white-space: nowrap;
+}
+
+/* Preview of the selected operation below (desktop) or beside (tablet) the list */
+.preview {
+  padding: var(--space-5);
+}
+
+.previewHeader {
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+.previewHeader h2 {
+  font-size: 28px;
+}
+
+.previewMeta {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.previewGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 0.8fr) minmax(0, 1.4fr);
+  gap: var(--space-6);
+}
+
+.previewGrid > * + * {
+  padding-left: var(--space-6);
+  border-left: 1px solid var(--border-color);
+}
+
+.previewActions {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.previewActions :global(.button) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ----------------------------------------------------- summary list */
+
+.summary {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.summary > div {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.summary dt {
+  color: var(--navy-800);
+}
+
+.summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* --------------------------------------------------------- documents */
+
+.docTable th,
+.docTable td {
+  padding: 10px 8px;
+  font-size: 15px;
+  vertical-align: middle;
+}
+
+.docTable thead th {
+  white-space: nowrap;
+}
+
+/*
+ * Document names are row headers (th scope="row") for screen readers, but they
+ * look like the other body cells: white, with the row's bottom border. Grey is
+ * kept for the column-header row only.
+ */
+.docTable tbody th {
+  color: var(--navy-950);
+  background: transparent;
+  border-bottom: 1px solid var(--gray-200);
+  border-radius: 0;
+  font-weight: 600;
+}
+
+.docName {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.docName svg {
+  margin-right: var(--space-2);
+  vertical-align: -4px;
+}
+
+.docNameStack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.docFile {
+  min-width: 120px;
+}
+
+/* Long file names end in "…"; the full name is in the title (hover) and the download. */
+.fileName {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+
+.fileLine {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+
+.fileLine .fileName {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/*
+ * The File column takes the space the other (unwrapped) columns leave and its
+ * name is cut with "..." inside it: width 100% with max-width 0 lets a table
+ * cell shrink below its content, so the table never grows past its container.
+ */
+.docTable .docFile,
+.replacedTable .docFile {
+  width: 100%;
+  max-width: 0;
+}
+
+.docTable td {
+  white-space: nowrap;
+}
+
+.fileLine > :last-child {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.docMissingText {
+  color: var(--danger-text);
+}
+
+.tag {
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-block;
+}
+
+.tagRequired {
+  color: var(--danger-text);
+  background: var(--danger-bg);
+}
+
+.tagOptional {
+  color: var(--gray-700);
+  background: var(--gray-100);
+}
+
+.docValidated,
+.docMissing,
+.docChosen,
+.docInvalid {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.docValidated {
+  color: #1f8a3c;
+}
+
+.docMissing {
+  color: var(--warning-text);
+}
+
+.docChosen {
+  color: var(--primary-600);
+}
+
+.docInvalid {
+  color: var(--danger-text);
+}
+
+.packageReady,
+.packageMissing {
+  padding: 4px 12px;
+  border-radius: var(--radius-md);
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.packageReady {
+  color: var(--completed-text);
+  background: var(--completed-bg);
+}
+
+.packageMissing {
+  color: var(--danger-text);
+  background: var(--danger-bg);
+}
+
+.inlineError,
+.inlineSuccess {
+  margin-top: var(--space-2);
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.inlineError {
+  color: var(--danger-text);
+}
+
+.inlineSuccess {
+  color: #1f8a3c;
+}
+
+/* ------------------------------------------------- status effect box */
+
+.effectBox {
+  padding: var(--space-4);
+  color: var(--navy-950);
+  background: var(--primary-50);
+  border: 1px solid var(--primary-100);
+  border-radius: var(--radius-lg);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.effectBox > svg {
+  flex-shrink: 0;
+  color: var(--primary-600);
+}
+
+.effectBox p {
+  margin: 0;
+}
+
+.effectTitle {
+  font-weight: 700;
+}
+
+.effectStatuses {
+  margin: var(--space-2) 0 !important;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.effectTime {
+  color: var(--navy-800);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ---------------------------------------------------------- history */
+
+.history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history li {
+  position: relative;
+  padding: 0 0 var(--space-4) var(--space-6);
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.history li::before {
+  position: absolute;
+  top: 6px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  background: var(--primary-500);
+  border-radius: 50%;
+  content: '';
+}
+
+.history li + li::after {
+  position: absolute;
+  top: -12px;
+  left: 7px;
+  width: 2px;
+  height: 18px;
+  background: var(--primary-100);
+  content: '';
+}
+
+.historyTime {
+  height: fit-content;
+  padding: 2px 8px;
+  white-space: nowrap;
+  color: var(--navy-800);
+  background: var(--primary-50);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+}
+
+.historyBody {
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+}
+
+.historyBody strong {
+  color: var(--navy-950);
+  font-size: 16px;
+}
+
+.policy {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.policy li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.policy svg {
+  flex-shrink: 0;
+  color: #1f8a3c;
+}
+
+/* ---------------------------------------------------------- detail */
+
+.detailHeader {
+  margin-bottom: var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.detailHeaderActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.detailHeaderActions :global(.button) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.infoBanner {
+  margin-bottom: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  color: var(--navy-950);
+  background: var(--primary-50);
+  border: 1px solid var(--primary-100);
+  border-radius: var(--radius-lg);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.infoBanner svg {
+  flex-shrink: 0;
+  color: var(--primary-600);
+}
+
+.detailGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.45fr) minmax(0, 0.9fr);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+}
+
+.detailGrid > section,
+.detailGrid > div {
+  padding: var(--space-5);
+  min-width: 0;
+}
+
+.detailGrid > * + * {
+  border-left: 1px solid var(--border-color);
+}
+
+.detailBlock + .detailBlock {
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border-color);
+}
+
+.versionsSection {
+  margin-top: var(--space-6);
+}
+
+.fullWidth {
+  margin-top: var(--space-4);
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* ------------------------------------------------------------ form */
+
+.formInfo {
+  margin-bottom: var(--space-5);
+}
+
+.formColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: var(--space-8);
+  align-items: start;
+}
+
+.formColumns > *,
+.previewGrid > *,
+.detailGrid > * {
+  /* Grid items default to their content's width; a wide table must not stretch the page. */
+  min-width: 0;
+}
+
+.formColumns > :last-child {
+  padding-left: var(--space-8);
+  border-left: 1px solid var(--border-color);
+}
+
+.formRows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.readonlyValue {
+  min-height: 46px;
+  padding: 11px 14px;
+  color: var(--navy-800);
+  background: var(--gray-100);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+}
+
+.amountRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.suffixInput {
+  position: relative;
+}
+
+.suffixInput input:global(.form-control) {
+  padding-right: 64px;
+}
+
+.suffixInput span {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  height: 100%;
+  padding: 0 14px;
+  color: var(--navy-800);
+  background: var(--gray-100);
+  border-left: 1px solid var(--gray-300);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+}
+
+.packageHeader {
+  margin-bottom: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.packageHeader h2 {
+  font-size: 24px;
+}
+
+.effectNote {
+  margin-top: var(--space-5);
+}
+
+.formFooter {
+  position: sticky;
+  bottom: 0;
+  margin-top: var(--space-6);
+  padding: var(--space-4) 0;
+  background: var(--white);
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  z-index: 5;
+}
+
+.formFooter :global(.button) {
+  min-width: 140px;
+}
+
+.fileRowError {
+  margin-top: var(--space-1);
+  color: var(--danger-text);
+  font-size: 13px;
+}
+
+/* ------------------------------------------------- correction dialog */
+
+.dialog {
+  width: min(900px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xl);
+  box-shadow: 0 24px 64px rgba(7, 21, 47, 0.3);
+}
+
+.dialog::backdrop {
+  background: rgba(7, 21, 47, 0.45);
+}
+
+.dialogForm {
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.dialogHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.dialogHeader h2 {
+  font-size: 28px;
+}
+
+.closeButton {
+  width: 40px;
+  height: 40px;
+  color: var(--navy-800);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.closeButton:hover {
+  background: var(--gray-100);
+}
+
+.warningBanner {
+  padding: var(--space-3) var(--space-4);
+  color: var(--warning-text);
+  background: var(--warning-bg);
+  border: 1px solid #f5cf7a;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.versionColumns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.versionCard {
+  padding: var(--space-4);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+}
+
+.versionCard h3 {
+  margin-bottom: var(--space-3);
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.versionTag {
+  padding: 2px 8px;
+  color: var(--completed-text);
+  background: var(--completed-bg);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+
+.versionFields {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.versionFields > div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.versionFields dt {
+  font-size: 14px;
+}
+
+.versionFields dd {
+  margin: 0;
+  padding: 6px 10px;
+  background: var(--gray-100);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+
+.versionFields dd.editable {
+  padding: 0;
+  background: none;
+}
+
+.adjustment {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.adjustment > div {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.adjustment dd {
+  margin: 0;
+  padding: 6px 10px;
+  color: var(--primary-700);
+  background: var(--primary-50);
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+}
+
+.confirmRow {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.confirmRow input {
+  width: 20px;
+  height: 20px;
+}
+
+.dialogActions {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.replaceRows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.replaceRows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.replaceRows li > :first-child {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.replaceRows .fileName {
+  max-width: 100%;
+}
+
+/* ------------------------------------------------------- responsive */
+
+@media (max-width: 1199px) {
+  .compactOnly {
+    display: table-cell;
+  }
+
+  .previewGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .previewGrid > * + * {
+    padding: var(--space-4) 0 0;
+    border-top: 1px solid var(--border-color);
+    border-left: 0;
+  }
+
+  .detailGrid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .detailGrid > :last-child {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--border-color);
+    border-left: 0;
+  }
+
+  .formColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .formColumns > :last-child {
+    padding: var(--space-5) 0 0;
+    border-top: 1px solid var(--border-color);
+    border-left: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  /* Document tables become one card per document, action on the right. */
+  .docTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .docTable,
+  .docTable tbody {
+    display: block;
+  }
+
+  .docTable tr {
+    padding: var(--space-3) var(--space-1);
+    border-bottom: 1px solid var(--border-color);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-3);
+    row-gap: 2px;
+  }
+
+  .docTable th,
+  .docTable td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    display: block;
+    background: none;
+  }
+
+  .docTable .docFile {
+    width: auto;
+    max-width: none;
+  }
+
+  /* In the phone cards the row's border is on the card, not on the name. */
+  .docTable tbody th {
+    border-bottom: 0;
+  }
+
+  .docTable tr > :last-child {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    align-self: center;
+  }
+
+  .docNote {
+    white-space: normal;
+    align-items: flex-start;
+  }
+
+  .operationsTable th,
+  .operationsTable td {
+    padding: 10px 6px;
+    font-size: 13px;
+  }
+
+  .operationsTable th,
+  .operationsTable td,
+  .operationsTable .docSummary {
+    white-space: normal;
+  }
+
+  .operationsTable .fileNumberButton {
+    font-size: 13px;
+  }
+
+  .orderBar {
+    padding: var(--space-3) var(--space-4);
+    background: var(--primary-50);
+    border-color: var(--primary-100);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+  }
+
+  .orderBarItem {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .orderBarItem svg {
+    display: none;
+  }
+
+  .orderBarAction {
+    margin-left: 0;
+  }
+
+  .detailGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detailGrid > * + * {
+    border-top: 1px solid var(--border-color);
+    border-left: 0;
+  }
+
+  .summary > div,
+  .history li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .versionColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .versionFields > div,
+  .adjustment > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .dialogForm {
+    padding: var(--space-4);
+  }
+
+  .dialogHeader h2 {
+    font-size: 22px;
+  }
+
+  .formFooter {
+    flex-wrap: wrap;
+  }
+
+  .formFooter :global(.button) {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .detailHeaderActions {
+    width: 100%;
+  }
+
+  .detailHeaderActions :global(.button) {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

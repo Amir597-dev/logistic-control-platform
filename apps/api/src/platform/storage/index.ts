@@ -11,6 +11,7 @@ export function createStorageProvider(config: Config['storage']): StorageProvide
         region: config.region,
         endpoint: config.endpoint,
         forcePathStyle: config.forcePathStyle,
+        serverSideEncryption: config.serverSideEncryption,
         credentials: config.credentials,
       });
 }

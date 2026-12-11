@@ -66,6 +66,26 @@ describe('buildOpenApiDocument', () => {
     expect(paths(document).some((path) => path.startsWith('/orders'))).toBe(false);
   });
 
+  it('documents the Phase 5 operation endpoints, with multipart uploads, when switched on', () => {
+    const withOperations = build(['identity', 'master-data', 'orders', 'operations']);
+    expect(paths(withOperations)).toEqual(
+      expect.arrayContaining([
+        '/operations',
+        '/operations/{id}',
+        '/operations/{id}/documents',
+        '/operations/{id}/corrections',
+        '/operations/{id}/documents/{documentId}/content',
+        '/operations/order-options',
+        '/operations/conversion',
+      ]),
+    );
+    const serialized = JSON.stringify(withOperations);
+    expect(serialized).toContain('multipart/form-data');
+    expect(serialized).toContain('Idempotency-Key');
+    expect(serialized).toContain('Requires `operations.correct`.');
+    expect(paths(document).some((path) => path.startsWith('/operations'))).toBe(false);
+  });
+
   it('leaves out the paths of a module that is switched off', () => {
     const identityOnly = paths(build(['identity']));
     expect(identityOnly).toContain('/users');

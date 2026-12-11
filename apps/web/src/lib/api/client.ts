@@ -16,7 +16,10 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export interface ApiRequestOptions<T> {
   readonly method?: Method;
+  /** JSON-serialised, or sent as multipart/form-data when it is a FormData (uploads). */
   readonly body?: unknown;
+  /** Extra request headers, e.g. Idempotency-Key. */
+  readonly headers?: Readonly<Record<string, string>>;
   readonly schema?: z.ZodType<T>;
   readonly signal?: AbortSignal;
 }
@@ -81,8 +84,10 @@ async function send(
   options: Omit<ApiRequestOptions<unknown>, 'schema'>,
 ): Promise<{ data: unknown; meta: unknown } | undefined> {
   const method = options.method ?? 'GET';
-  const headers = new Headers({ Accept: 'application/json' });
-  if (options.body !== undefined) headers.set('Content-Type', 'application/json');
+  const headers = new Headers({ Accept: 'application/json', ...options.headers });
+  const multipart = options.body instanceof FormData;
+  // For FormData the browser sets multipart/form-data with its boundary itself.
+  if (options.body !== undefined && !multipart) headers.set('Content-Type', 'application/json');
   if (method !== 'GET' && csrfToken !== undefined) headers.set(HEADERS.csrfToken, csrfToken);
 
   let response: Response;
@@ -90,7 +95,8 @@ async function send(
     response = await fetch(`/api/v1${path}`, {
       method,
       headers,
-      body: options.body === undefined ? null : JSON.stringify(options.body),
+      body:
+        options.body === undefined ? null : multipart ? options.body : JSON.stringify(options.body),
       credentials: 'same-origin',
       cache: 'no-store',
       signal: options.signal ?? null,

@@ -34,7 +34,7 @@ export default async function setup(): Promise<void> {
 
   const owner = createPrismaClient({ url: ownerUrl, poolMax: 2 });
   try {
-    // Rate histories and order records refuse TRUNCATE. Only here, on a
+    // Rate histories, order and operation records refuse TRUNCATE. Only here, on a
     // *_test database and as the owner, the triggers are switched off for the
     // duration of one transaction. RESTART IDENTITY resets record codes.
     await owner.$transaction([
@@ -68,10 +68,19 @@ const APPEND_ONLY_TRUNCATE_TRIGGERS = [
   ['order_containers', 'order_containers_prevent_truncate'],
   ['order_charges', 'order_charges_prevent_truncate'],
   ['order_status_changes', 'order_status_changes_prevent_truncate'],
+  ['operation_file_counters', 'operation_file_counters_prevent_truncate'],
+  ['operations', 'operations_prevent_truncate'],
+  ['operation_versions', 'operation_versions_prevent_truncate'],
+  ['operation_documents', 'operation_documents_prevent_truncate'],
 ] as const;
 
 /** Every table except the append-only audit trail and Prisma's migration history. */
 const TRUNCATED_TABLES = [
+  'idempotency_keys',
+  'operation_documents',
+  'operation_versions',
+  'operations',
+  'operation_file_counters',
   'order_status_changes',
   'order_charges',
   'order_containers',

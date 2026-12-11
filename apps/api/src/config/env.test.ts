@@ -85,6 +85,27 @@ describe('loadConfig', () => {
     expect(issues).toContain('WEB_ORIGINS');
   });
 
+  it('configures S3-compatible storage such as Neon Object Storage', () => {
+    const s3 = {
+      ...base,
+      STORAGE_PROVIDER: 's3',
+      S3_BUCKET: 'file-storage',
+      S3_REGION: 'eu-central-1',
+      S3_ENDPOINT: 'https://br-example-123.storage.c-2.eu-central-1.aws.neon.tech',
+      S3_FORCE_PATH_STYLE: 'true',
+      S3_ACCESS_KEY_ID: 'token-id',
+      S3_SECRET_ACCESS_KEY: 'secret',
+    };
+    expect(loadConfig(s3).storage).toMatchObject({
+      provider: 's3',
+      forcePathStyle: true,
+      serverSideEncryption: true,
+    });
+    expect(loadConfig({ ...s3, S3_SERVER_SIDE_ENCRYPTION: 'false' }).storage).toMatchObject({
+      serverSideEncryption: false,
+    });
+  });
+
   it('requires bucket and region for S3 storage', () => {
     expect(issuesOf({ ...base, STORAGE_PROVIDER: 's3' }).join(' ')).toContain('S3_BUCKET');
   });

@@ -23,7 +23,7 @@ const ITEMS: readonly {
 }[] = [
   { label: 'Dashboard', href: '/', available: true, icon: <GridIcon size={24} /> },
   { label: 'Orders', href: '/orders', available: true, icon: <DocumentLinesIcon size={24} /> },
-  { label: 'Operations', href: '/operations', available: false, icon: <LayersIcon size={24} /> },
+  { label: 'Operations', href: '/operations', available: true, icon: <LayersIcon size={24} /> },
   { label: 'More', href: '/more', available: true, icon: <MoreIcon size={24} /> },
 ];
 

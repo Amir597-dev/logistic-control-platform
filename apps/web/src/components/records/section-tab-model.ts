@@ -60,6 +60,17 @@ export const ORDER_TABS: readonly SectionTab[] = [
   },
 ];
 
+/** Operations (client "Management > Operation"; Phase 5). */
+export const OPERATION_TABS: readonly SectionTab[] = [
+  {
+    label: 'Operations',
+    href: '/operations',
+    anyOf: ['operations.view'],
+    module: 'operations',
+    add: { label: 'New operation', permission: 'operations.manage' },
+  },
+];
+
 /** Master data (client "New" menu). */
 export const MASTER_DATA_TABS: readonly SectionTab[] = [
   {

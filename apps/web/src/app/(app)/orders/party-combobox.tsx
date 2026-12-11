@@ -23,6 +23,10 @@ interface PartyComboboxProps<T> {
   readonly placeholder: string;
   /** `/orders/customer-options` or `/orders/agent-options` (active records only). */
   readonly path: string;
+  /** Extra query parameters sent with every search, e.g. `{ scope: 'all' }`. */
+  readonly params?: Readonly<Record<string, string>>;
+  /** Shown when nothing matches; "No active record matches" by default. */
+  readonly emptyText?: string;
   readonly schema: z.ZodType<T>;
   readonly toOption: (item: T) => PartyOption;
   /** The chosen id, or '' for none. */
@@ -72,9 +76,9 @@ export function PartyCombobox<T>(props: PartyComboboxProps<T>) {
 
   const listSchema = z.array(props.schema);
   const results = useQuery({
-    queryKey: [props.path, { search }],
+    queryKey: [props.path, { ...props.params, search }],
     queryFn: ({ signal }) =>
-      apiRequest(`${props.path}${queryString({ search: search || undefined })}`, {
+      apiRequest(`${props.path}${queryString({ ...props.params, search: search || undefined })}`, {
         schema: listSchema,
         signal,
       }),
@@ -187,7 +191,9 @@ export function PartyCombobox<T>(props: PartyComboboxProps<T>) {
           >
             {options.length === 0 ? (
               <li className={styles.comboboxEmpty} role="presentation">
-                {results.isFetching ? 'Searching…' : 'No active record matches'}
+                {results.isFetching
+                  ? 'Searching…'
+                  : (props.emptyText ?? 'No active record matches')}
               </li>
             ) : (
               options.map((option, index) => (

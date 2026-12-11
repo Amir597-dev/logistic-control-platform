@@ -94,7 +94,14 @@ export interface Page<T> {
 export const HEADERS = {
   requestId: 'x-request-id',
   csrfToken: 'x-csrf-token',
+  /** Duplicate-submission protection for posting requests (spec section 7.5). */
+  idempotencyKey: 'idempotency-key',
+  /** Set to `true` on a response that repeats the result of an earlier identical request. */
+  idempotentReplayed: 'idempotent-replayed',
 } as const;
+
+/** Idempotency keys: 8-200 letters, digits, `-`, `_`, `.` or `:` (for example a UUID). */
+export const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._:-]{8,200}$/;
 
 /**
  * Session cookie names. The `__Host-` prefix is used whenever the cookie is

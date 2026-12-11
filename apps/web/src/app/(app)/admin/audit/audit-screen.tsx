@@ -123,6 +123,9 @@ const RECORD_TYPES = [
   { value: 'employee', label: 'Employee' },
   { value: 'exchange-rate', label: 'Exchange rate' },
   { value: 'expense-type', label: 'Expense type' },
+  { value: 'operation', label: 'Operation' },
+  { value: 'order', label: 'Order' },
+  { value: 'order-charge-rate', label: 'Charge rate' },
   { value: 'system', label: 'System' },
   { value: 'user', label: 'User' },
 ] as const;

@@ -34,3 +34,16 @@ export function loginRateLimiter(config: Config['rateLimit']): RequestHandler {
     },
   });
 }
+
+/** Tighter limit for document uploads, which carry up to several megabytes each. */
+export function uploadRateLimiter(config: Config['rateLimit']): RequestHandler {
+  return rateLimit({
+    windowMs: config.windowMs,
+    limit: config.uploadMaxRequests,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: (_req, _res, next, options) => {
+      next(errors.rateLimited(options.windowMs / 1000));
+    },
+  });
+}

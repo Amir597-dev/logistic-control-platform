@@ -22,6 +22,25 @@ export const WITH_MASTER_DATA = { ENABLED_MODULES: 'identity,master-data' } as c
 /** Phase 4 orders need master data (customers, agents, charge rates) as well. */
 export const WITH_ORDERS = { ENABLED_MODULES: 'identity,master-data,orders' } as const;
 
+/** Phase 5 operations post to orders and read master data (rates, expense types, employees). */
+export const WITH_OPERATIONS = {
+  ENABLED_MODULES: 'identity,master-data,orders,operations',
+} as const;
+
+/** One file of a multipart test request. */
+export interface TestFile {
+  readonly field: string;
+  readonly content: Buffer;
+  readonly fileName?: string;
+  readonly contentType?: string;
+}
+
+export interface MultipartParts {
+  readonly fields?: Readonly<Record<string, string>>;
+  readonly files?: readonly TestFile[];
+  readonly headers?: Readonly<Record<string, string>>;
+}
+
 /** Controllable clock for session expiry and lockout scenarios. */
 export class TestClock implements Clock {
   private current = new Date();
@@ -137,6 +156,36 @@ export async function apiAs(app: Express, user: Pick<TestUser, 'username' | 'pas
       agent.put(url).set('Origin', WEB_ORIGIN).set('X-CSRF-Token', csrfToken).send(body),
     patch: (url: string, body: object) =>
       agent.patch(url).set('Origin', WEB_ORIGIN).set('X-CSRF-Token', csrfToken).send(body),
+    /** POST as multipart/form-data: text fields first, then the files. */
+    multipart: (url: string, parts: MultipartParts) => {
+      let request = agent.post(url).set('Origin', WEB_ORIGIN).set('X-CSRF-Token', csrfToken);
+      for (const [name, value] of Object.entries(parts.headers ?? {})) {
+        request = request.set(name, value);
+      }
+      for (const [name, value] of Object.entries(parts.fields ?? {})) {
+        request = request.field(name, value);
+      }
+      for (const file of parts.files ?? []) {
+        request = request.attach(file.field, file.content, {
+          filename: file.fileName ?? 'document.pdf',
+          contentType: file.contentType ?? 'application/pdf',
+        });
+      }
+      return request;
+    },
+    /** GET returning the raw response body as a Buffer (downloads). */
+    download: (url: string) =>
+      agent
+        .get(url)
+        .set('Origin', WEB_ORIGIN)
+        .buffer(true)
+        .parse((response, callback) => {
+          const chunks: Buffer[] = [];
+          response.on('data', (chunk: Buffer) => chunks.push(chunk));
+          response.on('end', () => {
+            callback(null, Buffer.concat(chunks));
+          });
+        }),
   };
 }
 

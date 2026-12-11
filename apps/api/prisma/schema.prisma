@@ -3,6 +3,8 @@
 //   Phase 3: company profile and bank accounts, customers, employees, agents,
 //            expense types, exchange rates, and the user-employee link.
 //   Phase 4: orders, their containers, automatic charges and status history.
+//   Phase 5: operations, File Number counters, operation versions, operation
+//            documents and idempotency keys.
 //
 // Conventions (docs/database.md):
 //   * Tables and columns are snake_case; Prisma models are PascalCase/camelCase.
@@ -123,6 +125,12 @@ model User {
   createdOrderCharges          OrderCharge[]          @relation("OrderChargeCreatedBy")
   supersededOrderCharges       OrderCharge[]          @relation("OrderChargeSupersededBy")
   orderStatusChanges           OrderStatusChange[]
+  createdOperations            Operation[]            @relation("OperationCreatedBy")
+  updatedOperations            Operation[]            @relation("OperationUpdatedBy")
+  operationVersions            OperationVersion[]
+  uploadedOperationDocuments   OperationDocument[]    @relation("OperationDocumentUploadedBy")
+  replacedOperationDocuments   OperationDocument[]    @relation("OperationDocumentReplacedBy")
+  idempotencyKeys              IdempotencyKey[]
 
   @@index([departmentId])
   @@map("users")
@@ -196,7 +204,9 @@ model Customer {
   updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   version          Int       @default(1)
 
-  orders Order[]
+  orders      Order[]
+  operations  Operation[]
+  fileCounter OperationFileCounter?
 
   @@index([archivedAt, code])
   @@map("customers")
@@ -219,8 +229,9 @@ model Employee {
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   version        Int       @default(1)
 
-  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  user       User?
+  department     Department  @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  user           User?
+  paidOperations Operation[]
 
   @@index([departmentId])
   @@index([archivedAt, code])
@@ -260,6 +271,8 @@ model ExpenseType {
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   version         Int       @default(1)
 
+  operations Operation[]
+
   @@map("expense_types")
 }
 
@@ -276,7 +289,8 @@ model ExchangeRate {
   recordedByUserId String   @map("recorded_by_user_id") @db.Uuid
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  recordedBy User @relation(fields: [recordedByUserId], references: [id], onDelete: Restrict)
+  recordedBy User        @relation(fields: [recordedByUserId], references: [id], onDelete: Restrict)
+  operations Operation[]
 
   @@index([currency, effectiveDate, createdAt])
   @@map("exchange_rates")
@@ -390,6 +404,7 @@ model Order {
   containers    OrderContainer[]
   charges       OrderCharge[]
   statusChanges OrderStatusChange[]
+  operations    Operation[]
 
   @@index([status, orderDate])
   @@index([orderDate])
@@ -468,6 +483,162 @@ model OrderStatusChange {
 
   @@index([orderId, changedAt])
   @@map("order_status_changes")
+}
+
+/// Operation type (spec OPS 02).
+enum OperationType {
+  DIRECT_SHIPMENT
+  FREE_ZONE_SHIPMENT
+
+  @@map("operation_type")
+}
+
+/// Document categories of an operation's package (spec OPS 04). Only the
+/// Invoice Attachment is required.
+enum DocumentCategory {
+  INVOICE_ATTACHMENT
+  COMMERCIAL_INVOICE
+  PACKING_LIST
+  CERTIFICATE_OF_ORIGIN
+
+  @@map("document_category")
+}
+
+/// One File Number counter per customer (ADR 0005, ADR 0007). The row is
+/// locked by the upsert that allocates the next number, inside the
+/// transaction creating the operation, so numbers are never reused or skipped.
+model OperationFileCounter {
+  customerId   String   @id @map("customer_id") @db.Uuid
+  lastSequence Int      @map("last_sequence")
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@map("operation_file_counters")
+}
+
+/// An operation of an order (spec OPS 01-08; ADR 0007): created and posted in
+/// one step with its PDF Invoice Attachment. Holds the current version of the
+/// amount fields; every version, the first included, is in
+/// operation_versions. The File Number, type, date, Expense Type and the DJF
+/// rate snapshot never change. Operations are never deleted.
+model Operation {
+  id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Customer initials and the customer's sequence, e.g. BB-000001.
+  fileNumber        String        @unique @map("file_number")
+  fileSequence      Int           @map("file_sequence")
+  /// The order's customer, whose initials prefix the File Number.
+  customerId        String        @map("customer_id") @db.Uuid
+  orderId           String        @map("order_id") @db.Uuid
+  operationType     OperationType @map("operation_type")
+  operationDate     DateTime      @map("operation_date") @db.Date
+  expenseTypeId     String        @map("expense_type_id") @db.Uuid
+  paidByEmployeeId  String        @map("paid_by_employee_id") @db.Uuid
+  /// Whole days; set exactly when the expense type is Delivery Order.
+  freeTimeDays      Int?          @map("free_time_days")
+  amountDjf         Decimal       @map("amount_djf") @db.Decimal(19, 4)
+  /// The DJF rate in force on the operation date (snapshot, never changes).
+  exchangeRateId    String        @map("exchange_rate_id") @db.Uuid
+  unitsPerUsd       Decimal       @map("units_per_usd") @db.Decimal(19, 8)
+  /// amount_djf / units_per_usd, rounded half up to 4 decimals.
+  amountUsd         Decimal       @map("amount_usd") @db.Decimal(19, 4)
+  remarks           String?
+  /// The order status before and after posting ("Status effect").
+  orderStatusBefore OrderStatus   @map("order_status_before")
+  orderStatusAfter  OrderStatus   @map("order_status_after")
+  createdByUserId   String        @map("created_by_user_id") @db.Uuid
+  /// Who saved the current version.
+  updatedByUserId   String        @map("updated_by_user_id") @db.Uuid
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// The current operation version: 1 as posted, plus one per correction.
+  version           Int           @default(1)
+
+  customer     Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  order        Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  expenseType  ExpenseType         @relation(fields: [expenseTypeId], references: [id], onDelete: Restrict)
+  paidBy       Employee            @relation(fields: [paidByEmployeeId], references: [id], onDelete: Restrict)
+  exchangeRate ExchangeRate        @relation(fields: [exchangeRateId], references: [id], onDelete: Restrict)
+  createdBy    User                @relation("OperationCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedBy    User                @relation("OperationUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: Restrict)
+  versions     OperationVersion[]
+  documents    OperationDocument[]
+
+  @@unique([customerId, fileSequence])
+  @@index([orderId, operationDate])
+  @@index([operationDate])
+  @@index([expenseTypeId, operationDate])
+  @@index([paidByEmployeeId, operationDate])
+  @@map("operations")
+}
+
+/// Every version of an operation's amount fields, append-only: version 1 as
+/// posted (no reason), then one row per correction with its reason.
+model OperationVersion {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  operationId     String   @map("operation_id") @db.Uuid
+  version         Int
+  amountDjf       Decimal  @map("amount_djf") @db.Decimal(19, 4)
+  unitsPerUsd     Decimal  @map("units_per_usd") @db.Decimal(19, 8)
+  amountUsd       Decimal  @map("amount_usd") @db.Decimal(19, 4)
+  freeTimeDays    Int?     @map("free_time_days")
+  remarks         String?
+  reason          String?
+  createdByUserId String   @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  operation Operation @relation(fields: [operationId], references: [id], onDelete: Restrict)
+  createdBy User      @relation(fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([operationId, version])
+  @@map("operation_versions")
+}
+
+/// A PDF of an operation's document package, stored in the private document
+/// store under a random key. One document in force per category; a replaced
+/// document keeps its row and file (replaced_at). Never deleted.
+model OperationDocument {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  operationId      String           @map("operation_id") @db.Uuid
+  category         DocumentCategory
+  /// Display name as uploaded (sanitised); never used as a path.
+  fileName         String           @map("file_name")
+  contentType      String           @map("content_type")
+  sizeBytes        Int              @map("size_bytes")
+  /// SHA-256 of the content, lowercase hexadecimal.
+  sha256           String
+  storageKey       String           @unique @map("storage_key")
+  /// The operation version that added the document.
+  operationVersion Int              @map("operation_version")
+  uploadedByUserId String           @map("uploaded_by_user_id") @db.Uuid
+  uploadedAt       DateTime         @default(now()) @map("uploaded_at") @db.Timestamptz(3)
+  replacedAt       DateTime?        @map("replaced_at") @db.Timestamptz(3)
+  replacedByUserId String?          @map("replaced_by_user_id") @db.Uuid
+
+  operation  Operation @relation(fields: [operationId], references: [id], onDelete: Restrict)
+  uploadedBy User      @relation("OperationDocumentUploadedBy", fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+  replacedBy User?     @relation("OperationDocumentReplacedBy", fields: [replacedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([operationId, replacedAt])
+  @@map("operation_documents")
+}
+
+/// Idempotency keys of duplicate-sensitive requests (spec section 7.5),
+/// scoped to the user and the business action. Stores a fingerprint of the
+/// request and the resource it created; housekeeping removes old keys.
+model IdempotencyKey {
+  userId      String   @map("user_id") @db.Uuid
+  scope       String
+  key         String
+  requestHash String   @map("request_hash")
+  resourceId  String   @map("resource_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, scope, key])
+  @@index([createdAt])
+  @@map("idempotency_keys")
 }
 
 /// Server-side session. The browser only holds an opaque random token; the

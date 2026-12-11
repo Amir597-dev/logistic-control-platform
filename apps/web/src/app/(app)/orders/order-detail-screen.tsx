@@ -16,6 +16,7 @@ import { OrderStatusBadge } from '../../../components/status-badge';
 import { describeApiError } from '../../../lib/api/form-errors';
 import { formatDate, formatDateTime, formatDecimal } from '../../../lib/format';
 import { useHasPermission } from '../../../lib/session/session-provider';
+import { OrderOperationsSection } from '../operations/order-operations-section';
 import { agentLabel, customerLabel } from './order-display';
 import { ChargesPanel, ContainersTable, ShipmentProgressSummary, useOrder } from './order-parts';
 import styles from './orders.module.css';
@@ -164,6 +165,14 @@ function OrderDetailView({
 
         <div className={styles.detailSection}>
           <ChargesPanel charges={order.charges} headingId={ids.charges} />
+        </div>
+
+        <div className={styles.detailSection}>
+          <OrderOperationsSection
+            orderId={order.id}
+            orderNumber={order.orderNumber}
+            status={order.status}
+          />
         </div>
 
         <section className={styles.detailSection} aria-labelledby={ids.history}>

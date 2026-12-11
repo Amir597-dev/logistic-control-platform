@@ -48,6 +48,7 @@ function main(): void {
         run: () => container.sessions.purgeEnded(SESSION_RETENTION_MS),
       },
       { name: 'purge-stale-login-throttles', run: () => container.throttle.purgeStale() },
+      { name: 'purge-expired-idempotency-keys', run: () => container.idempotency.purgeExpired() },
     ],
     config.housekeepingIntervalMs,
     logger,

@@ -5,7 +5,11 @@ import type { Container } from './container.js';
 import { requireAuth } from './http/middleware/require-auth.js';
 import { csrfProtection } from './http/middleware/csrf.js';
 import { errorHandler, notFoundHandler } from './http/middleware/error-handler.js';
-import { apiRateLimiter, loginRateLimiter } from './http/middleware/rate-limit.js';
+import {
+  apiRateLimiter,
+  loginRateLimiter,
+  uploadRateLimiter,
+} from './http/middleware/rate-limit.js';
 import { requestId } from './http/middleware/request-id.js';
 import { requestLogger } from './http/middleware/request-logger.js';
 import { corsPolicy, noStore, originCheck, securityHeaders } from './http/middleware/security.js';
@@ -17,6 +21,7 @@ import {
   createAuthRouter,
 } from './modules/identity/index.js';
 import { createMasterDataRouter } from './modules/master-data/index.js';
+import { createOperationsRouter } from './modules/operations/index.js';
 import { createOrdersRouter } from './modules/orders/index.js';
 import { buildOpenApiDocument } from './openapi/document.js';
 import { requireModule } from './platform/modules.js';
@@ -106,6 +111,16 @@ export function createApp(container: Container): Express {
     `${API_PREFIX}/orders`,
     requireModule(config.modules.enabled, 'orders'),
     createOrdersRouter({ orders: container.orders, lookups: container.orderLookups }),
+  );
+  app.use(
+    `${API_PREFIX}/operations`,
+    requireModule(config.modules.enabled, 'operations'),
+    createOperationsRouter({
+      operations: container.operations,
+      lookups: container.operationLookups,
+      maxUploadBytes: config.storage.maxUploadBytes,
+      uploadRateLimiter: uploadRateLimiter(config.rateLimit),
+    }),
   );
 
   if (config.apiDocsEnabled) {

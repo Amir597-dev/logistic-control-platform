@@ -18,6 +18,12 @@ export interface S3StorageOptions {
   readonly region: string;
   readonly endpoint: string | undefined;
   readonly forcePathStyle: boolean;
+  /**
+   * Request AES-256 server-side encryption on upload. Some S3-compatible
+   * stores (e.g. Neon Object Storage) do not implement SSE headers; they
+   * encrypt at rest themselves, so this is switched off for them.
+   */
+  readonly serverSideEncryption?: boolean;
   readonly credentials:
     { readonly accessKeyId: string; readonly secretAccessKey: string } | undefined;
 }
@@ -53,7 +59,9 @@ export class S3StorageProvider implements StorageProvider {
         Body: body,
         ContentType: options.contentType,
         ContentMD5: createHash('md5').update(body).digest('base64'),
-        ServerSideEncryption: 'AES256',
+        ...(this.options.serverSideEncryption === false
+          ? {}
+          : { ServerSideEncryption: 'AES256' as const }),
       }),
     );
   }

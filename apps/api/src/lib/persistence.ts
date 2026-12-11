@@ -64,7 +64,16 @@ export async function mapUniqueViolation<T>(
 }
 
 /** Tables whose rows services lock explicitly (fixed list: the name is spliced into SQL). */
-const LOCKABLE_TABLES = ['customers', 'agents', 'orders'] as const;
+const LOCKABLE_TABLES = [
+  'customers',
+  'agents',
+  'employees',
+  'expense_types',
+  'orders',
+  'operations',
+] as const;
+/** Lockable tables without an `archived_at` column. */
+const NOT_ARCHIVABLE: readonly LockableTable[] = ['orders', 'operations'];
 export type LockableTable = (typeof LOCKABLE_TABLES)[number];
 
 /**
@@ -83,7 +92,9 @@ export async function lockRow(
 ): Promise<{ readonly archivedAt: Date | null } | undefined> {
   if (!LOCKABLE_TABLES.includes(table)) throw new Error(`Table ${table} cannot be locked`);
   const tableSql = Prisma.raw(`"${table}"`);
-  const archivedSql = Prisma.raw(table === 'orders' ? 'NULL::timestamptz' : '"archived_at"');
+  const archivedSql = Prisma.raw(
+    NOT_ARCHIVABLE.includes(table) ? 'NULL::timestamptz' : '"archived_at"',
+  );
   const lockSql = Prisma.raw(mode === 'update' ? 'FOR UPDATE' : 'FOR SHARE');
   const rows = await tx.$queryRaw<{ archived_at: Date | null }[]>`
     SELECT ${archivedSql} AS "archived_at" FROM ${tableSql} WHERE "id" = ${id}::uuid ${lockSql}`;
