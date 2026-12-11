@@ -11,8 +11,8 @@ const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-int
 
 export const metadata: Metadata = {
   title: {
-    default: 'EthioDjib Logistics Control System',
-    template: '%s | EthioDjib LCS',
+    default: 'Sora General Logistics Control System',
+    template: '%s | Sora General LCS',
   },
   // Internal business application: keep it out of search engines.
   robots: { index: false, follow: false },

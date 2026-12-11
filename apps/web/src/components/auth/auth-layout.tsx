@@ -10,9 +10,9 @@ import styles from './auth.module.css';
 export function AuthLayout({ children }: { readonly children: ReactNode }) {
   return (
     <div className={styles.layout}>
-      <section className={styles.brand} aria-label="EthioDjib Logistics Control System">
+      <section className={styles.brand} aria-label="Sora General Logistics Control System">
         <div className={styles.brandContent}>
-          <p className={styles.brandTitle}>EthioDjib Logistics Control System</p>
+          <p className={styles.brandTitle}>Sora General Logistics Control System</p>
           <p className={styles.brandSubtitle}>Internal Operations Platform</p>
           <div className={styles.route} aria-hidden="true">
             <MapPinIcon size={44} />

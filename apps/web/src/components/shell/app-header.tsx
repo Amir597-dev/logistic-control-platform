@@ -67,8 +67,8 @@ export function AppHeader({ displayName, username, departmentName, todayLabel }:
         </button>
 
         <Link href="/" className={styles.brand}>
-          <span className={styles.brandFull}>EthioDjib Logistics Control System</span>
-          <span className={styles.brandShort}>EthioDjib LCS</span>
+          <span className={styles.brandFull}>Sora General Logistics Control System</span>
+          <span className={styles.brandShort}>Sora General LCS</span>
         </Link>
         <span className={styles.platformTag}>Internal Operations Platform</span>
 

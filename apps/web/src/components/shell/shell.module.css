@@ -31,12 +31,16 @@
 }
 
 .brand {
+  /* Gives way with "…" rather than pushing the header past the screen. */
+  min-width: 0;
   color: var(--white);
   font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.01em;
   text-decoration: none;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .brandShort {
@@ -53,7 +57,7 @@
 
 .search {
   height: 36px;
-  min-width: 220px;
+  min-width: 160px;
   max-width: 400px;
   padding: 0 12px;
   color: var(--gray-500);
@@ -86,6 +90,7 @@
 
 .headerActions {
   margin-left: auto;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -370,6 +375,24 @@
   }
 }
 
+/* Smaller desktops: the secondary platform tag makes room for the product name. */
+@media (max-width: 1365px) {
+  .platformTag {
+    display: none;
+  }
+}
+
+/* Narrow tablets: the short product name, as on phones. */
+@media (max-width: 1023px) {
+  .brandFull {
+    display: none;
+  }
+
+  .brandShort {
+    display: inline;
+  }
+}
+
 @media (min-width: 1200px) {
   .drawer {
     display: none;
@@ -381,13 +404,6 @@
   .header {
     padding: 0 12px;
     gap: 12px;
-  }
-
-  /* The brand gives way (ellipsis) rather than pushing the header past the screen. */
-  .brand {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   /* Only the user icon remains; the name and department show in the opened menu. */
