@@ -12,6 +12,7 @@ import { moneyToString } from '../../lib/persistence.js';
 import { Prisma } from '../../lib/prisma.js';
 import { compareChargeKinds, sumAmounts } from './order-charges.js';
 import { orderEditRules } from './order-status.js';
+import type { ContainerWaybill } from './shipments.js';
 
 /** Relations every order response needs. */
 export const SUMMARY_INCLUDE = {
@@ -50,25 +51,50 @@ export function decimalToString(value: Prisma.Decimal): string {
   return value.toFixed(4);
 }
 
+/** The columns the shipment progress is calculated from. */
+export interface ShipmentRequirementRow {
+  readonly shipmentType: 'BULK' | 'CONTAINER';
+  readonly planned20ft: number | null;
+  readonly planned40ft: number | null;
+  readonly bulkQuantity: Prisma.Decimal | null;
+  readonly bulkQuantityUnit: SummaryRow['bulkQuantityUnit'];
+}
+
 /**
- * Planned, shipped and remaining amounts. Shipped amounts come from posted
- * waybills, which arrive in Phase 6; until then nothing has shipped.
+ * Planned, shipped and remaining amounts (spec 5.2): containers of a container
+ * order, the bulk quantity in its unit. `shipped` is what committed (not
+ * reversed) waybills carry. Container amounts are whole numbers ("2"), bulk
+ * amounts at database precision ("1000.0000").
  */
-export function shipmentProgress(row: SummaryRow): ShipmentProgress {
+export function shipmentProgress(
+  row: ShipmentRequirementRow,
+  shipped: Prisma.Decimal = new Prisma.Decimal(0),
+): ShipmentProgress {
   if (row.shipmentType === 'CONTAINER') {
-    const planned = String((row.planned20ft ?? 0) + (row.planned40ft ?? 0));
-    return { unit: 'CONTAINER', planned, shipped: '0', remaining: planned };
+    const planned = (row.planned20ft ?? 0) + (row.planned40ft ?? 0);
+    const count = shipped.toNumber();
+    return {
+      unit: 'CONTAINER',
+      planned: String(planned),
+      shipped: String(count),
+      remaining: String(Math.max(planned - count, 0)),
+    };
   }
   const planned = row.bulkQuantity ?? new Prisma.Decimal(0);
+  const remaining = planned.minus(shipped);
   return {
     unit: row.bulkQuantityUnit ?? 'MT',
     planned: decimalToString(planned),
-    shipped: decimalToString(new Prisma.Decimal(0)),
-    remaining: decimalToString(planned),
+    shipped: decimalToString(shipped),
+    remaining: decimalToString(remaining.isNegative() ? new Prisma.Decimal(0) : remaining),
   };
 }
 
-export function toSummary(row: SummaryRow, chargesTotalUsd: Prisma.Decimal): OrderSummary {
+export function toSummary(
+  row: SummaryRow,
+  chargesTotalUsd: Prisma.Decimal,
+  shipped?: Prisma.Decimal,
+): OrderSummary {
   return {
     id: row.id,
     orderNumber: row.orderNumber,
@@ -94,7 +120,7 @@ export function toSummary(row: SummaryRow, chargesTotalUsd: Prisma.Decimal): Ord
       row.shipmentType === 'CONTAINER'
         ? { planned20ft: row.planned20ft ?? 0, planned40ft: row.planned40ft ?? 0 }
         : null,
-    progress: shipmentProgress(row),
+    progress: shipmentProgress(row, shipped),
     chargesTotalUsd: moneyToString(chargesTotalUsd),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -118,7 +144,11 @@ export function toCharges(rows: readonly ChargeRow[]): OrderCharges {
   };
 }
 
-export function toDetail(row: DetailRow): OrderDetail {
+export function toDetail(
+  row: DetailRow,
+  shipped: Prisma.Decimal | undefined,
+  containerWaybills: ReadonlyMap<string, ContainerWaybill>,
+): OrderDetail {
   const charges = toCharges(row.charges);
   const statusHistory: OrderStatusChange[] = row.statusChanges.map((change) => ({
     fromStatus: change.fromStatus,
@@ -128,18 +158,21 @@ export function toDetail(row: DetailRow): OrderDetail {
     reason: change.reason,
   }));
   return {
-    ...toSummary(row, new Prisma.Decimal(charges.totalUsd)),
+    ...toSummary(row, new Prisma.Decimal(charges.totalUsd), shipped),
     remarks: row.remarks,
-    editable: orderEditRules(row.status),
-    containers: row.containers.map((container) => ({
-      id: container.id,
-      containerNumber: container.containerNumber,
-      sealNumber: container.sealNumber,
-      size: container.size,
-      weightKg: decimalToString(container.weightKg),
-      // Waybills arrive in Phase 6.
-      waybillNumber: null,
-    })),
+    editable: orderEditRules(row.status, shipped !== undefined && !shipped.isZero()),
+    containers: row.containers.map((container) => {
+      const waybill = containerWaybills.get(container.id);
+      return {
+        id: container.id,
+        containerNumber: container.containerNumber,
+        sealNumber: container.sealNumber,
+        size: container.size,
+        weightKg: decimalToString(container.weightKg),
+        waybillNumber: waybill?.waybillNumber ?? null,
+        waybillId: waybill?.waybillId ?? null,
+      };
+    }),
     charges,
     statusHistory,
     createdBy: { ...row.createdBy },

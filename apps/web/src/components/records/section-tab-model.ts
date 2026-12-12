@@ -71,6 +71,17 @@ export const OPERATION_TABS: readonly SectionTab[] = [
   },
 ];
 
+/** Waybills (client "Management > Waybill"; Phase 6). */
+export const WAYBILL_TABS: readonly SectionTab[] = [
+  {
+    label: 'Waybills',
+    href: '/waybills',
+    anyOf: ['waybills.view'],
+    module: 'waybills',
+    add: { label: 'New waybill', permission: 'waybills.manage' },
+  },
+];
+
 /** Master data (client "New" menu). */
 export const MASTER_DATA_TABS: readonly SectionTab[] = [
   {

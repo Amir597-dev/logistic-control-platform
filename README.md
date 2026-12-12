@@ -45,9 +45,10 @@ pnpm db:bootstrap-admin             # first administrator "admin"; prints a one-
 pnpm dev                            # API on :4000, web on :3000 (open http://localhost:3000)
 ```
 
-Master data (Phase 3), orders (Phase 4) and operations (Phase 5) are behind feature flags: set
-`ENABLED_MODULES=identity,master-data,orders,operations` in `apps/api/.env` to see the Master data
-section, the Company, Exchange rates and Charge rates pages, Orders and Operations.
+Master data (Phase 3), orders (Phase 4), operations (Phase 5) and waybills (Phase 6) are behind
+feature flags: set `ENABLED_MODULES=identity,master-data,orders,operations,waybills` in
+`apps/api/.env` to see the Master data section, the Company, Exchange rates and Charge rates pages,
+Orders, Operations and Waybills.
 
 On Windows, run the commands in PowerShell or Git Bash; every `pnpm` script is cross-platform.
 

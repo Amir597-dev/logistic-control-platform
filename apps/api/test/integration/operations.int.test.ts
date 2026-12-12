@@ -11,6 +11,7 @@ import {
   createDepartmentWith,
   createTestContext,
   createUser,
+  shipWholeOrder,
   type TestFile,
   WITH_OPERATIONS,
 } from './helpers.js';
@@ -18,6 +19,7 @@ import {
 const { app, container, config } = createTestContext(WITH_OPERATIONS);
 let admin: ApiClient;
 let adminUserId: string;
+let adminUsername: string;
 let today: string;
 
 /**
@@ -183,6 +185,7 @@ async function storedFileCount(): Promise<number> {
 beforeAll(async () => {
   const user = await createUser(container);
   adminUserId = user.id;
+  adminUsername = user.username;
   admin = await apiAs(app, user);
   today = businessToday(container.clock);
 
@@ -467,8 +470,22 @@ describe('posting an operation (spec OPS 01-07, ADR 0007)', () => {
   it('refuses operations on a Completed order', async () => {
     const orderId = await createOrder((await createCustomer()).id);
     await createOperation(operationBody(orderId, { expenseTypeId: no9ApprovedId }));
-    // Waybills (Phase 6) complete orders; here the allowed transition is applied directly.
-    await container.prisma.order.update({ where: { id: orderId }, data: { status: 'COMPLETED' } });
+    // A waybill of both planned containers completes the order (Phase 6).
+    await container.prisma.orderContainer.createMany({
+      data: ['A', 'B'].map((suffix) => {
+        const containerNumber = `OPCU-${randomUUID().slice(0, 6).toUpperCase()}${suffix}`;
+        return {
+          orderId,
+          containerNumber,
+          numberKey: containerNumber.replace(/[^A-Z0-9]/g, ''),
+          sealNumber: `SEAL-${suffix}`,
+          size: 'FT40' as const,
+          weightKg: '21000',
+        };
+      }),
+    });
+    await shipWholeOrder(container, orderId, { id: adminUserId, username: adminUsername });
+    expect((await getOrder(orderId)).status).toBe('COMPLETED');
     const response = await postOperation(operationBody(orderId)).expect(409);
     expect((response.body as ErrorBody).error.fields?.orderId).toMatch(/Completed/);
 

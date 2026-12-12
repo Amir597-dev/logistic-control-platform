@@ -115,10 +115,19 @@ export function statusSteps(
   history: readonly OrderStatus[],
 ): readonly StatusStep[] {
   const partial = status === 'PARTIALLY_SHIPPED' || history.includes('PARTIALLY_SHIPPED');
+  // Waybills ship orders from Processing on (ADR 0008): an order that shipped
+  // without a No9 Approved operation never was in Goods in Freezone.
+  const shipped =
+    status === 'PARTIALLY_SHIPPED' ||
+    status === 'COMPLETED' ||
+    history.includes('PARTIALLY_SHIPPED') ||
+    history.includes('COMPLETED');
+  const freezone =
+    status === 'GOODS_IN_FREEZONE' || history.includes('GOODS_IN_FREEZONE') || !shipped;
   const path: OrderStatus[] = [
     'PENDING',
     'PROCESSING',
-    'GOODS_IN_FREEZONE',
+    ...(freezone ? (['GOODS_IN_FREEZONE'] as const) : []),
     ...(partial ? (['PARTIALLY_SHIPPED'] as const) : []),
     'COMPLETED',
   ];

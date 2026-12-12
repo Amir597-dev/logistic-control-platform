@@ -17,6 +17,7 @@ import { describeApiError } from '../../../lib/api/form-errors';
 import { formatDate, formatDateTime, formatDecimal } from '../../../lib/format';
 import { useHasPermission } from '../../../lib/session/session-provider';
 import { OrderOperationsSection } from '../operations/order-operations-section';
+import { OrderWaybillsSection } from '../waybills/order-waybills-section';
 import { agentLabel, customerLabel } from './order-display';
 import { ChargesPanel, ContainersTable, ShipmentProgressSummary, useOrder } from './order-parts';
 import styles from './orders.module.css';
@@ -147,7 +148,7 @@ function OrderDetailView({
             Shipment progress
           </h2>
           <ShipmentProgressSummary progress={order.progress} status={order.status} />
-          <p className={styles.mutedText}>Shipped amounts are recorded by waybills.</p>
+          <p className={styles.mutedText}>Shipped amounts are those of committed waybills.</p>
         </section>
 
         {order.shipmentType === 'CONTAINER' ? (
@@ -169,6 +170,14 @@ function OrderDetailView({
 
         <div className={styles.detailSection}>
           <OrderOperationsSection
+            orderId={order.id}
+            orderNumber={order.orderNumber}
+            status={order.status}
+          />
+        </div>
+
+        <div className={styles.detailSection}>
+          <OrderWaybillsSection
             orderId={order.id}
             orderNumber={order.orderNumber}
             status={order.status}

@@ -9,11 +9,13 @@ import {
   type ShipmentProgress,
 } from '@lcs/contracts';
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 
 import { CheckCircleSolidIcon, CoinsIcon } from '../../../components/icons';
 import { OrderStatusBadge } from '../../../components/status-badge';
 import { apiRequest } from '../../../lib/api/client';
 import { formatDecimal } from '../../../lib/format';
+import { useSession } from '../../../lib/session/session-provider';
 import {
   chargeLineText,
   formatUsd,
@@ -142,6 +144,9 @@ export function ContainersTable({
   readonly containers: OrderDetail['containers'];
   readonly caption: string;
 }) {
+  const session = useSession();
+  const canOpenWaybills =
+    session.modules.includes('waybills') && session.permissions.includes('waybills.view');
   if (containers.length === 0) {
     return <p className={styles.mutedText}>No containers recorded yet.</p>;
   }
@@ -166,7 +171,13 @@ export function ContainersTable({
               <td>{container.sealNumber}</td>
               <td>{CONTAINER_SIZE_LABELS[container.size]}</td>
               <td>{formatDecimal(container.weightKg, 0)} kg</td>
-              <td>{container.waybillNumber ?? '—'}</td>
+              <td>
+                {container.waybillNumber && container.waybillId && canOpenWaybills ? (
+                  <Link href={`/waybills/${container.waybillId}`}>{container.waybillNumber}</Link>
+                ) : (
+                  (container.waybillNumber ?? '—')
+                )}
+              </td>
               <td>
                 {container.waybillNumber ? (
                   <span className="status status-completed">Shipped</span>

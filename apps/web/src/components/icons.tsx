@@ -307,3 +307,41 @@ export const CheckCircleSolidIcon = (props: IconProps) => (
     <path d="m7.8 12.4 2.8 2.7 5.6-5.8" stroke="#ffffff" strokeWidth={2.2} />
   </Icon>
 );
+
+export const DownloadIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M12 4v11" />
+    <path d="m7 10 5 5 5-5" />
+    <path d="M5 19h14" />
+  </Icon>
+);
+
+export const PrinterIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M7 8V3h10v5" />
+    <rect x="3" y="8" width="18" height="9" rx="2" />
+    <path d="M7 14h10v7H7z" />
+    <path d="M17 11.5h.01" />
+  </Icon>
+);
+
+export const PencilIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" />
+    <path d="m13.5 6.5 4 4" />
+  </Icon>
+);
+
+export const UndoIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 5v5h5" />
+    <path d="M4.6 14A8 8 0 1 0 6 7.3L4 10" />
+  </Icon>
+);
+
+export const ShieldCheckIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Z" />
+    <path d="m8.8 12.2 2.2 2.2 4.4-4.6" />
+  </Icon>
+);

@@ -371,8 +371,8 @@ export type OrderCharges = z.infer<typeof OrderChargesSchema>;
 
 /**
  * Planned, shipped and remaining amounts: containers for a container order,
- * the bulk quantity in its unit for a bulk order. Shipped amounts come from
- * posted waybills (Phase 6); until then they are zero.
+ * the bulk quantity in its unit for a bulk order. Shipped amounts are those
+ * of committed (not reversed) waybills (Phase 6).
  */
 export const ShipmentProgressSchema = z.object({
   unit: z.union([z.literal('CONTAINER'), BulkQuantityUnitSchema]),
@@ -413,8 +413,12 @@ export const OrderContainerSchema = z.object({
   sealNumber: z.string(),
   size: ContainerSizeSchema,
   weightKg: z.string(),
-  /** The waybill that shipped the container (Phase 6); null until then. */
+  /**
+   * The committed waybill carrying the container (Phase 6); null while it is
+   * available. A container on a waybill cannot be changed or removed.
+   */
   waybillNumber: z.string().nullable(),
+  waybillId: z.uuid().nullable(),
 });
 export type OrderContainer = z.infer<typeof OrderContainerSchema>;
 
@@ -438,6 +442,11 @@ export const OrderEditRulesSchema = z.object({
   orderNumber: z.boolean(),
   customer: z.boolean(),
   shipmentType: z.boolean(),
+  /**
+   * The planned container counts and the bulk quantity and unit: locked once a
+   * committed waybill ships part of the order (ADR 0008).
+   */
+  shipmentTotals: z.boolean(),
 });
 export type OrderEditRules = z.infer<typeof OrderEditRulesSchema>;
 

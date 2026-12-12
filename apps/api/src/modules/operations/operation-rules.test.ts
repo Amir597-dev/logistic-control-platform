@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Prisma } from '../../lib/prisma.js';
 import { djfToUsd } from './conversion.js';
 import { displayFileName, validateDocuments } from './document-files.js';
-import { contentDisposition } from './operations.routes.js';
+import { contentDisposition } from '../../http/content-disposition.js';
 
 const PDF = Buffer.from('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF');
 

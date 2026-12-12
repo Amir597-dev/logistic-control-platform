@@ -43,7 +43,8 @@ same as in production.
 | master-data | Company profile and bank accounts, customers, employees, agents, expense types, exchange rates | 3     |
 | orders      | Orders, containers, automatic order charges, status history and the state machine              | 4     |
 | operations  | Operations, File Number allocation, versions and corrections, operation documents              | 5     |
-| …           | waybills, finance, reporting                                                                   | 6–8   |
+| waybills    | Waybills, number allocation, allocation lines, revisions, recorded PDF copies, reversals       | 6     |
+| …           | finance, reporting                                                                             | 7–8   |
 
 `master-data` depends on `identity` (department checks, keeping a user's department in step with
 its employee). `identity` needs employee data for the New User form but must not import
@@ -58,7 +59,13 @@ posted operation in the same transaction) and on `master-data` (`CustomerInitial
 customer's initials when its first File Number is issued; `ExchangeRateService.rateOn` gives the
 DJF rate). Neither depends on `operations`. Documents are written to the private store through
 `OperationDocumentStore` before the database transaction and removed again if it fails; downloads
-stream through the API after a permission check. Duplicate-sensitive requests use the
+stream through the API after a permission check.
+`waybills` depends on `orders` (`OrderProgress.lock` and `applyShipmentStatus` move the order to
+the status its committed waybills call for in the waybill's transaction). Orders must show shipped
+totals and lock shipped containers without importing waybills, so they declare a `ShipmentReader`
+port that `waybills` implements (`PrismaShipmentReader`), wired in `container.ts`. Waybill PDFs are
+rendered on request from the stored revision with `pdfkit` (Code 128 barcode in
+`modules/waybills/code128.ts`); nothing is written to the document store. Duplicate-sensitive requests use the
 `IdempotencyStore` in `src/platform`, and multipart bodies are read by `src/http/multipart.ts`
 (busboy, size-limited, in memory).
 

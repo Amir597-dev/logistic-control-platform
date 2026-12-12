@@ -5,6 +5,8 @@
 //   Phase 4: orders, their containers, automatic charges and status history.
 //   Phase 5: operations, File Number counters, operation versions, operation
 //            documents and idempotency keys.
+//   Phase 6: waybills, their counter, revisions, allocation lines and
+//            recorded PDF copies.
 //
 // Conventions (docs/database.md):
 //   * Tables and columns are snake_case; Prisma models are PascalCase/camelCase.
@@ -131,6 +133,11 @@ model User {
   uploadedOperationDocuments   OperationDocument[]    @relation("OperationDocumentUploadedBy")
   replacedOperationDocuments   OperationDocument[]    @relation("OperationDocumentReplacedBy")
   idempotencyKeys              IdempotencyKey[]
+  createdWaybills              Waybill[]              @relation("WaybillCreatedBy")
+  updatedWaybills              Waybill[]              @relation("WaybillUpdatedBy")
+  reversedWaybills             Waybill[]              @relation("WaybillReversedBy")
+  waybillRevisions             WaybillRevision[]
+  waybillOutputs               WaybillOutput[]
 
   @@index([departmentId])
   @@map("users")
@@ -332,8 +339,10 @@ model OrderChargeRate {
 }
 
 /// Order status (spec section 5.1). Pending on creation; operations (Phase 5)
-/// and waybills (Phase 6) move it forward. Allowed transitions are enforced
-/// by the orders_check_update trigger as well as the API.
+/// move it to Processing and Goods in Freezone; committed waybills (Phase 6)
+/// decide Partially Shipped and Completed, and a reversal moves it back.
+/// Allowed transitions are enforced by the orders_check_write trigger as well
+/// as the API.
 enum OrderStatus {
   PENDING
   PROCESSING
@@ -405,6 +414,8 @@ model Order {
   charges       OrderCharge[]
   statusChanges OrderStatusChange[]
   operations    Operation[]
+  waybills      Waybill[]
+  waybillLines  WaybillLine[]
 
   @@index([status, orderDate])
   @@index([orderDate])
@@ -434,7 +445,8 @@ model OrderContainer {
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  order        Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  waybillLines WaybillLine[]
 
   @@index([orderId])
   @@map("order_containers")
@@ -639,6 +651,180 @@ model IdempotencyKey {
   @@id([userId, scope, key])
   @@index([createdAt])
   @@map("idempotency_keys")
+}
+
+/// Waybill status (ADR 0008): no drafts; a reversed waybill is final.
+enum WaybillStatus {
+  COMMITTED
+  REVERSED
+
+  @@map("waybill_status")
+}
+
+/// Inspection location of a waybill (client document).
+enum InspectionLocation {
+  GALAFI
+  DEWELE
+
+  @@map("inspection_location")
+}
+
+/// What a recorded copy of a waybill PDF was made for.
+enum WaybillOutputPurpose {
+  PRINT
+  DOWNLOAD
+
+  @@map("waybill_output_purpose")
+}
+
+/// The single waybill number counter (WB-000001...). The row is locked by the
+/// upsert that allocates the next number inside the transaction committing
+/// the waybill, so numbers are never skipped or reused.
+model WaybillCounter {
+  /// Always true; the primary key allows exactly one row.
+  singleton    Boolean  @id @default(true)
+  lastSequence Int      @map("last_sequence")
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("waybill_counters")
+}
+
+/// A waybill (spec WB 01-07; ADR 0008): ships one or more containers of a
+/// container order, or a quantity of a bulk order in the order's unit. It is
+/// committed when created (no drafts). The current details are those of its
+/// latest revision; every revision is in waybill_revisions. The number,
+/// order, allocation and status effect never change; a reversal releases the
+/// allocation and is final. Waybills are never deleted.
+model Waybill {
+  id                        String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// WB- and the six-digit sequence, e.g. WB-000184.
+  waybillNumber             String             @unique @map("waybill_number")
+  sequence                  Int                @unique
+  orderId                   String             @map("order_id") @db.Uuid
+  /// The order's shipment type (snapshot; never changes).
+  shipmentType              ShipmentType       @map("shipment_type")
+  status                    WaybillStatus      @default(COMMITTED)
+  /// Containers carried, or the bulk quantity in quantity_unit.
+  quantity                  Decimal            @db.Decimal(19, 4)
+  /// The bulk order's quantity unit; null for a container waybill.
+  quantityUnit              BulkQuantityUnit?  @map("quantity_unit")
+  driverName                String             @map("driver_name")
+  vehiclePlate              String             @map("vehicle_plate")
+  waybillDate               DateTime           @map("waybill_date") @db.Date
+  checkpoint                String
+  finalDestination          String             @map("final_destination")
+  inspectionLocation        InspectionLocation @map("inspection_location")
+  weightKg                  Decimal            @map("weight_kg") @db.Decimal(19, 4)
+  tariffDestinationUsd      Decimal            @map("tariff_destination_usd") @db.Decimal(19, 4)
+  /// Container waybills only.
+  tariffReturnUsd           Decimal?           @map("tariff_return_usd") @db.Decimal(19, 4)
+  goodsDescription          String             @map("goods_description")
+  /// The current revision: 1 as committed, plus one per correction.
+  revision                  Int                @default(1)
+  /// The order status before and after the waybill was committed ("Status effect").
+  orderStatusBefore         OrderStatus        @map("order_status_before")
+  orderStatusAfter          OrderStatus        @map("order_status_after")
+  reversedAt                DateTime?          @map("reversed_at") @db.Timestamptz(3)
+  reversedByUserId          String?            @map("reversed_by_user_id") @db.Uuid
+  reversalReason            String?            @map("reversal_reason")
+  reversalOrderStatusBefore OrderStatus?       @map("reversal_order_status_before")
+  reversalOrderStatusAfter  OrderStatus?       @map("reversal_order_status_after")
+  createdByUserId           String             @map("created_by_user_id") @db.Uuid
+  /// Who saved the current state (correction or reversal).
+  updatedByUserId           String             @map("updated_by_user_id") @db.Uuid
+  createdAt                 DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                 DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Optimistic concurrency: increases with every correction and the reversal.
+  version                   Int                @default(1)
+
+  order      Order             @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  createdBy  User              @relation("WaybillCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedBy  User              @relation("WaybillUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: Restrict)
+  reversedBy User?             @relation("WaybillReversedBy", fields: [reversedByUserId], references: [id], onDelete: Restrict)
+  revisions  WaybillRevision[]
+  lines      WaybillLine[]
+  outputs    WaybillOutput[]
+
+  @@index([orderId, status])
+  @@index([waybillDate])
+  @@index([status, waybillDate])
+  @@map("waybills")
+}
+
+/// Every revision of a waybill's details, append-only: revision 1 as
+/// committed (no reason), then one row per correction with its reason.
+model WaybillRevision {
+  id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  waybillId            String             @map("waybill_id") @db.Uuid
+  revision             Int
+  driverName           String             @map("driver_name")
+  vehiclePlate         String             @map("vehicle_plate")
+  waybillDate          DateTime           @map("waybill_date") @db.Date
+  checkpoint           String
+  finalDestination     String             @map("final_destination")
+  inspectionLocation   InspectionLocation @map("inspection_location")
+  weightKg             Decimal            @map("weight_kg") @db.Decimal(19, 4)
+  tariffDestinationUsd Decimal            @map("tariff_destination_usd") @db.Decimal(19, 4)
+  tariffReturnUsd      Decimal?           @map("tariff_return_usd") @db.Decimal(19, 4)
+  goodsDescription     String             @map("goods_description")
+  reason               String?
+  createdByUserId      String             @map("created_by_user_id") @db.Uuid
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  waybill   Waybill @relation(fields: [waybillId], references: [id], onDelete: Restrict)
+  createdBy User    @relation(fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([waybillId, revision])
+  @@map("waybill_revisions")
+}
+
+/// The allocation of a waybill (spec WB 03, "Waybill line"): one line per
+/// container, with the container's details as shipped, or one bulk line with
+/// the quantity. A line is released (released_at) when its waybill is
+/// reversed; released lines are not part of shipped totals. A container is
+/// on at most one unreleased line.
+model WaybillLine {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  waybillId       String         @map("waybill_id") @db.Uuid
+  orderId         String         @map("order_id") @db.Uuid
+  containerId     String?        @map("container_id") @db.Uuid
+  containerNumber String?        @map("container_number")
+  sealNumber      String?        @map("seal_number")
+  size            ContainerSize?
+  weightKg        Decimal?       @map("weight_kg") @db.Decimal(19, 4)
+  /// 1 for a container; the bulk quantity in the order's unit.
+  quantity        Decimal        @db.Decimal(19, 4)
+  releasedAt      DateTime?      @map("released_at") @db.Timestamptz(3)
+
+  waybill   Waybill         @relation(fields: [waybillId], references: [id], onDelete: Restrict)
+  order     Order           @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  container OrderContainer? @relation(fields: [containerId], references: [id], onDelete: Restrict)
+
+  @@index([waybillId])
+  @@index([orderId, releasedAt])
+  @@index([containerId])
+  @@map("waybill_lines")
+}
+
+/// A recorded PDF copy of a waybill revision (spec WB 05, WB 07),
+/// append-only. The first copy of a revision is its issue; later copies are
+/// reprints and carry a reason.
+model WaybillOutput {
+  id              String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  waybillId       String               @map("waybill_id") @db.Uuid
+  revision        Int
+  purpose         WaybillOutputPurpose
+  /// 1 for the first copy of the revision, then 2, 3...
+  sequence        Int
+  reason          String?
+  createdByUserId String               @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  waybill   Waybill @relation(fields: [waybillId], references: [id], onDelete: Restrict)
+  createdBy User    @relation(fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([waybillId, revision, sequence])
+  @@map("waybill_outputs")
 }
 
 /// Server-side session. The browser only holds an opaque random token; the

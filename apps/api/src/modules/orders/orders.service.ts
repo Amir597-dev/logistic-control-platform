@@ -35,12 +35,15 @@ import {
   toDetail,
 } from './order-mapping.js';
 import { orderEditRules } from './order-status.js';
+import type { ShipmentReader } from './shipments.js';
 
 interface OrderServiceDeps {
   readonly prisma: PrismaClient;
   readonly audit: AuditService;
   readonly clock: Clock;
   readonly charges: OrderChargeCalculator;
+  /** Shipped totals and container waybills, from the waybills module (Phase 6). */
+  readonly shipments: ShipmentReader;
 }
 
 /** What an audit entry records about an order. */
@@ -74,7 +77,9 @@ const AUDIT_FIELDS = [
 const NUMBER_TAKEN = 'This B/L number already exists. Enter a unique Order Number.';
 const FUTURE_DATE = 'The order date cannot be in the future';
 const COMPLETED_LOCKED =
-  'Completed orders are locked. Reopening one needs a reason and elevated permission';
+  'Completed orders are locked. Reversing one of its waybills reopens an order';
+const TOTALS_LOCKED =
+  'Locked: a committed waybill ships part of this order. Reverse its waybills to change it';
 const PENDING_ONLY = 'Can only change while the order is Pending';
 
 /**
@@ -117,8 +122,14 @@ export class OrderService {
       _sum: { amountUsd: true },
     });
     const totalByOrder = new Map(totals.map((row) => [row.orderId, row._sum.amountUsd]));
+    const shipped = await this.deps.shipments.shippedByOrder(
+      prisma,
+      rows.map((row) => row.id),
+    );
     return {
-      items: rows.map((row) => toSummary(row, totalByOrder.get(row.id) ?? new Prisma.Decimal(0))),
+      items: rows.map((row) =>
+        toSummary(row, totalByOrder.get(row.id) ?? new Prisma.Decimal(0), shipped.get(row.id)),
+      ),
       page: query.page,
       pageSize: query.pageSize,
       total,
@@ -126,9 +137,17 @@ export class OrderService {
   }
 
   async get(id: string): Promise<OrderDetail> {
-    const row = await this.deps.prisma.order.findUnique({ where: { id }, include: DETAIL_INCLUDE });
+    const { prisma, shipments } = this.deps;
+    const row = await prisma.order.findUnique({ where: { id }, include: DETAIL_INCLUDE });
     if (!row) throw errors.notFound();
-    return toDetail(row);
+    const [shipped, waybills] = await Promise.all([
+      shipments.shippedByOrder(prisma, [id]),
+      shipments.waybillsByContainer(
+        prisma,
+        row.containers.map((container) => container.id),
+      ),
+    ]);
+    return toDetail(row, shipped.get(id), waybills);
   }
 
   /**
@@ -225,7 +244,8 @@ export class OrderService {
         const current = await tx.order.findUniqueOrThrow({ where: { id }, include: AUDIT_INCLUDE });
         assertVersion(current.version, input.version);
 
-        const rules = orderEditRules(current.status);
+        const shipped = (await this.deps.shipments.shippedByOrder(tx, [id])).get(id);
+        const rules = orderEditRules(current.status, shipped !== undefined && !shipped.isZero());
         if (!rules.order) throw errors.conflict(COMPLETED_LOCKED);
         const locked: Record<string, string> = {};
         if (input.orderNumber !== current.orderNumber && !rules.orderNumber) {
@@ -243,6 +263,7 @@ export class OrderService {
             locked,
           );
         }
+        if (!rules.shipmentTotals) assertShipmentTotalsKept(current, input);
 
         if (input.orderNumber !== current.orderNumber) {
           await assertOrderNumberAvailable(tx, input.orderNumber, id);
@@ -254,6 +275,7 @@ export class OrderService {
           await assertActiveParty(tx, 'agents', input.agentId);
         }
         const changes = reconcileContainers(current.containers, wanted);
+        await this.assertWaybilledContainersKept(tx, current.containers, wanted, changes);
         await assertContainersAvailable(tx, wanted, id);
 
         await updateVersioned(() =>
@@ -392,6 +414,36 @@ export class OrderService {
   }
 
   /**
+   * A container on a committed waybill cannot change or be removed (ADR 0006,
+   * ADR 0008): the waybill printed its details. Names the waybill.
+   */
+  private async assertWaybilledContainersKept(
+    tx: DbClient,
+    existing: readonly ContainerRow[],
+    wanted: readonly ContainerInput[],
+    changes: ContainerChanges,
+  ): Promise<void> {
+    const touched = [...changes.remove, ...changes.update.map((update) => update.id)];
+    if (touched.length === 0) return;
+    const waybills = await this.deps.shipments.waybillsByContainer(tx, touched);
+    if (waybills.size === 0) return;
+    const fields: Record<string, string> = {};
+    const messages: string[] = [];
+    for (const [containerId, waybill] of waybills) {
+      const index = wanted.findIndex((container) => container.id === containerId);
+      const number = existing.find((row) => row.id === containerId)?.containerNumber ?? '';
+      if (index >= 0) {
+        fields[`containers.${String(index)}.containerNumber`] =
+          `On waybill ${waybill.waybillNumber}; it cannot change`;
+      } else {
+        messages.push(`${number} is on waybill ${waybill.waybillNumber}`);
+      }
+    }
+    if (messages.length > 0) fields.containers = `${messages.join('; ')}. It cannot be removed`;
+    throw errors.conflict('A container on a committed waybill cannot change or be removed', fields);
+  }
+
+  /**
    * Runs a write; a unique violation means a concurrent request took the
    * order number or a container first. The checks are repeated outside the
    * failed transaction to name the field, as the checks inside would have.
@@ -411,6 +463,36 @@ export class OrderService {
       await assertContainersAvailable(prisma, containers, exceptId);
       throw errors.conflict('Another change was saved at the same time. Reload and try again');
     }
+  }
+}
+
+/**
+ * The planned container counts and the bulk quantity and unit lock once a
+ * committed waybill ships part of the order (ADR 0008). The shipment type
+ * itself is fixed from Processing on, before any waybill exists.
+ */
+function assertShipmentTotalsKept(current: AuditRow, input: UpdateOrderCommand): void {
+  const fields: Record<string, string> = {};
+  if (input.shipmentType === 'CONTAINER') {
+    if (input.containerPlan.planned20ft !== current.planned20ft) {
+      fields['containerPlan.planned20ft'] = TOTALS_LOCKED;
+    }
+    if (input.containerPlan.planned40ft !== current.planned40ft) {
+      fields['containerPlan.planned40ft'] = TOTALS_LOCKED;
+    }
+  } else {
+    if (current.bulkQuantity === null || !current.bulkQuantity.equals(input.bulk.quantity)) {
+      fields['bulk.quantity'] = TOTALS_LOCKED;
+    }
+    if (input.bulk.quantityUnit !== current.bulkQuantityUnit) {
+      fields['bulk.quantityUnit'] = TOTALS_LOCKED;
+    }
+  }
+  if (Object.keys(fields).length > 0) {
+    throw errors.conflict(
+      'The planned containers and the bulk quantity lock once a waybill ships part of the order',
+      fields,
+    );
   }
 }
 

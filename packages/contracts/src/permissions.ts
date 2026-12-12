@@ -133,6 +133,26 @@ export const PERMISSION_CATALOGUE = {
     module: 'operations',
     description: 'Correct posted operations: new amount version and replacement documents',
   },
+
+  // Phase 6 - waybills (client "Management > Waybill").
+  'waybills.view': {
+    module: 'waybills',
+    description:
+      'View waybills, their revisions and history; print or download PDF copies (reprints need a reason)',
+  },
+  'waybills.manage': {
+    module: 'waybills',
+    description: 'Create (commit) waybills that allocate containers or bulk quantity of orders',
+  },
+  'waybills.correct': {
+    module: 'waybills',
+    description: 'Correct committed waybills: a new revision of the details with a reason',
+  },
+  'waybills.reverse': {
+    module: 'waybills',
+    description:
+      'Reverse committed waybills (elevated): releases the allocation and recalculates the order status',
+  },
 } as const satisfies Record<string, PermissionDefinition>;
 
 export type PermissionCode = keyof typeof PERMISSION_CATALOGUE;

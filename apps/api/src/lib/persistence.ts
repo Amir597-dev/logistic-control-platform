@@ -71,9 +71,10 @@ const LOCKABLE_TABLES = [
   'expense_types',
   'orders',
   'operations',
+  'waybills',
 ] as const;
 /** Lockable tables without an `archived_at` column. */
-const NOT_ARCHIVABLE: readonly LockableTable[] = ['orders', 'operations'];
+const NOT_ARCHIVABLE: readonly LockableTable[] = ['orders', 'operations', 'waybills'];
 export type LockableTable = (typeof LOCKABLE_TABLES)[number];
 
 /**

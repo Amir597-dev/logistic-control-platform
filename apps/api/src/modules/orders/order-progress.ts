@@ -6,7 +6,7 @@ import type { DbClient } from '../../lib/prisma.js';
 import type { AuditService } from '../audit/index.js';
 import { canTransition } from './order-status.js';
 
-/** The order an operation is being posted to, read under a row lock. */
+/** The order an operation or waybill is being posted to, read under a row lock. */
 export interface LockedOrder {
   readonly id: string;
   readonly orderNumber: string;
@@ -30,6 +30,11 @@ export class OrderProgress {
 
   /** Locks the order FOR UPDATE until the transaction ends; undefined when it does not exist. */
   async lockForOperation(tx: DbClient, orderId: string): Promise<LockedOrder | undefined> {
+    return this.lock(tx, orderId);
+  }
+
+  /** Locks the order FOR UPDATE until the transaction ends; undefined when it does not exist. */
+  async lock(tx: DbClient, orderId: string): Promise<LockedOrder | undefined> {
     if (!(await lockRow(tx, 'orders', orderId, 'update'))) return undefined;
     const row = await tx.order.findUniqueOrThrow({
       where: { id: orderId },
@@ -89,5 +94,57 @@ export class OrderProgress {
       status = next;
     }
     return status;
+  }
+
+  /**
+   * Moves the order to the status its committed waybills call for (spec 5.1,
+   * 5.2; ADR 0008), as one audited step with a status-history row, and
+   * increments the order version. Nothing happens when the status already is
+   * the target.
+   */
+  async applyShipmentStatus(
+    tx: DbClient,
+    order: LockedOrder,
+    target: OrderStatus,
+    cause: { readonly reason: string; readonly waybillNumber: string },
+    context: CommandContext,
+  ): Promise<OrderStatus> {
+    if (order.status === target) return target;
+    if (!canTransition(order.status, target)) {
+      throw new Error(`Order status cannot change from ${order.status} to ${target}`);
+    }
+    await tx.order.update({
+      where: { id: order.id },
+      data: {
+        status: target,
+        updatedByUserId: context.actor.id,
+        version: { increment: 1 },
+        statusChanges: {
+          create: {
+            fromStatus: order.status,
+            toStatus: target,
+            changedByUserId: context.actor.id,
+            reason: cause.reason,
+          },
+        },
+      },
+    });
+    await this.deps.audit.record(
+      {
+        action: 'order.status.changed',
+        entityType: 'order',
+        entityId: order.id,
+        actor: context.actor,
+        request: context.request,
+        changes: { status: { from: order.status, to: target } },
+        metadata: {
+          orderNumber: order.orderNumber,
+          reason: cause.reason,
+          waybillNumber: cause.waybillNumber,
+        },
+      },
+      tx,
+    );
+    return target;
   }
 }

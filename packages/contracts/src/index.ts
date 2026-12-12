@@ -8,3 +8,4 @@ export * from './modules.js';
 export * from './operations.js';
 export * from './orders.js';
 export * from './permissions.js';
+export * from './waybills.js';

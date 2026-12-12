@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
-import { DocumentLinesIcon, GridIcon, LayersIcon, MoreIcon } from '../icons';
+import { DocumentLinesIcon, GridIcon, LayersIcon, MoreIcon, TruckIcon } from '../icons';
 import { useSession } from '../../lib/session/session-provider';
 import {
   isActivePath,
@@ -24,6 +24,7 @@ const ITEMS: readonly {
   { label: 'Dashboard', href: '/', available: true, icon: <GridIcon size={24} /> },
   { label: 'Orders', href: '/orders', available: true, icon: <DocumentLinesIcon size={24} /> },
   { label: 'Operations', href: '/operations', available: true, icon: <LayersIcon size={24} /> },
+  { label: 'Waybills', href: '/waybills', available: true, icon: <TruckIcon size={24} /> },
   { label: 'More', href: '/more', available: true, icon: <MoreIcon size={24} /> },
 ];
 

@@ -38,6 +38,11 @@ import {
   OrderService,
   PrismaOpenOrderReader,
 } from './modules/orders/index.js';
+import {
+  PrismaShipmentReader,
+  WaybillLookupService,
+  WaybillService,
+} from './modules/waybills/index.js';
 import { IdempotencyStore } from './platform/idempotency.js';
 import { createStorageProvider, type StorageProvider } from './platform/storage/index.js';
 
@@ -69,6 +74,8 @@ export interface Container {
   readonly orderLookups: OrderLookupService;
   readonly operations: OperationService;
   readonly operationLookups: OperationLookupService;
+  readonly waybills: WaybillService;
+  readonly waybillLookups: WaybillLookupService;
   readonly idempotency: IdempotencyStore;
   readonly health: HealthService;
   dispose(): Promise<void>;
@@ -135,25 +142,34 @@ export function createContainer(
   const orderChargeRates = new OrderChargeRateService({ prisma, audit, clock });
 
   const orderCharges = new OrderChargeCalculator(orderChargeRates);
-  const orders = new OrderService({ prisma, audit, clock, charges: orderCharges });
+  // Waybills own the shipment tables; orders read shipped totals and the
+  // waybill of each container through this port (one-way dependency).
+  const shipments = new PrismaShipmentReader();
+  const orders = new OrderService({ prisma, audit, clock, charges: orderCharges, shipments });
   const orderLookups = new OrderLookupService({ prisma, charges: orderCharges });
 
   // Operations post through the orders module (status effect) and master data
   // (customer initials, DJF rate); neither of them depends on operations.
   const idempotency = new IdempotencyStore(prisma, clock);
   const maxUploadBytes = config.storage.maxUploadBytes;
+  const orderProgress = new OrderProgress({ audit });
   const operations = new OperationService({
     prisma,
     audit,
     clock,
     documents: new OperationDocumentStore(storage, clock, logger),
     idempotency,
-    orders: new OrderProgress({ audit }),
+    orders: orderProgress,
     customerInitials: new CustomerInitials({ audit, clock }),
     exchangeRates,
     maxUploadBytes,
   });
   const operationLookups = new OperationLookupService({ prisma, exchangeRates, maxUploadBytes });
+
+  // Waybills post through the orders module (status effect); orders depend
+  // on waybills only through the ShipmentReader port above.
+  const waybills = new WaybillService({ prisma, audit, clock, idempotency, orders: orderProgress });
+  const waybillLookups = new WaybillLookupService({ prisma });
 
   const health = new HealthService({
     prisma,
@@ -188,6 +204,8 @@ export function createContainer(
     orderLookups,
     operations,
     operationLookups,
+    waybills,
+    waybillLookups,
     idempotency,
     health,
     dispose: async () => {

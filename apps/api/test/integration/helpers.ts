@@ -27,6 +27,11 @@ export const WITH_OPERATIONS = {
   ENABLED_MODULES: 'identity,master-data,orders,operations',
 } as const;
 
+/** Phase 6 waybills ship orders that operations have moved to Processing. */
+export const WITH_WAYBILLS = {
+  ENABLED_MODULES: 'identity,master-data,orders,operations,waybills',
+} as const;
+
 /** One file of a multipart test request. */
 export interface TestFile {
   readonly field: string;
@@ -209,4 +214,60 @@ export async function signIn(
   const setCookie = ([] as string[]).concat(response.headers['set-cookie'] ?? []);
   const sessionCookie = setCookie[0]?.split(';')[0] ?? '';
   return { agent, csrfToken: body.data.csrfToken, sessionCookie };
+}
+
+/**
+ * Completes an order as Phases 5 and 6 do, for tests of other modules: a
+ * Pending order moves to Processing (what its first posted operation does),
+ * then one committed waybill ships every recorded container or the whole bulk
+ * quantity. A container order must have all its planned containers recorded.
+ */
+export async function shipWholeOrder(
+  container: Container,
+  orderId: string,
+  actor: Pick<TestUser, 'id' | 'username'>,
+): Promise<void> {
+  const order = await container.prisma.order.findUniqueOrThrow({
+    where: { id: orderId },
+    include: { containers: { where: { removedAt: null } } },
+  });
+  if (order.status === 'PENDING') {
+    await container.prisma.order.update({
+      where: { id: orderId },
+      data: { status: 'PROCESSING', version: { increment: 1 } },
+    });
+  }
+  const context = {
+    actor: { id: actor.id, username: actor.username },
+    request: { requestId: randomUUID(), ipAddress: undefined, userAgent: undefined },
+    permissions: new Set<PermissionCode>(),
+  };
+  const details = {
+    driverName: 'Test Driver',
+    vehiclePlate: 'DJ-1000',
+    waybillDate: '2026-01-02',
+    checkpoint: 'PK12 Gate',
+    finalDestination: 'Addis Ababa',
+    inspectionLocation: 'GALAFI' as const,
+    weightKg: '1000',
+    tariffDestinationUsd: '100',
+    goodsDescription: order.goodsDescription,
+  };
+  await container.waybills.create(
+    order.shipmentType === 'CONTAINER'
+      ? {
+          orderId,
+          shipmentType: 'CONTAINER',
+          containerIds: order.containers.map((row) => row.id),
+          ...details,
+          tariffReturnUsd: '50',
+        }
+      : {
+          orderId,
+          shipmentType: 'BULK',
+          quantity: order.bulkQuantity?.toFixed() ?? '0',
+          ...details,
+        },
+    context,
+  );
 }

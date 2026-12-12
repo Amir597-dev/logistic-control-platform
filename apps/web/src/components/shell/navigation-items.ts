@@ -6,6 +6,7 @@ import {
   MASTER_DATA_TABS,
   OPERATION_TABS,
   ORDER_TABS,
+  WAYBILL_TABS,
   type SectionAccess,
   type SectionTab,
 } from '../records/section-tab-model';
@@ -42,7 +43,13 @@ export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
     module: 'operations',
     inBottomBar: true,
   },
-  { label: 'Waybills', href: '/waybills' },
+  {
+    label: 'Waybills',
+    href: '/waybills',
+    tabs: WAYBILL_TABS,
+    module: 'waybills',
+    inBottomBar: true,
+  },
   { label: 'Finance', href: '/finance' },
   { label: 'Reports', href: '/reports' },
   { label: 'Master data', href: '/master-data', tabs: MASTER_DATA_TABS },
@@ -105,6 +112,13 @@ export const CREATE_ITEMS: readonly CreateItem[] = [
     permission: 'operations.manage',
     alsoNeeds: 'operations.view',
     module: 'operations',
+  },
+  {
+    label: 'Waybill',
+    href: '/waybills/new',
+    permission: 'waybills.manage',
+    alsoNeeds: 'waybills.view',
+    module: 'waybills',
   },
   {
     label: 'Employee',

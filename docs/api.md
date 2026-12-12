@@ -153,6 +153,34 @@ that is not `multipart/form-data` answers 415. Uploads have their own per-IP rat
 and content returns the operation already created with `Idempotent-Replayed: true`; the same key
 with other content answers 409. See ADR 0007 for the business rules.
 
+## Phase 6 endpoints (`ENABLED_MODULES` must include `waybills`; otherwise 404)
+
+| Method | Path                             | Permission                              | Purpose                                                                                                  |
+| ------ | -------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| GET    | `/waybills`                      | `waybills.view`                         | List; `orderId`, `status`, `shipmentType`, `from` / `to` (waybill date), `search`, sort                  |
+| GET    | `/waybills/:id`                  | `waybills.view`                         | Waybill with its order (progress), lines, revisions, recorded copies, status effect and reversal         |
+| POST   | `/waybills`                      | `waybills.manage`                       | Commit a container (`containerIds`) or bulk (`quantity`) waybill; optional `Idempotency-Key` header      |
+| POST   | `/waybills/:id/corrections`      | `waybills.correct`                      | Next revision of the details with `version` and `reason`; the allocation never changes                   |
+| GET    | `/waybills/:id/reversal-preview` | `waybills.reverse`                      | Status, shipped and remaining before / after, released containers, containers blocking a reopen          |
+| POST   | `/waybills/:id/reversal`         | `waybills.reverse`                      | Reverse with `version`, `reason` and the number typed as `confirmation`; cannot be undone                |
+| POST   | `/waybills/:id/outputs`          | `waybills.view`                         | Record a copy of `revision` (`purpose` PRINT or DOWNLOAD) and return the **PDF**; reprints need `reason` |
+| GET    | `/waybills/order-options`        | `waybills.view` or `waybills.manage`    | Up to 50 orders (`search`; `scope` open = Processing to Partially Shipped (default), or all)             |
+| GET    | `/waybills/order-options/:id`    | `waybills.view` or `waybills.manage`    | The allocation step: the order with its progress and its containers with the waybill carrying each       |
+| GET    | `/waybills/place-suggestions`    | `waybills.manage` or `waybills.correct` | Up to 20 checkpoints or final destinations used before (`field`, `search`)                               |
+
+`POST /waybills/:id/outputs` answers `application/pdf` (inline for PRINT, attachment for DOWNLOAD)
+with the copy number in `x-waybill-copy`; the first copy of a revision is its issue, every later
+copy is a reprint and answers 422 on `fields.reason` without a reason. Copies of a superseded
+revision or a reversed waybill are marked across the page. Over-allocation answers 422 on
+`fields.quantity` (bulk) or 409 on `fields.containerIds.N` (a container already on a waybill or not
+on the order). A repeated `POST /waybills` with the same `Idempotency-Key` and content returns the
+waybill already committed with `Idempotent-Replayed: true`. See ADR 0008 for the business rules.
+
+Orders also changed: `editable.shipmentTotals` (false once a committed waybill ships part of the
+order), `progress.shipped` from committed waybills, and `containers[].waybillNumber` / `waybillId`.
+An order update that changes the planned containers or the bulk quantity or unit of a shipped order,
+or a container on a committed waybill, answers 409 with the field named.
+
 ## Rules for new endpoints
 
 - Validate params, query and body with schemas from `@lcs/contracts` via `handle(...)`;
@@ -162,5 +190,5 @@ with other content answers 409. See ADR 0007 for the business rules.
 - Lists: `page` (default 1) and `pageSize` (default 25, max 100), allow-listed sort fields,
   inclusive start / exclusive end date filters.
 - Duplicate-sensitive posts (operations, waybills, ledger) accept an `Idempotency-Key` header
-  (introduced with the first such endpoint in Phase 5).
+  (introduced with the first such endpoint in Phase 5; waybills use it from Phase 6).
 - Use `DELETE` only for safe archive operations; posted financial and audit records have none.

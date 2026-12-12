@@ -187,7 +187,14 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
     orderNumber: true,
     customer: true,
     shipmentType: true,
+    shipmentTotals: true,
   };
+  // Containers on a committed waybill are shown, not edited (ADR 0008).
+  const waybillByContainer = new Map(
+    (base?.containers ?? []).flatMap((container) =>
+      container.waybillNumber ? [[container.id, container.waybillNumber] as const] : [],
+    ),
+  );
   const submitted = formState.isSubmitted;
   const exitHref = base ? `/orders/${base.id}` : '/orders';
 
@@ -559,22 +566,39 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
             {values.shipmentType === 'BULK' ? (
               <FormSection title="Bulk details">
                 <div className={styles.twoColumns}>
-                  <TextField
-                    form={form}
-                    name="bulkQuantity"
-                    label="Quantity"
-                    required
-                    inputMode="decimal"
-                  />
-                  <SelectField
-                    form={form}
-                    name="bulkQuantityUnit"
-                    label="Quantity unit"
-                    options={BULK_QUANTITY_UNITS.map((unit) => ({
-                      value: unit,
-                      label: BULK_QUANTITY_UNIT_LABELS[unit],
-                    }))}
-                  />
+                  {editable.shipmentTotals ? (
+                    <>
+                      <TextField
+                        form={form}
+                        name="bulkQuantity"
+                        label="Quantity"
+                        required
+                        inputMode="decimal"
+                      />
+                      <SelectField
+                        form={form}
+                        name="bulkQuantityUnit"
+                        label="Quantity unit"
+                        options={BULK_QUANTITY_UNITS.map((unit) => ({
+                          value: unit,
+                          label: BULK_QUANTITY_UNIT_LABELS[unit],
+                        }))}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <div className={styles.fixedUnit}>
+                        <span className="form-label">Quantity</span>
+                        <p>
+                          <LockIcon size={18} /> {values.bulkQuantity}
+                        </p>
+                      </div>
+                      <div className={styles.fixedUnit}>
+                        <span className="form-label">Quantity unit</span>
+                        <p>{BULK_QUANTITY_UNIT_LABELS[values.bulkQuantityUnit]}</p>
+                      </div>
+                    </>
+                  )}
                   <TextField
                     form={form}
                     name="bulkWeightTons"
@@ -589,7 +613,10 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
                   </div>
                 </div>
                 <p className={styles.mutedText}>
-                  <InfoIcon size={18} /> Quantity and weight must be positive.
+                  <InfoIcon size={18} />
+                  {editable.shipmentTotals
+                    ? 'Quantity and weight must be positive.'
+                    : `${SHIPMENT_TOTALS_LOCKED} The weight may still change.`}
                 </p>
               </FormSection>
             ) : (
@@ -601,6 +628,7 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
                       label="Planned 20 ft"
                       value={values.planned20ft}
                       error={errors.planned20ft?.message}
+                      locked={!editable.shipmentTotals}
                       onChange={(next) => {
                         setPlan('planned20ft', next);
                       }}
@@ -610,6 +638,7 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
                       label="Planned 40 ft"
                       value={values.planned40ft}
                       error={errors.planned40ft?.message}
+                      locked={!editable.shipmentTotals}
                       onChange={(next) => {
                         setPlan('planned40ft', next);
                       }}
@@ -619,6 +648,11 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
                       <strong>{plannedTotal}</strong>
                     </p>
                   </div>
+                  {editable.shipmentTotals ? null : (
+                    <p className={styles.mutedText}>
+                      <LockIcon size={18} /> {SHIPMENT_TOTALS_LOCKED}
+                    </p>
+                  )}
                 </FormSection>
                 <FormSection
                   title={`Container details (${String(filled)} of ${String(plannedTotal)})`}
@@ -639,6 +673,25 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
                       {rows.fields.map((row, index) => {
                         const rowErrors = errors.containers?.[index];
                         const prefix = `containers.${String(index)}` as const;
+                        const waybillNumber = row.containerId
+                          ? waybillByContainer.get(row.containerId)
+                          : undefined;
+                        if (waybillNumber) {
+                          return (
+                            <fieldset key={row.id} className={styles.containerRow}>
+                              <legend className={styles.containerLegend}>
+                                Container {index + 1}
+                                <span className={styles.newTag}>
+                                  <LockIcon size={14} /> {waybillNumber}
+                                </span>
+                              </legend>
+                              <LockedCell label="Container No." value={row.containerNumber} />
+                              <LockedCell label="Seal No." value={row.sealNumber} />
+                              <LockedCell label="Type" value={CONTAINER_SIZE_LABELS[row.size]} />
+                              <LockedCell label="Weight" value={`${row.weightKg} kg`} />
+                            </fieldset>
+                          );
+                        }
                         return (
                           <fieldset key={row.id} className={styles.containerRow}>
                             <legend className={styles.containerLegend}>
@@ -704,6 +757,13 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
                       })}
                     </div>
                   )}
+                  {waybillByContainer.size > 0 ? (
+                    <p className={styles.mutedText}>
+                      <LockIcon size={18} /> Greyed containers travel on committed waybills (
+                      {[...new Set(waybillByContainer.values())].join(', ')}) and cannot change or
+                      be removed.
+                    </p>
+                  ) : null}
                 </FormSection>
               </>
             )}
@@ -921,18 +981,36 @@ function SummaryItem({
   );
 }
 
+const SHIPMENT_TOTALS_LOCKED =
+  'Locked: a committed waybill ships part of this order. Reverse its waybills to change it.';
+
+/** A value of a container on a committed waybill: shown, never edited (ADR 0008). */
+function LockedCell({ label, value }: { readonly label: string; readonly value: string }) {
+  return (
+    <div className={styles.rowField}>
+      <span className={styles.rowLabel}>{label}</span>
+      <p className={`form-control ${styles.lockedValue}`} aria-readonly="true">
+        {value}
+      </p>
+    </div>
+  );
+}
+
 /** − n + control for a planned container count. */
 function Stepper({
   id,
   label,
   value,
   error,
+  locked = false,
   onChange,
 }: {
   readonly id: string;
   readonly label: string;
   readonly value: number;
   readonly error?: string;
+  /** Shipment totals locked by a committed waybill. */
+  readonly locked?: boolean;
   readonly onChange: (next: number) => void;
 }) {
   return (
@@ -944,7 +1022,7 @@ function Stepper({
         <button
           type="button"
           aria-label={`Fewer ${label.replace('Planned ', '')} containers`}
-          disabled={value <= 0}
+          disabled={locked || value <= 0}
           onClick={() => {
             onChange(value - 1);
           }}
@@ -956,6 +1034,7 @@ function Stepper({
           className="form-control"
           inputMode="numeric"
           value={String(value)}
+          readOnly={locked}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           onChange={(event) => {
@@ -966,7 +1045,7 @@ function Stepper({
         <button
           type="button"
           aria-label={`More ${label.replace('Planned ', '')} containers`}
-          disabled={value >= MAX_PLANNED_CONTAINERS}
+          disabled={locked || value >= MAX_PLANNED_CONTAINERS}
           onClick={() => {
             onChange(value + 1);
           }}

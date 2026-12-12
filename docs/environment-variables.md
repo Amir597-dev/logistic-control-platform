@@ -9,21 +9,21 @@ or logged.
 
 ### Application
 
-| Variable                        | Default                            | Secret | Notes                                                                                   |
-| ------------------------------- | ---------------------------------- | ------ | --------------------------------------------------------------------------------------- |
-| `NODE_ENV`                      | `development`                      | no     | Must be `production` when `APP_ENV` is staging or production                            |
-| `APP_ENV`                       | `development`                      | no     | `development`, `test`, `staging`, `production`                                          |
-| `APP_RELEASE`                   | `dev`                              | no     | Release identifier on logs and health responses                                         |
-| `LOG_LEVEL`                     | `info`                             | no     | `fatal` … `trace`, `silent`                                                             |
-| `HOST`, `PORT`                  | `0.0.0.0`, `4000`                  | no     |                                                                                         |
-| `WEB_ORIGINS`                   | required                           | no     | Comma-separated browser origins allowed to make state changes                           |
-| `CORS_ORIGINS`                  | empty                              | no     | Only for deployments that cannot use one origin                                         |
-| `TRUST_PROXY`                   | `loopback, linklocal, uniquelocal` | no     | Hop count or trusted subnets; `true` is rejected                                        |
-| `REQUEST_BODY_LIMIT_KB`         | `1024`                             | no     | JSON body limit                                                                         |
-| `ENABLED_MODULES`               | empty (`identity` is always on)    | no     | Comma-separated module ids visible to users; `master-data` turns on Phase 3 master data |
-| `API_DOCS_ENABLED`              | `false`                            | no     | Serves `/api/v1/openapi.json`; refused in production; requires sign-in in staging       |
-| `SHUTDOWN_TIMEOUT_SECONDS`      | `15`                               | no     |                                                                                         |
-| `HOUSEKEEPING_INTERVAL_MINUTES` | `60`                               | no     | Purges ended sessions (after 30 days) and stale login counters                          |
+| Variable                        | Default                            | Secret | Notes                                                                                                                |
+| ------------------------------- | ---------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                      | `development`                      | no     | Must be `production` when `APP_ENV` is staging or production                                                         |
+| `APP_ENV`                       | `development`                      | no     | `development`, `test`, `staging`, `production`                                                                       |
+| `APP_RELEASE`                   | `dev`                              | no     | Release identifier on logs and health responses                                                                      |
+| `LOG_LEVEL`                     | `info`                             | no     | `fatal` … `trace`, `silent`                                                                                          |
+| `HOST`, `PORT`                  | `0.0.0.0`, `4000`                  | no     |                                                                                                                      |
+| `WEB_ORIGINS`                   | required                           | no     | Comma-separated browser origins allowed to make state changes                                                        |
+| `CORS_ORIGINS`                  | empty                              | no     | Only for deployments that cannot use one origin                                                                      |
+| `TRUST_PROXY`                   | `loopback, linklocal, uniquelocal` | no     | Hop count or trusted subnets; `true` is rejected                                                                     |
+| `REQUEST_BODY_LIMIT_KB`         | `1024`                             | no     | JSON body limit                                                                                                      |
+| `ENABLED_MODULES`               | empty (`identity` is always on)    | no     | Comma-separated module ids visible to users: `master-data` (Phase 3), `orders` (4), `operations` (5), `waybills` (6) |
+| `API_DOCS_ENABLED`              | `false`                            | no     | Serves `/api/v1/openapi.json`; refused in production; requires sign-in in staging                                    |
+| `SHUTDOWN_TIMEOUT_SECONDS`      | `15`                               | no     |                                                                                                                      |
+| `HOUSEKEEPING_INTERVAL_MINUTES` | `60`                               | no     | Purges ended sessions (after 30 days) and stale login counters                                                       |
 
 ### Database
 

@@ -117,8 +117,8 @@ describe('automatic order charges (OPS 06)', () => {
   });
 });
 
-describe('order state machine (spec 5.1, ORD 08)', () => {
-  it('allows exactly the transitions of the specification', () => {
+describe('order state machine (spec 5.1, ORD 08; ADR 0008)', () => {
+  it('allows exactly the transitions of the specification and the waybill rules', () => {
     const allowed = ORDER_STATUSES.flatMap((from) =>
       ORDER_STATUSES.filter((to) => canTransition(from, to)).map((to) => `${from}>${to}`),
     );
@@ -126,9 +126,16 @@ describe('order state machine (spec 5.1, ORD 08)', () => {
       [
         'PENDING>PROCESSING',
         'PROCESSING>GOODS_IN_FREEZONE',
+        // Waybills ship orders from Processing on (ADR 0008).
+        'PROCESSING>PARTIALLY_SHIPPED',
+        'PROCESSING>COMPLETED',
         'GOODS_IN_FREEZONE>PARTIALLY_SHIPPED',
         'GOODS_IN_FREEZONE>COMPLETED',
         'PARTIALLY_SHIPPED>COMPLETED',
+        // A reversal returns the order to what its remaining waybills call for.
+        'PARTIALLY_SHIPPED>PROCESSING',
+        'PARTIALLY_SHIPPED>GOODS_IN_FREEZONE',
+        'COMPLETED>PARTIALLY_SHIPPED',
         'COMPLETED>PROCESSING',
         'COMPLETED>GOODS_IN_FREEZONE',
       ].sort(),
@@ -136,37 +143,53 @@ describe('order state machine (spec 5.1, ORD 08)', () => {
     expect(Object.keys(ORDER_STATUS_TRANSITIONS).sort()).toEqual([...ORDER_STATUSES].sort());
   });
 
-  it('never skips a step or goes backwards outside a reopen', () => {
+  it('never skips the first operation or returns to Pending', () => {
     expect(canTransition('PENDING', 'COMPLETED')).toBe(false);
     expect(canTransition('PENDING', 'GOODS_IN_FREEZONE')).toBe(false);
-    expect(canTransition('PARTIALLY_SHIPPED', 'PROCESSING')).toBe(false);
-    expect(canTransition('PROCESSING', 'PENDING')).toBe(false);
+    expect(canTransition('PENDING', 'PARTIALLY_SHIPPED')).toBe(false);
+    expect(canTransition('GOODS_IN_FREEZONE', 'PROCESSING')).toBe(false);
+    for (const status of ORDER_STATUSES) expect(canTransition(status, 'PENDING')).toBe(false);
   });
 });
 
-describe('what an update may change (ADR 0006)', () => {
+describe('what an update may change (ADR 0006, ADR 0008)', () => {
   it('lets a Pending order change everything', () => {
-    expect(orderEditRules('PENDING')).toEqual({
+    expect(orderEditRules('PENDING', false)).toEqual({
       order: true,
       orderNumber: true,
       customer: true,
       shipmentType: true,
+      shipmentTotals: true,
     });
   });
 
   it('keeps the order number, customer and shipment type once operations exist', () => {
-    for (const status of ['PROCESSING', 'GOODS_IN_FREEZONE', 'PARTIALLY_SHIPPED'] as const) {
-      expect(orderEditRules(status)).toEqual({
+    for (const status of ['PROCESSING', 'GOODS_IN_FREEZONE'] as const) {
+      expect(orderEditRules(status, false)).toEqual({
         order: true,
         orderNumber: false,
         customer: false,
         shipmentType: false,
+        shipmentTotals: true,
       });
     }
   });
 
+  it('locks the shipment totals once a committed waybill ships part of the order', () => {
+    expect(orderEditRules('PARTIALLY_SHIPPED', true)).toEqual({
+      order: true,
+      orderNumber: false,
+      customer: false,
+      shipmentType: false,
+      shipmentTotals: false,
+    });
+  });
+
   it('locks a Completed order (ORD 10)', () => {
-    expect(orderEditRules('COMPLETED').order).toBe(false);
+    expect(orderEditRules('COMPLETED', true)).toMatchObject({
+      order: false,
+      shipmentTotals: false,
+    });
   });
 });
 

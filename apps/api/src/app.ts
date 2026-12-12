@@ -23,6 +23,7 @@ import {
 import { createMasterDataRouter } from './modules/master-data/index.js';
 import { createOperationsRouter } from './modules/operations/index.js';
 import { createOrdersRouter } from './modules/orders/index.js';
+import { createWaybillsRouter } from './modules/waybills/index.js';
 import { buildOpenApiDocument } from './openapi/document.js';
 import { requireModule } from './platform/modules.js';
 
@@ -121,6 +122,11 @@ export function createApp(container: Container): Express {
       maxUploadBytes: config.storage.maxUploadBytes,
       uploadRateLimiter: uploadRateLimiter(config.rateLimit),
     }),
+  );
+  app.use(
+    `${API_PREFIX}/waybills`,
+    requireModule(config.modules.enabled, 'waybills'),
+    createWaybillsRouter({ waybills: container.waybills, lookups: container.waybillLookups }),
   );
 
   if (config.apiDocsEnabled) {

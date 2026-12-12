@@ -9,11 +9,14 @@ import {
   createDepartmentWith,
   createTestContext,
   createUser,
+  shipWholeOrder,
+  type TestUser,
   WITH_ORDERS,
 } from './helpers.js';
 
 const { app, container } = createTestContext(WITH_ORDERS);
 let admin: ApiClient;
+let adminUser: TestUser;
 let today: string;
 
 /**
@@ -44,6 +47,7 @@ interface ContainerDto {
   size: 'FT20' | 'FT40';
   weightKg: string;
   waybillNumber: string | null;
+  waybillId: string | null;
 }
 interface OrderDto {
   id: string;
@@ -171,13 +175,15 @@ function updateBody(order: OrderDto, overrides: Record<string, unknown> = {}) {
       : {
           shipmentType: 'CONTAINER',
           containerPlan: order.containerPlan,
-          containers: order.containers.map(({ waybillNumber: _waybill, ...rest }) => rest),
+          containers: order.containers.map(
+            ({ waybillNumber: _waybill, waybillId: _waybillId, ...rest }) => rest,
+          ),
         };
   return { ...base, ...shipment, ...overrides };
 }
 
 /**
- * Moves an order along the state machine as Phases 5 and 6 will. The
+ * Moves an order along the state machine as a posted operation does. The
  * orders_check_write trigger accepts only the transitions of spec 5.1.
  */
 async function advance(orderId: string, statuses: readonly string[]): Promise<void> {
@@ -188,13 +194,16 @@ async function advance(orderId: string, statuses: readonly string[]): Promise<vo
     });
   }
 }
-const TO_COMPLETED = ['PROCESSING', 'GOODS_IN_FREEZONE', 'COMPLETED'] as const;
+
+/** Completes an order with one waybill of everything (Phase 6). */
+const complete = (orderId: string) => shipWholeOrder(container, orderId, adminUser);
 
 const linesByKind = (order: OrderDto) =>
   Object.fromEntries(order.charges.lines.map((line) => [line.kind, line]));
 
 beforeAll(async () => {
-  admin = await apiAs(app, await createUser(container));
+  adminUser = await createUser(container);
+  admin = await apiAs(app, adminUser);
   today = businessToday(container.clock);
   customerId = (await createCustomer()).id;
   agentId = (await createAgent()).id;
@@ -282,6 +291,7 @@ describe('creating orders (ORD 01-05, OPS 06)', () => {
       orderNumber: true,
       customer: true,
       shipmentType: true,
+      shipmentTotals: true,
     });
 
     const event = await container.prisma.auditEvent.findFirst({
@@ -440,6 +450,7 @@ describe('creating orders (ORD 01-05, OPS 06)', () => {
     const number = uniqueContainer();
     const first = await create(
       containerOrder({
+        containerPlan: { planned20ft: 1, planned40ft: 0 },
         containers: [{ containerNumber: number, sealNumber: 'S1', size: 'FT20', weightKg: '1000' }],
       }),
     );
@@ -463,7 +474,7 @@ describe('creating orders (ORD 01-05, OPS 06)', () => {
       `Already on open order ${first.orderNumber}`,
     );
 
-    await advance(first.id, TO_COMPLETED);
+    await complete(first.id);
     const reused = await create(
       containerOrder({
         containers: [{ containerNumber: number, sealNumber: 'S9', size: 'FT20', weightKg: '1000' }],
@@ -612,7 +623,9 @@ describe('updating orders (ORD 08-10)', () => {
 
   it('adds, changes, swaps and removes containers, keeping removed ones as history', async () => {
     const order = await create(containerOrder());
-    const [first, second] = order.containers.map(({ waybillNumber: _waybill, ...rest }) => rest);
+    const [first, second] = order.containers.map(
+      ({ waybillNumber: _waybill, waybillId: _waybillId, ...rest }) => rest,
+    );
     if (!first || !second) throw new Error('expected two containers');
     const added = uniqueContainer();
     const body = updateBody(order, {
@@ -644,7 +657,7 @@ describe('updating orders (ORD 08-10)', () => {
             updateBody(updated, {
               containers: updated.containers
                 .slice(0, 1)
-                .map(({ waybillNumber: _w, ...rest }) => rest),
+                .map(({ waybillNumber: _w, waybillId: _id, ...rest }) => rest),
             }),
           )
           .expect(200)
@@ -666,7 +679,12 @@ describe('updating orders (ORD 08-10)', () => {
         `/api/v1/orders/${order.id}`,
         updateBody(order, {
           containers: [
-            { ...foreign, waybillNumber: undefined, containerNumber: uniqueContainer() },
+            {
+              ...foreign,
+              waybillNumber: undefined,
+              waybillId: undefined,
+              containerNumber: uniqueContainer(),
+            },
           ],
         }),
       )
@@ -722,6 +740,8 @@ describe('updating orders (ORD 08-10)', () => {
       orderNumber: false,
       customer: false,
       shipmentType: false,
+      // Nothing has shipped yet (ADR 0008).
+      shipmentTotals: true,
     });
     const otherCustomer = await createCustomer();
     const refused = await admin
@@ -754,10 +774,13 @@ describe('updating orders (ORD 08-10)', () => {
 
   it('locks a Completed order (ORD 10)', async () => {
     const order = await create(bulkOrder());
-    await advance(order.id, TO_COMPLETED);
+    await complete(order.id);
     const completed = await read(order.id);
     expect(completed.editable.order).toBe(false);
-    expect(completed.statusHistory.map((entry) => entry.toStatus)).toEqual(['PENDING']);
+    expect(completed.statusHistory.map((entry) => entry.toStatus)).toEqual([
+      'PENDING',
+      'COMPLETED',
+    ]);
     const response = await admin
       .put(`/api/v1/orders/${order.id}`, updateBody(completed, { remarks: 'Late note' }))
       .expect(409);
@@ -859,7 +882,7 @@ describe('archiving customers and agents with open orders (ADR 0006)', () => {
       }),
     ).rejects.toThrow();
 
-    await advance(order.id, TO_COMPLETED);
+    await complete(order.id);
     await admin
       .post(`/api/v1/customers/${customer.id}/archive`, { version: customer.version })
       .expect(200);
