@@ -7,6 +7,7 @@ import { type SubmitEvent, useId, useRef, useState } from 'react';
 
 import styles from '../../components/auth/auth.module.css';
 import { PasswordField } from '../../components/auth/password-field';
+import { useHydrated } from '../../components/auth/use-hydrated';
 import { UserIcon } from '../../components/icons';
 import { apiRequest, setCsrfToken } from '../../lib/api/client';
 import { ApiError } from '../../lib/api/errors';
@@ -33,6 +34,7 @@ const REQUIRED_MESSAGES = {
  */
 export function LoginForm({ nextPath, notice }: LoginFormProps) {
   const router = useRouter();
+  const hydrated = useHydrated();
   const ids = { username: useId(), alert: useId() };
   const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -61,6 +63,14 @@ export function LoginForm({ nextPath, notice }: LoginFormProps) {
     event.preventDefault();
     if (login.isPending) return;
 
+    // Read what the inputs actually show. A password manager can fill them
+    // before React hydrates, without firing change events, so the state may
+    // still be empty; syncing it here also stops the re-render clearing them.
+    const username = usernameRef.current?.value ?? '';
+    const password = passwordRef.current?.value ?? '';
+    setUsername(username);
+    setPassword(password);
+
     const parsed = LoginRequestSchema.safeParse({ username, password });
     if (!parsed.success) {
       const errors: FieldErrors = {};
@@ -85,7 +95,15 @@ export function LoginForm({ nextPath, notice }: LoginFormProps) {
   const isSubmitting = login.isPending || login.isSuccess;
 
   return (
-    <form className={styles.form} onSubmit={onSubmit} noValidate aria-describedby={ids.alert}>
+    // method="post": if the browser ever submits the form natively, the
+    // credentials go in the request body, never in the URL.
+    <form
+      method="post"
+      className={styles.form}
+      onSubmit={onSubmit}
+      noValidate
+      aria-describedby={ids.alert}
+    >
       <div id={ids.alert} role="alert" aria-live="assertive" className={styles.alertSlot}>
         {formError ? (
           <p className={styles.alertError}>{formError}</p>
@@ -146,7 +164,7 @@ export function LoginForm({ nextPath, notice }: LoginFormProps) {
       <button
         type="submit"
         className={`button button-primary ${styles.submit}`}
-        disabled={isSubmitting}
+        disabled={!hydrated || isSubmitting}
         aria-busy={isSubmitting}
       >
         {isSubmitting ? 'Signing in…' : 'Sign in'}

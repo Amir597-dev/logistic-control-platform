@@ -7,6 +7,7 @@ import { type SubmitEvent, useEffect, useId, useRef, useState } from 'react';
 
 import styles from '../../components/auth/auth.module.css';
 import { PasswordField } from '../../components/auth/password-field';
+import { useHydrated } from '../../components/auth/use-hydrated';
 import { apiRequest, setCsrfToken } from '../../lib/api/client';
 import { ApiError } from '../../lib/api/errors';
 import { signOut } from '../../lib/session/sign-out';
@@ -34,6 +35,7 @@ const NEW_PASSWORD_HINT = `At least ${PASSWORD_POLICY.minLength} characters. A p
  */
 export function ChangePasswordForm({ csrfToken, username, required }: ChangePasswordFormProps) {
   const router = useRouter();
+  const hydrated = useHydrated();
   const alertId = useId();
   const refs = {
     currentPassword: useRef<HTMLInputElement>(null),
@@ -83,6 +85,15 @@ export function ChangePasswordForm({ csrfToken, username, required }: ChangePass
     event.preventDefault();
     if (change.isPending) return;
 
+    // Read what the inputs actually show: a password manager can fill them
+    // before React hydrates without firing change events (see LoginForm).
+    const values = {
+      currentPassword: refs.currentPassword.current?.value ?? '',
+      newPassword: refs.newPassword.current?.value ?? '',
+      confirmPassword: refs.confirmPassword.current?.value ?? '',
+    };
+    setValues(values);
+
     const errors = validate(values, username);
     setFieldErrors(errors);
     const firstInvalid = (['currentPassword', 'newPassword', 'confirmPassword'] as const).find(
@@ -110,7 +121,14 @@ export function ChangePasswordForm({ csrfToken, username, required }: ChangePass
   const busy = change.isPending || change.isSuccess || signingOut;
 
   return (
-    <form className={styles.form} onSubmit={onSubmit} noValidate aria-describedby={alertId}>
+    // method="post": a native submission never puts passwords in the URL.
+    <form
+      method="post"
+      className={styles.form}
+      onSubmit={onSubmit}
+      noValidate
+      aria-describedby={alertId}
+    >
       <div id={alertId} role="alert" aria-live="assertive" className={styles.alertSlot}>
         {formError ? <p className={styles.alertError}>{formError}</p> : null}
       </div>
@@ -154,7 +172,7 @@ export function ChangePasswordForm({ csrfToken, username, required }: ChangePass
       <button
         type="submit"
         className={`button button-primary ${styles.submit}`}
-        disabled={busy}
+        disabled={!hydrated || busy}
         aria-busy={change.isPending || change.isSuccess}
       >
         {change.isPending || change.isSuccess ? 'Saving…' : 'Save new password'}
