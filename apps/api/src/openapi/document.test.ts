@@ -99,4 +99,25 @@ describe('buildOpenApiDocument', () => {
     expect(serialized).toContain('Requires `customers.manage`.');
     expect(serialized).not.toContain('$schema');
   });
+
+  it('documents the Phase 7 finance endpoints only when the finance module is on', () => {
+    const without = paths(build(['identity', 'master-data', 'orders', 'operations']));
+    expect(without).not.toContain('/finance/ledger');
+    const withFinance = paths(
+      build(['identity', 'master-data', 'orders', 'operations', 'finance']),
+    );
+    expect(withFinance).toEqual(
+      expect.arrayContaining([
+        '/finance/ledger',
+        '/finance/ledger/{id}/reversal',
+        '/finance/deposits',
+        '/finance/expenses',
+        '/finance/accounts/{accountType}/{id}',
+        '/invoices',
+        '/invoices/{id}/payments',
+        '/invoices/{id}/cancellation',
+        '/invoices/{id}/pdf',
+      ]),
+    );
+  });
 });

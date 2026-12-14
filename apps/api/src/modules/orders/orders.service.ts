@@ -25,6 +25,7 @@ import { type DbClient, Prisma, type PrismaClient } from '../../lib/prisma.js';
 import { type AuditService, diffFields } from '../audit/index.js';
 import { assertNotInFuture, pageWindow } from '../master-data/index.js';
 import type { OrderChargeCalculator } from './charge-calculator.js';
+import type { OrderChargeLedger } from './charge-ledger.js';
 import type { ChargeBasis, ChargeLine } from './order-charges.js';
 import {
   type ContainerRow,
@@ -44,6 +45,8 @@ interface OrderServiceDeps {
   readonly charges: OrderChargeCalculator;
   /** Shipped totals and container waybills, from the waybills module (Phase 6). */
   readonly shipments: ShipmentReader;
+  /** Posts the charge lines in force to the customer's ledger (Phase 7, ADR 0009). */
+  readonly ledger: OrderChargeLedger;
 }
 
 /** What an audit entry records about an order. */
@@ -198,6 +201,7 @@ export class OrderService {
         await tx.orderCharge.createMany({
           data: calculation.lines.map((line) => chargeColumns(order.id, line, context.actor.id)),
         });
+        await this.deps.ledger.syncOrderCharges(tx, order.id, context);
 
         await audit.record(
           {
@@ -334,6 +338,8 @@ export class OrderService {
           );
         }
         await this.recalculateCharges(tx, updated, context);
+        // Also after a customer change with unchanged charges: the lines move to the new customer.
+        await this.deps.ledger.syncOrderCharges(tx, id, context);
       }),
     );
     return this.get(id);

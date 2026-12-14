@@ -80,7 +80,9 @@ function readMultipart(
           fieldSize: MAX_FIELD_BYTES,
           fields: textFields.size,
           files: fileFields.size,
-          parts: textFields.size + fileFields.size,
+          // busboy reports partsLimit when the count *reaches* the limit, so one
+          // more is allowed here: only a part beyond the expected ones fails.
+          parts: textFields.size + fileFields.size + 1,
           fileSize: options.maxFileBytes,
         },
       });

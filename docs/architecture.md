@@ -44,13 +44,14 @@ same as in production.
 | orders      | Orders, containers, automatic order charges, status history and the state machine              | 4     |
 | operations  | Operations, File Number allocation, versions and corrections, operation documents              | 5     |
 | waybills    | Waybills, number allocation, allocation lines, revisions, recorded PDF copies, reversals       | 6     |
-| …           | finance, reporting                                                                             | 7–8   |
+| finance     | Ledger, balances, deposits, expenses, reversals, ledger documents, invoices and payments       | 7     |
+| …           | reporting                                                                                      | 8     |
 
 `master-data` depends on `identity` (department checks, keeping a user's department in step with
 its employee). `identity` needs employee data for the New User form but must not import
 `master-data`, so it declares an `EmployeeDirectory` port that `master-data` implements
 (`PrismaEmployeeDirectory`), wired in `container.ts`. Customer and employee balances come through
-a `BalanceReader` port that returns zero until the ledger exists (Phase 7).
+a `BalanceReader` port that `finance` implements (`PrismaBalanceReader`, summed from the ledger).
 `orders` depends on `master-data` (charge rates, shared helpers). Master data must refuse to
 archive a customer or agent with open orders without reading the orders tables, so it declares an
 `OpenOrderReader` port that `orders` implements (`PrismaOpenOrderReader`), wired in `container.ts`.
@@ -68,6 +69,13 @@ rendered on request from the stored revision with `pdfkit` (Code 128 barcode in
 `modules/waybills/code128.ts`); nothing is written to the document store. Duplicate-sensitive requests use the
 `IdempotencyStore` in `src/platform`, and multipart bodies are read by `src/http/multipart.ts`
 (busboy, size-limited, in memory).
+`finance` depends on `master-data` (exchange rates). Order charges and operations must post to
+the ledger in their own transaction without importing finance, so `orders` declares an
+`OrderChargeLedger` port and `operations` an `OperationLedger` port; `finance` implements both
+(`LedgerPostingService`), wired in `container.ts`. Every ledger row is written by `LedgerWriter`
+(number allocation and audit event in the caller's transaction). Ledger attachments go to the
+private store under `finance-documents/` through `LedgerAttachmentStore` (stored before the
+transaction, removed if it fails). Invoice PDFs are rendered on request with `pdfkit`.
 
 Rules, enforced by `pnpm check:architecture` in CI:
 

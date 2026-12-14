@@ -82,6 +82,22 @@ export const WAYBILL_TABS: readonly SectionTab[] = [
   },
 ];
 
+/**
+ * Finance (Phase 7; client "Deposit" menu, "Customer / Employee Expense" and
+ * "Invoicing and Payment"): the ledger, internal invoices and the exchange-rate
+ * history the ledger converts with. The header actions are page buttons.
+ */
+export const FINANCE_TABS: readonly SectionTab[] = [
+  { label: 'Ledger', href: '/finance/ledger', anyOf: ['finance.view'], module: 'finance' },
+  { label: 'Invoices', href: '/finance/invoices', anyOf: ['invoices.view'], module: 'finance' },
+  {
+    label: 'Exchange rate history',
+    href: '/finance/exchange-rates',
+    anyOf: ['exchange-rates.view'],
+    module: 'finance',
+  },
+];
+
 /** Master data (client "New" menu). */
 export const MASTER_DATA_TABS: readonly SectionTab[] = [
   {

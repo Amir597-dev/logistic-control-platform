@@ -181,6 +181,35 @@ order), `progress.shipped` from committed waybills, and `containers[].waybillNum
 An order update that changes the planned containers or the bulk quantity or unit of a shipped order,
 or a container on a committed waybill, answers 409 with the field named.
 
+## Phase 7 endpoints (`ENABLED_MODULES` must include `finance`; otherwise 404)
+
+| Method | Path                                    | Permission                                          | Purpose                                                                                                  |
+| ------ | --------------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| GET    | `/finance/overview`                     | `finance.view`                                      | Customer and employee balance totals, posted this month                                                  |
+| GET    | `/finance/ledger`                       | `finance.view`                                      | List; `accountType`, `customerId`, `employeeId`, `orderId`, `kind`, `currency`, `status`, `from` / `to`  |
+| GET    | `/finance/ledger/:id`                   | `finance.view`                                      | Entry with rate snapshot, balance before / after, links, reversal and whether it may be reversed         |
+| GET    | `/finance/ledger/:id/document/content`  | `finance.view`                                      | The entry's attachment (`disposition` inline or attachment)                                              |
+| POST   | `/finance/deposits`                     | `finance.post`                                      | Multipart: `deposit` JSON + optional `attachment` (PDF/JPEG/PNG); `Idempotency-Key`                      |
+| POST   | `/finance/expenses`                     | `finance.post`                                      | Multipart: `expense` JSON + required PDF `attachment`; `Idempotency-Key`                                 |
+| POST   | `/finance/ledger/:id/reversal`          | `finance.reverse`                                   | Multipart: `reversal` JSON (reason, explanation, date, number typed as `confirmation`) + optional file   |
+| GET    | `/finance/accounts`                     | `finance.view`, `finance.post` or `invoices.manage` | Up to 20 active customers or employees (`accountType`, `search`) with balances                           |
+| GET    | `/finance/accounts/:accountType/:id`    | `finance.view`, `finance.post` or `invoices.manage` | One account with its balance                                                                             |
+| GET    | `/finance/conversion`                   | `finance.post` or `invoices.pay`                    | Rate in force on `date` for `currency` and the USD value of `amount`                                     |
+| GET    | `/finance/expense-type-options`         | `finance.post`                                      | Active expense types                                                                                     |
+| GET    | `/finance/order-options[/:id]`          | `finance.post` or `invoices.manage`                 | Orders (optionally of `customerId`) for expenses and invoices                                            |
+| GET    | `/finance/order-options/:id/operations` | `finance.post`                                      | The operations of an order                                                                               |
+| GET    | `/invoices/overview`                    | `invoices.view`                                     | Issued, outstanding, paid this month                                                                     |
+| GET    | `/invoices`, `/invoices/:id`            | `invoices.view`                                     | List (`status`, `customerId`, `orderId`, dates, search) and detail with lines, cost summary and payments |
+| GET    | `/invoices/draft`                       | `invoices.manage`                                   | Lines suggested from `orderId` (charges in force, operations) and the order's invoices not cancelled     |
+| POST   | `/invoices`                             | `invoices.manage`                                   | Issue (no drafts); USD lines; `Idempotency-Key`                                                          |
+| POST   | `/invoices/:id/cancellation`            | `invoices.manage`                                   | Cancel with `version`, `reason` and the number typed as `confirmation`; only without posted payments     |
+| POST   | `/invoices/:id/payments`                | `invoices.pay`                                      | Multipart: `payment` JSON + optional receipt; credits the customer; `Idempotency-Key`                    |
+| GET    | `/invoices/:id/pdf`                     | `invoices.view`                                     | The invoice as a **PDF** (rendered on request; audited)                                                  |
+
+Ledger entries have no update or delete route. Order charges and operations post automatically
+(their reversal answers 409 with the source to correct). A second reversal of the same entry
+answers 409. A missing rate on the date answers 422 on the date field. See ADR 0009 for the rules.
+
 ## Rules for new endpoints
 
 - Validate params, query and body with schemas from `@lcs/contracts` via `handle(...)`;
@@ -189,6 +218,6 @@ or a container on a committed waybill, answers 409 with the field named.
 - Mutable resources accept the expected `version` and return 409 when stale.
 - Lists: `page` (default 1) and `pageSize` (default 25, max 100), allow-listed sort fields,
   inclusive start / exclusive end date filters.
-- Duplicate-sensitive posts (operations, waybills, ledger) accept an `Idempotency-Key` header
-  (introduced with the first such endpoint in Phase 5; waybills use it from Phase 6).
+- Duplicate-sensitive posts (operations, waybills, ledger, invoices, payments) accept an
+  `Idempotency-Key` header (introduced in Phase 5; waybills from Phase 6, finance from Phase 7).
 - Use `DELETE` only for safe archive operations; posted financial and audit records have none.

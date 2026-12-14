@@ -7,6 +7,9 @@
 //            documents and idempotency keys.
 //   Phase 6: waybills, their counter, revisions, allocation lines and
 //            recorded PDF copies.
+//   Phase 7: the ledger (deposits, expenses, automatic order-charge and
+//            operation postings, payments and reversals), its documents,
+//            internal invoices, invoice lines, payments and number counters.
 //
 // Conventions (docs/database.md):
 //   * Tables and columns are snake_case; Prisma models are PascalCase/camelCase.
@@ -138,6 +141,11 @@ model User {
   reversedWaybills             Waybill[]              @relation("WaybillReversedBy")
   waybillRevisions             WaybillRevision[]
   waybillOutputs               WaybillOutput[]
+  postedLedgerTransactions     LedgerTransaction[]
+  uploadedLedgerDocuments      LedgerDocument[]
+  createdInvoices              Invoice[]              @relation("InvoiceCreatedBy")
+  cancelledInvoices            Invoice[]              @relation("InvoiceCancelledBy")
+  recordedInvoicePayments      InvoicePayment[]
 
   @@index([departmentId])
   @@map("users")
@@ -211,9 +219,11 @@ model Customer {
   updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   version          Int       @default(1)
 
-  orders      Order[]
-  operations  Operation[]
-  fileCounter OperationFileCounter?
+  orders             Order[]
+  operations         Operation[]
+  fileCounter        OperationFileCounter?
+  ledgerTransactions LedgerTransaction[]
+  invoices           Invoice[]
 
   @@index([archivedAt, code])
   @@map("customers")
@@ -236,9 +246,10 @@ model Employee {
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   version        Int       @default(1)
 
-  department     Department  @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  user           User?
-  paidOperations Operation[]
+  department         Department          @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  user               User?
+  paidOperations     Operation[]
+  ledgerTransactions LedgerTransaction[]
 
   @@index([departmentId])
   @@index([archivedAt, code])
@@ -278,7 +289,8 @@ model ExpenseType {
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   version         Int       @default(1)
 
-  operations Operation[]
+  operations         Operation[]
+  ledgerTransactions LedgerTransaction[]
 
   @@map("expense_types")
 }
@@ -296,8 +308,9 @@ model ExchangeRate {
   recordedByUserId String   @map("recorded_by_user_id") @db.Uuid
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  recordedBy User        @relation(fields: [recordedByUserId], references: [id], onDelete: Restrict)
-  operations Operation[]
+  recordedBy         User                @relation(fields: [recordedByUserId], references: [id], onDelete: Restrict)
+  operations         Operation[]
+  ledgerTransactions LedgerTransaction[]
 
   @@index([currency, effectiveDate, createdAt])
   @@map("exchange_rates")
@@ -406,16 +419,18 @@ model Order {
   updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
   version          Int               @default(1)
 
-  customer      Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  agent         Agent               @relation(fields: [agentId], references: [id], onDelete: Restrict)
-  createdBy     User                @relation("OrderCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  updatedBy     User                @relation("OrderUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: Restrict)
-  containers    OrderContainer[]
-  charges       OrderCharge[]
-  statusChanges OrderStatusChange[]
-  operations    Operation[]
-  waybills      Waybill[]
-  waybillLines  WaybillLine[]
+  customer           Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  agent              Agent               @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  createdBy          User                @relation("OrderCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedBy          User                @relation("OrderUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: Restrict)
+  containers         OrderContainer[]
+  charges            OrderCharge[]
+  statusChanges      OrderStatusChange[]
+  operations         Operation[]
+  waybills           Waybill[]
+  waybillLines       WaybillLine[]
+  ledgerTransactions LedgerTransaction[]
+  invoices           Invoice[]
 
   @@index([status, orderDate])
   @@index([orderDate])
@@ -470,10 +485,12 @@ model OrderCharge {
   supersededAt       DateTime?       @map("superseded_at") @db.Timestamptz(3)
   supersededByUserId String?         @map("superseded_by_user_id") @db.Uuid
 
-  order        Order           @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  rate         OrderChargeRate @relation(fields: [orderChargeRateId], references: [id], onDelete: Restrict)
-  createdBy    User            @relation("OrderChargeCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  supersededBy User?           @relation("OrderChargeSupersededBy", fields: [supersededByUserId], references: [id], onDelete: Restrict)
+  order              Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  rate               OrderChargeRate     @relation(fields: [orderChargeRateId], references: [id], onDelete: Restrict)
+  createdBy          User                @relation("OrderChargeCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  supersededBy       User?               @relation("OrderChargeSupersededBy", fields: [supersededByUserId], references: [id], onDelete: Restrict)
+  ledgerTransactions LedgerTransaction[]
+  invoiceLines       InvoiceLine[]
 
   @@index([orderId, supersededAt])
   @@map("order_charges")
@@ -566,15 +583,17 @@ model Operation {
   /// The current operation version: 1 as posted, plus one per correction.
   version           Int           @default(1)
 
-  customer     Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  order        Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  expenseType  ExpenseType         @relation(fields: [expenseTypeId], references: [id], onDelete: Restrict)
-  paidBy       Employee            @relation(fields: [paidByEmployeeId], references: [id], onDelete: Restrict)
-  exchangeRate ExchangeRate        @relation(fields: [exchangeRateId], references: [id], onDelete: Restrict)
-  createdBy    User                @relation("OperationCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  updatedBy    User                @relation("OperationUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: Restrict)
-  versions     OperationVersion[]
-  documents    OperationDocument[]
+  customer           Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  order              Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  expenseType        ExpenseType         @relation(fields: [expenseTypeId], references: [id], onDelete: Restrict)
+  paidBy             Employee            @relation(fields: [paidByEmployeeId], references: [id], onDelete: Restrict)
+  exchangeRate       ExchangeRate        @relation(fields: [exchangeRateId], references: [id], onDelete: Restrict)
+  createdBy          User                @relation("OperationCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedBy          User                @relation("OperationUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: Restrict)
+  versions           OperationVersion[]
+  documents          OperationDocument[]
+  ledgerTransactions LedgerTransaction[]
+  invoiceLines       InvoiceLine[]
 
   @@unique([customerId, fileSequence])
   @@index([orderId, operationDate])
@@ -887,4 +906,262 @@ model AuditEvent {
   @@index([action, occurredAt])
   @@index([occurredAt])
   @@map("audit_events")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 7 - Financial workflows (ADR 0009)
+// ---------------------------------------------------------------------------
+
+/// Whose balance a ledger entry changes.
+enum LedgerAccountType {
+  CUSTOMER
+  EMPLOYEE
+
+  @@map("ledger_account_type")
+}
+
+/// What a ledger entry records (spec FIN 01). Deposits, expenses and invoice
+/// payments are entered on the finance screens; order charges and operation
+/// expenses and adjustments are posted automatically by their source (ADR
+/// 0009); a reversal cancels one earlier entry.
+enum LedgerEntryKind {
+  DEPOSIT
+  EXPENSE
+  ORDER_CHARGE
+  OPERATION_EXPENSE
+  OPERATION_ADJUSTMENT
+  INVOICE_PAYMENT
+  REVERSAL
+
+  @@map("ledger_entry_kind")
+}
+
+/// A credit increases the account's balance, a debit decreases it.
+enum LedgerDirection {
+  CREDIT
+  DEBIT
+
+  @@map("ledger_direction")
+}
+
+/// Client "Type of Payment" / "Deposit Type".
+enum PaymentMethod {
+  CASH
+  BANK
+
+  @@map("payment_method")
+}
+
+/// Whether a manual expense belongs to an order (client reports group by order).
+enum ExpenseScope {
+  ORDER
+  OTHER
+
+  @@map("expense_scope")
+}
+
+/// Why an entry was reversed. SOURCE_CORRECTED is used only by automatic
+/// reversals (an order charge superseded or moved to another customer).
+enum ReversalReason {
+  WRONG_ACCOUNT
+  WRONG_AMOUNT
+  WRONG_CURRENCY_OR_RATE
+  WRONG_DATE
+  DUPLICATE
+  OTHER
+  SOURCE_CORRECTED
+
+  @@map("reversal_reason")
+}
+
+/// Number counters of the finance module: one locked row per series
+/// (LEDGER: FTX-, INVOICE: INV-, PAYMENT: PMT-), so numbers are never
+/// skipped or reused.
+model FinanceCounter {
+  series       String   @id
+  lastSequence Int      @map("last_sequence")
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("finance_counters")
+}
+
+/// One posted ledger transaction (spec FIN 01-11, section 5.4; ADR 0009).
+/// Append-only: never updated or deleted. The amount is kept in its original
+/// currency with the rate snapshot (units per 1 USD) and the USD value used
+/// for balances. Exactly one of customer_id / employee_id is set. A reversal
+/// references the entry it cancels (at most one reversal per entry) and
+/// copies its account, amounts, rate and references.
+model LedgerTransaction {
+  id                  String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// FTX- and a six-digit sequence.
+  number              String            @unique
+  sequence            Int               @unique
+  accountType         LedgerAccountType @map("account_type")
+  customerId          String?           @map("customer_id") @db.Uuid
+  employeeId          String?           @map("employee_id") @db.Uuid
+  kind                LedgerEntryKind
+  direction           LedgerDirection
+  transactionDate     DateTime          @map("transaction_date") @db.Date
+  currency            Currency
+  amount              Decimal           @db.Decimal(19, 4)
+  /// Units of the currency per 1 USD; 1 for USD.
+  unitsPerUsd         Decimal           @map("units_per_usd") @db.Decimal(19, 8)
+  /// The rate record applied; null for USD amounts.
+  exchangeRateId      String?           @map("exchange_rate_id") @db.Uuid
+  amountUsd           Decimal           @map("amount_usd") @db.Decimal(19, 4)
+  paymentMethod       PaymentMethod?    @map("payment_method")
+  bankReference       String?           @map("bank_reference")
+  /// Deposit remarks or expense reason.
+  remarks             String?
+  expenseScope        ExpenseScope?     @map("expense_scope")
+  expenseTypeId       String?           @map("expense_type_id") @db.Uuid
+  orderId             String?           @map("order_id") @db.Uuid
+  operationId         String?           @map("operation_id") @db.Uuid
+  /// The operation version the entry posts (expense) or brings the ledger to (adjustment).
+  operationVersion    Int?              @map("operation_version")
+  orderChargeId       String?           @map("order_charge_id") @db.Uuid
+  reversesId          String?           @unique @map("reverses_id") @db.Uuid
+  reversalReason      ReversalReason?   @map("reversal_reason")
+  reversalExplanation String?           @map("reversal_explanation")
+  postedByUserId      String            @map("posted_by_user_id") @db.Uuid
+  postedAt            DateTime          @default(now()) @map("posted_at") @db.Timestamptz(3)
+
+  customer     Customer?          @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  employee     Employee?          @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  exchangeRate ExchangeRate?      @relation(fields: [exchangeRateId], references: [id], onDelete: Restrict)
+  expenseType  ExpenseType?       @relation(fields: [expenseTypeId], references: [id], onDelete: Restrict)
+  order        Order?             @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  operation    Operation?         @relation(fields: [operationId], references: [id], onDelete: Restrict)
+  orderCharge  OrderCharge?       @relation(fields: [orderChargeId], references: [id], onDelete: Restrict)
+  reverses     LedgerTransaction? @relation("LedgerReversal", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversedBy   LedgerTransaction? @relation("LedgerReversal")
+  postedBy     User               @relation(fields: [postedByUserId], references: [id], onDelete: Restrict)
+  document     LedgerDocument?
+  payment      InvoicePayment?
+
+  @@index([customerId, sequence])
+  @@index([employeeId, sequence])
+  @@index([customerId, transactionDate])
+  @@index([employeeId, transactionDate])
+  @@index([transactionDate])
+  @@index([kind, transactionDate])
+  @@index([orderId])
+  @@index([operationId])
+  @@index([orderChargeId])
+  @@map("ledger_transactions")
+}
+
+/// The supporting file of a ledger entry: the required PDF invoice of an
+/// expense, or an optional receipt (deposit, payment) or reversal
+/// attachment. Stored privately under a random key; never deleted.
+model LedgerDocument {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ledgerTransactionId String   @unique @map("ledger_transaction_id") @db.Uuid
+  /// Display name as uploaded (sanitised); never used as a path.
+  fileName            String   @map("file_name")
+  contentType         String   @map("content_type")
+  sizeBytes           Int      @map("size_bytes")
+  /// SHA-256 of the content, lowercase hexadecimal.
+  sha256              String
+  storageKey          String   @unique @map("storage_key")
+  uploadedByUserId    String   @map("uploaded_by_user_id") @db.Uuid
+  uploadedAt          DateTime @default(now()) @map("uploaded_at") @db.Timestamptz(3)
+
+  ledgerTransaction LedgerTransaction @relation(fields: [ledgerTransactionId], references: [id], onDelete: Restrict)
+  uploadedBy        User              @relation(fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+
+  @@map("ledger_documents")
+}
+
+/// Invoice status (ADR 0009: no drafts). Issued until a payment arrives;
+/// Partially Paid and Paid follow the posted payments; Cancelled is final.
+enum InvoiceStatus {
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  CANCELLED
+
+  @@map("invoice_status")
+}
+
+/// Internal invoice (spec FIN 06): a billing document in USD for a customer,
+/// optionally linked to an order. Issuing it changes no balance (ADR 0009);
+/// its lines are fixed once issued. paid_usd and status follow the posted,
+/// unreversed payments (checked by a deferred trigger).
+model Invoice {
+  id                 String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// INV- and a six-digit sequence.
+  number             String        @unique
+  sequence           Int           @unique
+  customerId         String        @map("customer_id") @db.Uuid
+  orderId            String?       @map("order_id") @db.Uuid
+  issueDate          DateTime      @map("issue_date") @db.Date
+  notes              String?
+  totalUsd           Decimal       @map("total_usd") @db.Decimal(19, 4)
+  paidUsd            Decimal       @default(0) @map("paid_usd") @db.Decimal(19, 4)
+  status             InvoiceStatus @default(ISSUED)
+  cancelledAt        DateTime?     @map("cancelled_at") @db.Timestamptz(3)
+  cancelledByUserId  String?       @map("cancelled_by_user_id") @db.Uuid
+  cancellationReason String?       @map("cancellation_reason")
+  createdByUserId    String        @map("created_by_user_id") @db.Uuid
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version            Int           @default(1)
+
+  customer    Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  order       Order?           @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  createdBy   User             @relation("InvoiceCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  cancelledBy User?            @relation("InvoiceCancelledBy", fields: [cancelledByUserId], references: [id], onDelete: Restrict)
+  lines       InvoiceLine[]
+  payments    InvoicePayment[]
+
+  @@index([customerId, issueDate])
+  @@index([orderId])
+  @@index([status, issueDate])
+  @@index([issueDate])
+  @@map("invoices")
+}
+
+/// A line of an internal invoice (spec FIN 06): quantity × unit price in USD,
+/// rounded half up to 4 decimals. A prefilled line keeps the order charge or
+/// operation it came from. Append-only.
+model InvoiceLine {
+  id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoiceId     String  @map("invoice_id") @db.Uuid
+  lineNumber    Int     @map("line_number")
+  description   String
+  quantity      Decimal @db.Decimal(19, 4)
+  unitPriceUsd  Decimal @map("unit_price_usd") @db.Decimal(19, 4)
+  amountUsd     Decimal @map("amount_usd") @db.Decimal(19, 4)
+  orderChargeId String? @map("order_charge_id") @db.Uuid
+  operationId   String? @map("operation_id") @db.Uuid
+
+  invoice     Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  orderCharge OrderCharge? @relation(fields: [orderChargeId], references: [id], onDelete: Restrict)
+  operation   Operation?   @relation(fields: [operationId], references: [id], onDelete: Restrict)
+
+  @@unique([invoiceId, lineNumber])
+  @@map("invoice_lines")
+}
+
+/// A payment received against an invoice (spec FIN 07): numbered PMT-, posted
+/// as an INVOICE_PAYMENT credit to the customer's ledger, which holds the
+/// amount, currency, rate, method and reference. Reversing that ledger entry
+/// reverses the payment. Append-only.
+model InvoicePayment {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// PMT- and a six-digit sequence.
+  number              String   @unique
+  sequence            Int      @unique
+  invoiceId           String   @map("invoice_id") @db.Uuid
+  ledgerTransactionId String   @unique @map("ledger_transaction_id") @db.Uuid
+  recordedByUserId    String   @map("recorded_by_user_id") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  invoice           Invoice           @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  ledgerTransaction LedgerTransaction @relation(fields: [ledgerTransactionId], references: [id], onDelete: Restrict)
+  recordedBy        User              @relation(fields: [recordedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId])
+  @@map("invoice_payments")
 }

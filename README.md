@@ -45,10 +45,11 @@ pnpm db:bootstrap-admin             # first administrator "admin"; prints a one-
 pnpm dev                            # API on :4000, web on :3000 (open http://localhost:3000)
 ```
 
-Master data (Phase 3), orders (Phase 4), operations (Phase 5) and waybills (Phase 6) are behind
-feature flags: set `ENABLED_MODULES=identity,master-data,orders,operations,waybills` in
-`apps/api/.env` to see the Master data section, the Company, Exchange rates and Charge rates pages,
-Orders, Operations and Waybills.
+Master data (Phase 3), orders (Phase 4), operations (Phase 5), waybills (Phase 6) and finance
+(Phase 7) are behind feature flags: set
+`ENABLED_MODULES=identity,master-data,orders,operations,waybills,finance` in `apps/api/.env` to see
+the Master data section, the Company, Exchange rates and Charge rates pages, Orders, Operations,
+Waybills and Finance (ledger, deposits, expenses, reversals, invoices and payments).
 
 On Windows, run the commands in PowerShell or Git Bash; every `pnpm` script is cross-platform.
 
@@ -81,3 +82,5 @@ API documentation (development): `http://localhost:4000/api/v1/openapi.json`.
 - [Phase 3 delivery notes](docs/phases/phase-3-administration-master-data.md)
 - [Phase 4 delivery notes](docs/phases/phase-4-order-management.md)
 - [Phase 5 delivery notes](docs/phases/phase-5-operation-document-management.md)
+- [Phase 6 delivery notes](docs/phases/phase-6-waybill-management.md)
+- [Phase 7 delivery notes](docs/phases/phase-7-financial-workflows.md)

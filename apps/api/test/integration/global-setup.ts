@@ -60,7 +60,7 @@ export default async function setup(): Promise<void> {
   }
 }
 
-/** Tables that refuse TRUNCATE (rate histories, order records) and the trigger on each. */
+/** Tables that refuse TRUNCATE (rate histories, order and finance records) and the trigger on each. */
 const APPEND_ONLY_TRUNCATE_TRIGGERS = [
   ['exchange_rates', 'exchange_rates_prevent_truncate'],
   ['order_charge_rates', 'order_charge_rates_prevent_truncate'],
@@ -77,11 +77,23 @@ const APPEND_ONLY_TRUNCATE_TRIGGERS = [
   ['waybill_revisions', 'waybill_revisions_prevent_truncate'],
   ['waybill_lines', 'waybill_lines_prevent_truncate'],
   ['waybill_outputs', 'waybill_outputs_prevent_truncate'],
+  ['finance_counters', 'finance_counters_prevent_truncate'],
+  ['ledger_transactions', 'ledger_transactions_prevent_truncate'],
+  ['ledger_documents', 'ledger_documents_prevent_truncate'],
+  ['invoices', 'invoices_prevent_truncate'],
+  ['invoice_lines', 'invoice_lines_prevent_truncate'],
+  ['invoice_payments', 'invoice_payments_prevent_truncate'],
 ] as const;
 
 /** Every table except the append-only audit trail and Prisma's migration history. */
 const TRUNCATED_TABLES = [
   'idempotency_keys',
+  'invoice_payments',
+  'invoice_lines',
+  'invoices',
+  'ledger_documents',
+  'ledger_transactions',
+  'finance_counters',
   'waybill_outputs',
   'waybill_lines',
   'waybill_revisions',

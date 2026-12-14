@@ -51,6 +51,7 @@ import {
   type StoredDocument,
 } from './document-store.js';
 import { allocateFileSequence } from './file-numbers.js';
+import type { OperationLedger } from './operation-ledger.js';
 import { DETAIL_INCLUDE, SUMMARY_INCLUDE, toDetail, toSummary } from './operation-mapping.js';
 
 interface OperationServiceDeps {
@@ -62,6 +63,8 @@ interface OperationServiceDeps {
   readonly orders: OrderProgress;
   readonly customerInitials: CustomerInitials;
   readonly exchangeRates: ExchangeRateService;
+  /** Posts the operation to its customer's and Paid-by employee's ledger (Phase 7). */
+  readonly ledger: OperationLedger;
   /** Per-file upload limit (STORAGE_MAX_UPLOAD_MB). */
   readonly maxUploadBytes: number;
 }
@@ -226,6 +229,7 @@ export class OperationService {
             },
           },
         });
+        await this.deps.ledger.postOperation(tx, operation.id, context);
         if (scope) await idempotency.record(tx, scope, fingerprint, operation.id);
 
         await audit.record(
@@ -419,6 +423,7 @@ export class OperationService {
             createdAt: correctedAt,
           },
         });
+        if (amountChanged) await this.deps.ledger.postCorrection(tx, id, context);
         const replaced = stored.map((document) => document.category);
         if (replaced.length > 0) {
           await tx.operationDocument.updateMany({

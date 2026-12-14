@@ -32,6 +32,11 @@ export const WITH_WAYBILLS = {
   ENABLED_MODULES: 'identity,master-data,orders,operations,waybills',
 } as const;
 
+/** Phase 7 finance posts orders' charges and operations and reads master data. */
+export const WITH_FINANCE = {
+  ENABLED_MODULES: 'identity,master-data,orders,operations,waybills,finance',
+} as const;
+
 /** One file of a multipart test request. */
 export interface TestFile {
   readonly field: string;
@@ -62,7 +67,7 @@ export class TestClock implements Clock {
 export function testConfig(overrides: Record<string, string> = {}): Config {
   return loadConfig({
     ...process.env,
-    LOG_LEVEL: 'silent',
+    LOG_LEVEL: process.env.IT_LOG_LEVEL ?? 'silent',
     WEB_ORIGINS: WEB_ORIGIN,
     COOKIE_SECURE: 'false',
     SESSION_SECRET: 'integration-session-secret-0123456789',

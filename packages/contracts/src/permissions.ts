@@ -153,6 +153,35 @@ export const PERMISSION_CATALOGUE = {
     description:
       'Reverse committed waybills (elevated): releases the allocation and recalculates the order status',
   },
+
+  // Phase 7 - financial workflows (client "Deposit" menu, "Customer / Employee
+  // Expense" and "Invoicing and Payment"; ADR 0009).
+  'finance.view': {
+    module: 'finance',
+    description:
+      'View the ledger, customer and employee balances and transactions; download their documents',
+  },
+  'finance.post': {
+    module: 'finance',
+    description: 'Post customer and employee deposits and expenses',
+  },
+  'finance.reverse': {
+    module: 'finance',
+    description:
+      'Reverse posted deposits, expenses and invoice payments (elevated): a linked reversal entry',
+  },
+  'invoices.view': {
+    module: 'finance',
+    description: 'View internal invoices and their payments; print or download invoice PDFs',
+  },
+  'invoices.manage': {
+    module: 'finance',
+    description: 'Issue internal invoices and cancel invoices without payments',
+  },
+  'invoices.pay': {
+    module: 'finance',
+    description: 'Record payments against internal invoices (credits the customer balance)',
+  },
 } as const satisfies Record<string, PermissionDefinition>;
 
 export type PermissionCode = keyof typeof PERMISSION_CATALOGUE;

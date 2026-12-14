@@ -14,6 +14,7 @@ import { requestId } from './http/middleware/request-id.js';
 import { requestLogger } from './http/middleware/request-logger.js';
 import { corsPolicy, noStore, originCheck, securityHeaders } from './http/middleware/security.js';
 import { createAuditRouter } from './modules/audit/index.js';
+import { createFinanceRouter, createInvoicesRouter } from './modules/finance/index.js';
 import { createHealthRouter } from './modules/health/index.js';
 import {
   authenticate,
@@ -127,6 +128,25 @@ export function createApp(container: Container): Express {
     `${API_PREFIX}/waybills`,
     requireModule(config.modules.enabled, 'waybills'),
     createWaybillsRouter({ waybills: container.waybills, lookups: container.waybillLookups }),
+  );
+  app.use(
+    `${API_PREFIX}/finance`,
+    requireModule(config.modules.enabled, 'finance'),
+    createFinanceRouter({
+      ledger: container.ledger,
+      lookups: container.financeLookups,
+      maxUploadBytes: config.storage.maxUploadBytes,
+      uploadRateLimiter: uploadRateLimiter(config.rateLimit),
+    }),
+  );
+  app.use(
+    `${API_PREFIX}/invoices`,
+    requireModule(config.modules.enabled, 'finance'),
+    createInvoicesRouter({
+      invoices: container.invoices,
+      maxUploadBytes: config.storage.maxUploadBytes,
+      uploadRateLimiter: uploadRateLimiter(config.rateLimit),
+    }),
   );
 
   if (config.apiDocsEnabled) {

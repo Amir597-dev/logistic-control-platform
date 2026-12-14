@@ -5,6 +5,15 @@ import { type Clock, systemClock } from './lib/clock.js';
 import type { Logger } from './lib/logger.js';
 import { createPrismaClient, type PrismaClient } from './lib/prisma.js';
 import { AuditQueryService, AuditService } from './modules/audit/index.js';
+import {
+  FinanceLookupService,
+  InvoiceService,
+  LedgerAttachmentStore,
+  LedgerPostingService,
+  LedgerService,
+  LedgerWriter,
+  PrismaBalanceReader,
+} from './modules/finance/index.js';
 import { HealthService } from './modules/health/index.js';
 import {
   AuthService,
@@ -24,7 +33,6 @@ import {
   ExpenseTypeService,
   OrderChargeRateService,
   PrismaEmployeeDirectory,
-  ZERO_BALANCES,
 } from './modules/master-data/index.js';
 import {
   OperationDocumentStore,
@@ -76,6 +84,9 @@ export interface Container {
   readonly operationLookups: OperationLookupService;
   readonly waybills: WaybillService;
   readonly waybillLookups: WaybillLookupService;
+  readonly ledger: LedgerService;
+  readonly financeLookups: FinanceLookupService;
+  readonly invoices: InvoiceService;
   readonly idempotency: IdempotencyStore;
   readonly health: HealthService;
   dispose(): Promise<void>;
@@ -128,8 +139,9 @@ export function createContainer(
     employees: employeeDirectory,
   });
 
-  // Balances come from the ledger in Phase 7; until then they are zero.
-  const balances = ZERO_BALANCES;
+  // Balances are summed from the ledger (Phase 7); master data reads them
+  // through the BalanceReader port that finance implements.
+  const balances = new PrismaBalanceReader(prisma);
   // Orders own the orders tables; master data asks them through this port
   // before archiving a customer or agent (one-way dependency).
   const openOrders = new PrismaOpenOrderReader();
@@ -145,7 +157,19 @@ export function createContainer(
   // Waybills own the shipment tables; orders read shipped totals and the
   // waybill of each container through this port (one-way dependency).
   const shipments = new PrismaShipmentReader();
-  const orders = new OrderService({ prisma, audit, clock, charges: orderCharges, shipments });
+  // Order charges and operations post to the ledger through ports they
+  // declare (OrderChargeLedger, OperationLedger); finance implements them, so
+  // neither orders nor operations depend on finance.
+  const ledgerWriter = new LedgerWriter(audit);
+  const ledgerPostings = new LedgerPostingService({ clock, writer: ledgerWriter });
+  const orders = new OrderService({
+    prisma,
+    audit,
+    clock,
+    charges: orderCharges,
+    shipments,
+    ledger: ledgerPostings,
+  });
   const orderLookups = new OrderLookupService({ prisma, charges: orderCharges });
 
   // Operations post through the orders module (status effect) and master data
@@ -162,6 +186,7 @@ export function createContainer(
     orders: orderProgress,
     customerInitials: new CustomerInitials({ audit, clock }),
     exchangeRates,
+    ledger: ledgerPostings,
     maxUploadBytes,
   });
   const operationLookups = new OperationLookupService({ prisma, exchangeRates, maxUploadBytes });
@@ -170,6 +195,22 @@ export function createContainer(
   // on waybills only through the ShipmentReader port above.
   const waybills = new WaybillService({ prisma, audit, clock, idempotency, orders: orderProgress });
   const waybillLookups = new WaybillLookupService({ prisma });
+
+  // Finance (Phase 7): the ledger, its attachments and internal invoices.
+  const attachments = new LedgerAttachmentStore(storage, clock, logger);
+  const financeDeps = {
+    prisma,
+    audit,
+    clock,
+    writer: ledgerWriter,
+    attachments,
+    idempotency,
+    exchangeRates,
+    maxUploadBytes,
+  };
+  const ledger = new LedgerService(financeDeps);
+  const invoices = new InvoiceService(financeDeps);
+  const financeLookups = new FinanceLookupService({ prisma, exchangeRates });
 
   const health = new HealthService({
     prisma,
@@ -206,6 +247,9 @@ export function createContainer(
     operationLookups,
     waybills,
     waybillLookups,
+    ledger,
+    financeLookups,
+    invoices,
     idempotency,
     health,
     dispose: async () => {
