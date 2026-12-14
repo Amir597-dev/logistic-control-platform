@@ -98,6 +98,37 @@ export const FINANCE_TABS: readonly SectionTab[] = [
   },
 ];
 
+/** Every report code: the shared report pages (overview, generated reports). */
+const ANY_REPORT: readonly PermissionCode[] = [
+  'reports.order-dashboard',
+  'reports.customer-transactions',
+  'reports.employee-transactions',
+  'reports.operation-expenses',
+  'reports.expenses-by-order',
+  'reports.customer-operation',
+];
+
+/**
+ * Reports (Phase 8; client "Report" menu; ADR 0010): one permission code per
+ * report. The header actions (Print, Export PDF) are page buttons.
+ */
+export const REPORT_TABS: readonly SectionTab[] = [
+  { label: 'Overview', href: '/reports/overview', anyOf: ANY_REPORT, module: 'reports' },
+  {
+    label: 'Order dashboard',
+    href: '/reports/order-dashboard',
+    anyOf: ['reports.order-dashboard'],
+    module: 'reports',
+  },
+  {
+    label: 'Financial reports',
+    href: '/reports/financial',
+    anyOf: ANY_REPORT.filter((code) => code !== 'reports.order-dashboard'),
+    module: 'reports',
+  },
+  { label: 'Generated reports', href: '/reports/generated', anyOf: ANY_REPORT, module: 'reports' },
+];
+
 /** Master data (client "New" menu). */
 export const MASTER_DATA_TABS: readonly SectionTab[] = [
   {

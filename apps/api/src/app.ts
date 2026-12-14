@@ -8,6 +8,7 @@ import { errorHandler, notFoundHandler } from './http/middleware/error-handler.j
 import {
   apiRateLimiter,
   loginRateLimiter,
+  reportRateLimiter,
   uploadRateLimiter,
 } from './http/middleware/rate-limit.js';
 import { requestId } from './http/middleware/request-id.js';
@@ -24,6 +25,7 @@ import {
 import { createMasterDataRouter } from './modules/master-data/index.js';
 import { createOperationsRouter } from './modules/operations/index.js';
 import { createOrdersRouter } from './modules/orders/index.js';
+import { createDashboardsRouter, createReportsRouter } from './modules/reporting/index.js';
 import { createWaybillsRouter } from './modules/waybills/index.js';
 import { buildOpenApiDocument } from './openapi/document.js';
 import { requireModule } from './platform/modules.js';
@@ -147,6 +149,21 @@ export function createApp(container: Container): Express {
       maxUploadBytes: config.storage.maxUploadBytes,
       uploadRateLimiter: uploadRateLimiter(config.rateLimit),
     }),
+  );
+
+  app.use(
+    `${API_PREFIX}/reports`,
+    requireModule(config.modules.enabled, 'reports'),
+    createReportsRouter({
+      reports: container.reports,
+      exports: container.reportExports,
+      reportRateLimiter: reportRateLimiter(config.rateLimit),
+    }),
+  );
+  app.use(
+    `${API_PREFIX}/dashboards`,
+    requireModule(config.modules.enabled, 'reports'),
+    createDashboardsRouter(container.dashboards),
   );
 
   if (config.apiDocsEnabled) {

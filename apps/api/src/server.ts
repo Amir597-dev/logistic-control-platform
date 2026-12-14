@@ -54,6 +54,9 @@ function main(): void {
     logger,
   );
 
+  // Report exports (Phase 8) are generated in this process while the module is on.
+  if (config.modules.enabled.includes('reports')) container.reportWorker.start();
+
   let shuttingDown = false;
   const shutdown = async (signal: NodeJS.Signals): Promise<void> => {
     if (shuttingDown) return;

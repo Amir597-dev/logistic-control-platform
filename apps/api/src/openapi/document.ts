@@ -24,6 +24,7 @@ import { ordersPaths } from './phase-4-paths.js';
 import { operationsPaths } from './phase-5-paths.js';
 import { waybillsPaths } from './phase-6-paths.js';
 import { financePaths } from './phase-7-paths.js';
+import { reportsPaths } from './phase-8-paths.js';
 
 /**
  * OpenAPI 3.1 document generated from the same Zod schemas that validate
@@ -146,6 +147,7 @@ export function buildOpenApiDocument(
       ...(enabled.has('operations') ? operationsPaths() : {}),
       ...(enabled.has('waybills') ? waybillsPaths() : {}),
       ...(enabled.has('finance') ? financePaths() : {}),
+      ...(enabled.has('reports') ? reportsPaths() : {}),
     },
   };
 }

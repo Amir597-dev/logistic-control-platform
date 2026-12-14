@@ -1,6 +1,7 @@
 export * from './administration.js';
 export * from './auth.js';
 export * from './common.js';
+export * from './dashboards.js';
 export * from './fields.js';
 export * from './finance.js';
 export * from './health.js';
@@ -9,4 +10,5 @@ export * from './modules.js';
 export * from './operations.js';
 export * from './orders.js';
 export * from './permissions.js';
+export * from './reports.js';
 export * from './waybills.js';

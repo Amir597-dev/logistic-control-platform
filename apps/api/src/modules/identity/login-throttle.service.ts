@@ -3,6 +3,8 @@ import type { Clock } from '../../lib/clock.js';
 import type { PrismaClient } from '../../lib/prisma.js';
 import { lockedUntil, type ThrottlePolicy } from './login-throttle-policy.js';
 
+const ACCOUNT_PREFIX = 'account:';
+
 export interface ThrottleKey {
   readonly key: string;
   readonly policy: ThrottlePolicy;
@@ -21,7 +23,7 @@ export class LoginThrottleService {
 
   accountKey(normalizedUsername: string): ThrottleKey {
     return {
-      key: `account:${normalizedUsername}`,
+      key: `${ACCOUNT_PREFIX}${normalizedUsername}`,
       policy: this.policy(this.config.accountFailureThreshold),
     };
   }
@@ -69,6 +71,21 @@ export class LoginThrottleService {
           END,
           "last_failure_at" = EXCLUDED."last_failure_at"`;
     }
+  }
+
+  /** Normalised usernames whose account counter locks sign-in now (admin dashboard). */
+  async lockedAccounts(): Promise<string[]> {
+    const now = this.clock.now();
+    const policy = this.policy(this.config.accountFailureThreshold);
+    const records = await this.prisma.loginThrottle.findMany({
+      where: {
+        key: { startsWith: ACCOUNT_PREFIX },
+        lastFailureAt: { gte: new Date(now.getTime() - this.config.failureWindowMs) },
+      },
+    });
+    return records
+      .filter((record) => lockedUntil(record, policy, now) !== undefined)
+      .map((record) => record.key.slice(ACCOUNT_PREFIX.length));
   }
 
   async reset(key: ThrottleKey): Promise<void> {

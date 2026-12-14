@@ -7,6 +7,7 @@ import {
   MASTER_DATA_TABS,
   OPERATION_TABS,
   ORDER_TABS,
+  REPORT_TABS,
   WAYBILL_TABS,
   type SectionAccess,
   type SectionTab,
@@ -52,7 +53,7 @@ export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
     inBottomBar: true,
   },
   { label: 'Finance', href: '/finance', tabs: FINANCE_TABS, module: 'finance' },
-  { label: 'Reports', href: '/reports' },
+  { label: 'Reports', href: '/reports', tabs: REPORT_TABS, module: 'reports' },
   { label: 'Master data', href: '/master-data', tabs: MASTER_DATA_TABS },
   { label: 'Admin', href: '/admin', tabs: ADMIN_TABS },
 ];

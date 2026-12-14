@@ -120,4 +120,26 @@ describe('buildOpenApiDocument', () => {
       ]),
     );
   });
+
+  it('documents the Phase 8 report and dashboard endpoints only when the reports module is on', () => {
+    expect(paths(build(['identity', 'finance']))).not.toContain('/reports/exports');
+    expect(paths(build(['identity', 'reports']))).toEqual(
+      expect.arrayContaining([
+        '/reports/overview',
+        '/reports/order-dashboard',
+        '/reports/customer-transactions',
+        '/reports/employee-transactions',
+        '/reports/operation-expenses',
+        '/reports/expenses-by-order',
+        '/reports/customer-operation/{id}',
+        '/reports/print',
+        '/reports/exports',
+        '/reports/exports/{id}/retry',
+        '/reports/exports/{id}/content',
+        '/dashboards/operations',
+        '/dashboards/finance',
+        '/dashboards/admin',
+      ]),
+    );
+  });
 });

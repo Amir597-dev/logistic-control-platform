@@ -37,6 +37,11 @@ export const WITH_FINANCE = {
   ENABLED_MODULES: 'identity,master-data,orders,operations,waybills,finance',
 } as const;
 
+/** Phase 8 reports and dashboards read every earlier module. */
+export const WITH_REPORTS = {
+  ENABLED_MODULES: 'identity,master-data,orders,operations,waybills,finance,reports',
+} as const;
+
 /** One file of a multipart test request. */
 export interface TestFile {
   readonly field: string;

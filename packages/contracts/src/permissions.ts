@@ -182,6 +182,49 @@ export const PERMISSION_CATALOGUE = {
     module: 'finance',
     description: 'Record payments against internal invoices (credits the customer balance)',
   },
+
+  // Phase 8 - reports and dashboards (client "Report" menu; ADR 0010). One
+  // code per report: viewing a report allows printing it and exporting it as
+  // a PDF; downloads of generated reports check the code again.
+  'reports.order-dashboard': {
+    module: 'reports',
+    description:
+      'Order dashboard: incomplete and completed orders, status counts; print and export',
+  },
+  'reports.customer-transactions': {
+    module: 'reports',
+    description:
+      'Customer transaction report: deposits, payments, order-related and other expenses with balances',
+  },
+  'reports.employee-transactions': {
+    module: 'reports',
+    description:
+      'Employee transaction report: deposits, order-related and other expenses with balances',
+  },
+  'reports.operation-expenses': {
+    module: 'reports',
+    description: 'Operation expense report: operations with their amounts, employees and documents',
+  },
+  'reports.expenses-by-order': {
+    module: 'reports',
+    description: 'Expenses by order: every amount charged to the customer for each order',
+  },
+  'reports.customer-operation': {
+    module: 'reports',
+    description: 'Customer operation report: invoice-style report of one order and its expenses',
+  },
+  'dashboard.operations': {
+    module: 'reports',
+    description: 'Operations dashboard on the home page (panels also need their view permissions)',
+  },
+  'dashboard.finance': {
+    module: 'reports',
+    description: 'Finance dashboard on the home page (panels also need their view permissions)',
+  },
+  'dashboard.admin': {
+    module: 'reports',
+    description: 'Admin dashboard on the home page (panels also need their view permissions)',
+  },
 } as const satisfies Record<string, PermissionDefinition>;
 
 export type PermissionCode = keyof typeof PERMISSION_CATALOGUE;

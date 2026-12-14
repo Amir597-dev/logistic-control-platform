@@ -47,6 +47,12 @@ import {
   PrismaOpenOrderReader,
 } from './modules/orders/index.js';
 import {
+  DashboardService,
+  ReportExportService,
+  ReportService,
+  ReportWorker,
+} from './modules/reporting/index.js';
+import {
   PrismaShipmentReader,
   WaybillLookupService,
   WaybillService,
@@ -87,6 +93,10 @@ export interface Container {
   readonly ledger: LedgerService;
   readonly financeLookups: FinanceLookupService;
   readonly invoices: InvoiceService;
+  readonly reports: ReportService;
+  readonly reportExports: ReportExportService;
+  readonly reportWorker: ReportWorker;
+  readonly dashboards: DashboardService;
   readonly idempotency: IdempotencyStore;
   readonly health: HealthService;
   dispose(): Promise<void>;
@@ -220,6 +230,28 @@ export function createContainer(
     migrationsDirectory: fileURLToPath(new URL('../prisma/migrations/', import.meta.url)),
   });
 
+  // Reports and dashboards (Phase 8): read models over the committed records,
+  // PDF export jobs and the worker that renders them in this process.
+  const reportWorker = new ReportWorker({
+    prisma,
+    storage,
+    audit,
+    clock,
+    logger,
+    enabledModules: config.modules.enabled,
+  });
+  const reportExports = new ReportExportService({
+    prisma,
+    audit,
+    clock,
+    storage,
+    onQueued: () => {
+      reportWorker.wake();
+    },
+  });
+  const reports = new ReportService({ prisma, audit, clock, exports: reportExports });
+  const dashboards = new DashboardService({ prisma, clock, health, throttle, exchangeRates });
+
   return {
     config,
     logger,
@@ -250,9 +282,14 @@ export function createContainer(
     ledger,
     financeLookups,
     invoices,
+    reports,
+    reportExports,
+    reportWorker,
+    dashboards,
     idempotency,
     health,
     dispose: async () => {
+      await reportWorker.stop();
       storage.close?.();
       await prisma.$disconnect();
     },

@@ -83,10 +83,12 @@ const APPEND_ONLY_TRUNCATE_TRIGGERS = [
   ['invoices', 'invoices_prevent_truncate'],
   ['invoice_lines', 'invoice_lines_prevent_truncate'],
   ['invoice_payments', 'invoice_payments_prevent_truncate'],
+  ['report_exports', 'report_exports_prevent_truncate'],
 ] as const;
 
 /** Every table except the append-only audit trail and Prisma's migration history. */
 const TRUNCATED_TABLES = [
+  'report_exports',
   'idempotency_keys',
   'invoice_payments',
   'invoice_lines',

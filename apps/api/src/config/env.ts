@@ -82,6 +82,7 @@ const EnvSchema = z
     LOGIN_RATE_LIMIT_WINDOW_SECONDS: positiveInt(15 * 60),
     LOGIN_RATE_LIMIT_MAX_REQUESTS: positiveInt(30),
     UPLOAD_RATE_LIMIT_MAX_REQUESTS: positiveInt(60),
+    REPORT_RATE_LIMIT_MAX_REQUESTS: positiveInt(60),
 
     ARGON2_MEMORY_KIB: z.coerce.number().int().min(19_456).default(19_456),
     ARGON2_TIME_COST: z.coerce.number().int().min(2).default(2),
@@ -217,6 +218,8 @@ export interface Config {
     readonly loginMaxRequests: number;
     /** Document uploads per IP within `windowMs` (spec section 10: tighter for uploads). */
     readonly uploadMaxRequests: number;
+    /** Report prints and exports per IP within `windowMs` (spec section 10: expensive report routes). */
+    readonly reportMaxRequests: number;
   };
   readonly passwordHashing: {
     readonly memoryCostKib: number;
@@ -314,6 +317,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
       loginWindowMs: env.LOGIN_RATE_LIMIT_WINDOW_SECONDS * 1000,
       loginMaxRequests: env.LOGIN_RATE_LIMIT_MAX_REQUESTS,
       uploadMaxRequests: env.UPLOAD_RATE_LIMIT_MAX_REQUESTS,
+      reportMaxRequests: env.REPORT_RATE_LIMIT_MAX_REQUESTS,
     },
     passwordHashing: {
       memoryCostKib: env.ARGON2_MEMORY_KIB,

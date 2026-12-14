@@ -146,6 +146,7 @@ model User {
   createdInvoices              Invoice[]              @relation("InvoiceCreatedBy")
   cancelledInvoices            Invoice[]              @relation("InvoiceCancelledBy")
   recordedInvoicePayments      InvoicePayment[]
+  reportExports                ReportExport[]
 
   @@index([departmentId])
   @@map("users")
@@ -1164,4 +1165,83 @@ model InvoicePayment {
 
   @@index([invoiceId])
   @@map("invoice_payments")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 8 - Reports and dashboards (ADR 0010)
+// ---------------------------------------------------------------------------
+
+/// The reports that can be exported as PDF (client "Report" menu).
+enum ReportType {
+  ORDER_DASHBOARD
+  CUSTOMER_TRANSACTIONS
+  EMPLOYEE_TRANSACTIONS
+  OPERATION_EXPENSES
+  EXPENSES_BY_ORDER
+  CUSTOMER_OPERATION
+
+  @@map("report_type")
+}
+
+/// Lifecycle of an export job: Queued -> Running -> Ready, or Failed (a
+/// failed job may be queued again by a retry). Ready is final.
+enum ReportExportStatus {
+  QUEUED
+  RUNNING
+  READY
+  FAILED
+
+  @@map("report_export_status")
+}
+
+/// A PDF export of a report (spec REP 04, REP 05, section 9.4): a job run by
+/// the report worker inside the API, claimed with FOR UPDATE SKIP LOCKED and a
+/// lease so several API instances never render the same job twice. The PDF is
+/// kept in private storage (report-exports/) for good. One identical request
+/// per user may be in progress at a time (partial unique index), so repeating
+/// it reuses the job. Never deleted.
+model ReportExport {
+  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// RPT- and a six-digit sequence.
+  number            String             @unique @default(dbgenerated("('RPT-'::text || lpad((nextval('report_exports_number_seq'::regclass))::text, 6, '0'::text))"))
+  reportType        ReportType         @map("report_type")
+  /// The validated filters, as the report API accepts them.
+  parameters        Json
+  /// SHA-256 of the report type and the canonical parameters.
+  fingerprint       String
+  title             String
+  filterSummary     String             @map("filter_summary")
+  status            ReportExportStatus @default(QUEUED)
+  /// 0-100.
+  progress          Int                @default(0)
+  processedRows     Int?               @map("processed_rows")
+  totalRows         Int?               @map("total_rows")
+  attempts          Int                @default(0)
+  /// When the worker may pick the job up (bounded backoff after a failed attempt).
+  nextAttemptAt     DateTime           @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  /// A running job whose lease has expired is picked up again.
+  leaseExpiresAt    DateTime?          @map("lease_expires_at") @db.Timestamptz(3)
+  failureMessage    String?            @map("failure_message")
+  requestedByUserId String             @map("requested_by_user_id") @db.Uuid
+  requestedAt       DateTime           @default(now()) @map("requested_at") @db.Timestamptz(3)
+  startedAt         DateTime?          @map("started_at") @db.Timestamptz(3)
+  queryCompletedAt  DateTime?          @map("query_completed_at") @db.Timestamptz(3)
+  completedAt       DateTime?          @map("completed_at") @db.Timestamptz(3)
+  failedAt          DateTime?          @map("failed_at") @db.Timestamptz(3)
+  /// When the report's data was read (one REPEATABLE READ snapshot).
+  dataSnapshotAt    DateTime?          @map("data_snapshot_at") @db.Timestamptz(3)
+  storageKey        String?            @unique @map("storage_key")
+  fileName          String?            @map("file_name")
+  sizeBytes         Int?               @map("size_bytes")
+  /// SHA-256 of the PDF, lowercase hexadecimal.
+  sha256            String?
+  templateVersion   String             @map("template_version")
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  requestedBy User @relation(fields: [requestedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([status, nextAttemptAt])
+  @@index([requestedAt])
+  @@index([requestedByUserId, requestedAt])
+  @@map("report_exports")
 }

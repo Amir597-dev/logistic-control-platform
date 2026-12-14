@@ -45,7 +45,7 @@ same as in production.
 | operations  | Operations, File Number allocation, versions and corrections, operation documents              | 5     |
 | waybills    | Waybills, number allocation, allocation lines, revisions, recorded PDF copies, reversals       | 6     |
 | finance     | Ledger, balances, deposits, expenses, reversals, ledger documents, invoices and payments       | 7     |
-| …           | reporting                                                                                      | 8     |
+| reporting   | Report read models, PDF export jobs and their worker, report PDFs, role dashboards             | 8     |
 
 `master-data` depends on `identity` (department checks, keeping a user's department in step with
 its employee). `identity` needs employee data for the New User form but must not import
@@ -76,6 +76,15 @@ the ledger in their own transaction without importing finance, so `orders` decla
 (number allocation and audit event in the caller's transaction). Ledger attachments go to the
 private store under `finance-documents/` through `LedgerAttachmentStore` (stored before the
 transaction, removed if it fails). Invoice PDFs are rendered on request with `pdfkit`.
+`reporting` (Phase 8) reads the committed records of every earlier module directly (read models)
+and imports only their public interfaces: `finance` (`totalBalance`, `entryTypeLabel`), `identity`
+(`effectivePermissions`, `LoginThrottleService.lockedAccounts` for the admin dashboard), `health`
+(readiness for the system services) and `master-data` (current exchange rates). No module depends
+on `reporting`. Export jobs live in `report_exports`; `ReportWorker` runs inside each API process
+while the module is on (started in `server.ts`), claims due jobs with `FOR UPDATE SKIP LOCKED` and a
+renewed lease, reads one REPEATABLE READ snapshot, renders the PDF with the controlled template
+(`report-pdf.ts`) and stores it privately under `report-exports/`; downloads stream through the API
+after a permission check. Requesting an export wakes the worker in the same process.
 
 Rules, enforced by `pnpm check:architecture` in CI:
 

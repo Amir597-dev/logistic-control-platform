@@ -47,3 +47,16 @@ export function uploadRateLimiter(config: Config['rateLimit']): RequestHandler {
     },
   });
 }
+
+/** Tighter limit for report prints and exports, which read and render whole reports. */
+export function reportRateLimiter(config: Config['rateLimit']): RequestHandler {
+  return rateLimit({
+    windowMs: config.windowMs,
+    limit: config.reportMaxRequests,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: (_req, _res, next, options) => {
+      next(errors.rateLimited(options.windowMs / 1000));
+    },
+  });
+}

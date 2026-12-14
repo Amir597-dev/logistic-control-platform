@@ -210,6 +210,36 @@ Ledger entries have no update or delete route. Order charges and operations post
 (their reversal answers 409 with the source to correct). A second reversal of the same entry
 answers 409. A missing rate on the date answers 422 on the date field. See ADR 0009 for the rules.
 
+## Phase 8 endpoints (`ENABLED_MODULES` must include `reports`; otherwise 404)
+
+"Any report code" means any of `reports.order-dashboard`, `reports.customer-transactions`,
+`reports.employee-transactions`, `reports.operation-expenses`, `reports.expenses-by-order` and
+`reports.customer-operation`. Dates are inclusive `from`, exclusive `to`.
+
+| Method | Path                                    | Permission                                                  | Purpose                                                                                                        |
+| ------ | --------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| GET    | `/reports/overview`                     | any report code                                             | Order totals, customer and employee expenses of the period (each needs its code), recent exports               |
+| GET    | `/reports/options`                      | any report code                                             | Up to 50 `customers`, `employees`, `agents`, `expense-types` or `orders` (`kind`, `search`, `customerId`)      |
+| GET    | `/reports/order-dashboard`              | `reports.order-dashboard`                                   | Status counts and a page of `INCOMPLETE` / `COMPLETED` orders (order date, customer, agent, type, B/L)         |
+| GET    | `/reports/customer-transactions`        | `reports.customer-transactions`                             | `customerId`; opening / closing balance, period totals, grouped entries (`group`, `currency` filters)          |
+| GET    | `/reports/employee-transactions`        | `reports.employee-transactions`                             | `employeeId`; the same for an employee (no invoice payments)                                                   |
+| GET    | `/reports/operation-expenses`           | `reports.operation-expenses`                                | Operations by operation date at their current amounts (customer, order, type, expense type, File No.)          |
+| GET    | `/reports/expenses-by-order`            | `reports.expenses-by-order`                                 | Per order: order charges, operations, other order expenses and total in the period                             |
+| GET    | `/reports/expenses-by-order/:id`        | `reports.expenses-by-order` or `reports.customer-operation` | One order's expense lines (net per source), optionally for a period                                            |
+| GET    | `/reports/customer-operation/:id`       | `reports.customer-operation`                                | The invoice-style report of one order (all dates); `orderDetails`, `operationExpenses`, `attachmentReferences` |
+| POST   | `/reports/print`                        | the report's code                                           | Body `{ reportType, parameters }`; the **PDF** at once ("Print copy"; at most 5,000 rows; audited)             |
+| POST   | `/reports/exports`                      | the report's code                                           | Queue an export: 201, or 200 with `reused: true` for the identical export in progress                          |
+| GET    | `/reports/exports`, `/exports/overview` | any report code                                             | Exports of the reports the user may open (`reportType`, `status`, `createdBy`, dates, search); counts          |
+| GET    | `/reports/exports/:id`                  | the report's code                                           | One export with status, stage, progress and timestamps (404 for another report's export)                       |
+| POST   | `/reports/exports/:id/retry`            | the report's code                                           | Queue a failed export again (its requester only; 409 otherwise)                                                |
+| GET    | `/reports/exports/:id/content`          | the report's code                                           | The ready **PDF** (checked again at download; audited; 409 until ready)                                        |
+| GET    | `/dashboards/operations`                | `dashboard.operations`                                      | Order flow, queue, readiness, actions, activity (`from` / `to`, `shipmentType`, `owner`)                       |
+| GET    | `/dashboards/finance`                   | `dashboard.finance`                                         | Balances, period postings, invoices, rates, actions, activity (`from` / `to`, `accountType`)                   |
+| GET    | `/dashboards/admin`                     | `dashboard.admin`                                           | Users, sessions, services, governance, actions, audit activity (`from` / `to`, `departmentId`, `area`)         |
+
+Dashboard panels are `null` when the user lacks the view permission of their records. Prints,
+export requests and retries are limited by `REPORT_RATE_LIMIT_MAX_REQUESTS`. See ADR 0010.
+
 ## Rules for new endpoints
 
 - Validate params, query and body with schemas from `@lcs/contracts` via `handle(...)`;
