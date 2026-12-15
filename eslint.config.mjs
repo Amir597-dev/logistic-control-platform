@@ -20,6 +20,11 @@ export default tseslint.config(
       'backups/**',
       'apps/api/storage/**',
       'apps/api/src/generated/**',
+      '**/playwright-report/**',
+      '**/test-results/**',
+      'apps/e2e/.auth/**',
+      'apps/e2e/.storage/**',
+      'tests/performance/results/**',
     ],
   },
   js.configs.recommended,
@@ -51,7 +56,18 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.node } },
   },
   {
-    files: ['scripts/**/*.mjs', 'apps/api/scripts/**/*.mjs'],
+    files: [
+      'scripts/**/*.mjs',
+      'apps/api/scripts/**/*.mjs',
+      'infrastructure/scripts/**/*.mjs',
+      'tests/performance/**/*.mjs',
+    ],
+    rules: { 'no-console': 'off' },
+  },
+  {
+    // k6 scripts run in k6's JavaScript runtime, which provides these globals.
+    files: ['tests/performance/**/*.js'],
+    languageOptions: { globals: { __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly' } },
     rules: { 'no-console': 'off' },
   },
   {

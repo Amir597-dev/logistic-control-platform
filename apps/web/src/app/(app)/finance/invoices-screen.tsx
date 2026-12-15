@@ -58,6 +58,7 @@ import {
   useInvoice,
   useInvoicePdf,
 } from './finance-parts';
+import { ScrollArea } from '../../../components/records/scroll-area';
 
 const SORT_OPTIONS = [
   { value: 'issueDate:desc', field: 'Issue date', direction: 'newest' },
@@ -255,7 +256,7 @@ export function InvoicesScreen() {
         <h2 id={ids.heading} className="visually-hidden">
           Invoices
         </h2>
-        <div className={styles.tableScroll}>
+        <ScrollArea className={styles.tableScroll}>
           <table className={`data-table ${styles.ledgerTable}`} aria-busy={invoices.fetching}>
             <thead>
               <tr>
@@ -347,7 +348,7 @@ export function InvoicesScreen() {
               )}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
         {invoices.total !== null && invoices.total > 0 ? (
           <Pagination
             page={invoices.page}

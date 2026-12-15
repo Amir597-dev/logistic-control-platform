@@ -26,6 +26,7 @@ import orderStyles from '../orders/orders.module.css';
 import styles from './finance.module.css';
 import { rateText } from './finance-display';
 import { FinanceHeader, InfoNote } from './finance-parts';
+import { ScrollArea } from '../../../components/records/scroll-area';
 
 const PATH = '/exchange-rates';
 
@@ -133,7 +134,7 @@ export function RateHistoryScreen() {
         <h2 id={ids.heading} className="visually-hidden">
           Rate history
         </h2>
-        <div className={styles.tableScroll}>
+        <ScrollArea className={styles.tableScroll}>
           <table className={`data-table ${styles.ledgerTable}`} aria-busy={rates.fetching}>
             <thead>
               <tr>
@@ -172,7 +173,7 @@ export function RateHistoryScreen() {
               )}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
         {rates.total !== null && rates.total > 0 ? (
           <Pagination
             page={rates.page}

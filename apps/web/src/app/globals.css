@@ -388,7 +388,10 @@ svg {
 
 /* Keyboard accessibility */
 :focus-visible {
-  outline: none;
+  /* Transparent, so only the ring shows; Windows High Contrast (forced colours)
+     removes box shadows but draws this outline (Phase 9 A-005). */
+  outline: 2px solid transparent;
+  outline-offset: 1px;
   box-shadow: var(--focus-ring);
 }
 
@@ -402,6 +405,13 @@ svg {
 
 .mobile-bottom-navigation {
   display: none;
+}
+
+/* Wide-table wrapper (ScrollArea): absolutely positioned descendants, such as
+   visually hidden labels in table cells, stay inside the scrolling box instead
+   of widening the page on phones (Phase 9 defect D-004). */
+.scroll-area {
+  position: relative;
 }
 
 @media (max-width: 1199px) {

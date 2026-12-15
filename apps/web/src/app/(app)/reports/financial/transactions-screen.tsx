@@ -64,6 +64,7 @@ import {
   useReportOutput,
 } from '../report-parts';
 import styles from '../reports.module.css';
+import { ScrollArea } from '../../../../components/records/scroll-area';
 
 type AccountType = 'CUSTOMER' | 'EMPLOYEE';
 
@@ -535,7 +536,7 @@ function TransactionTable({
   });
 
   return (
-    <div className={styles.tableScroll}>
+    <ScrollArea className={styles.tableScroll}>
       <table className={`data-table ${styles.compactTable}`} aria-busy={fetching}>
         <thead>
           <tr>
@@ -571,7 +572,7 @@ function TransactionTable({
           )}
         </tbody>
       </table>
-    </div>
+    </ScrollArea>
   );
 }
 

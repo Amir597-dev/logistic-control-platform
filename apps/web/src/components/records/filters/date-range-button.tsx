@@ -78,7 +78,7 @@ export function DateRangeButton({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        aria-label={`${subject} dates: ${value ? label : 'all dates'}`}
+        aria-label={`${subject.replace(/ dates?$/i, '')} dates: ${label}`}
         onClick={() => {
           if (!open) setDraft(toPicker(value));
           setOpen((current) => !current);

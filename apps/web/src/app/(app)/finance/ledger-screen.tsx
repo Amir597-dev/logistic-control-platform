@@ -66,6 +66,7 @@ import {
   rateText,
 } from './finance-display';
 import { FinanceHeader, InfoNote, LedgerStatusBadge, Pairs, useLedgerEntry } from './finance-parts';
+import { ScrollArea } from '../../../components/records/scroll-area';
 
 const SORT_OPTIONS = [
   { value: 'transactionDate:desc', field: 'Transaction Date', direction: 'newest' },
@@ -324,7 +325,7 @@ export function LedgerScreen() {
         <h2 id={ids.heading} className="visually-hidden">
           Ledger transactions
         </h2>
-        <div className={styles.tableScroll}>
+        <ScrollArea className={styles.tableScroll}>
           <table className={`data-table ${styles.ledgerTable}`} aria-busy={entries.fetching}>
             <thead>
               <tr>
@@ -440,7 +441,7 @@ export function LedgerScreen() {
               )}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
         {entries.total !== null && entries.total > 0 ? (
           <Pagination
             page={entries.page}

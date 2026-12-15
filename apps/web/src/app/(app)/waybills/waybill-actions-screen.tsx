@@ -60,6 +60,7 @@ import {
   WaybillStatusBadge,
 } from './waybill-parts';
 import styles from './waybills.module.css';
+import { ScrollArea } from '../../../components/records/scroll-area';
 
 type Tab = 'correction' | 'reprint' | 'reversal';
 const TABS: readonly Tab[] = ['correction', 'reprint', 'reversal'];
@@ -502,7 +503,7 @@ function CorrectionTab({
           Reason, actor, time and changed values are written to audit history.
         </p>
         <Notice message={notice ? { tone: 'error', text: notice } : null} />
-        <div className={styles.tableScroll}>
+        <ScrollArea className={styles.tableScroll}>
           <table className={`data-table ${styles.correctionTable}`}>
             <caption className="visually-hidden">Original and corrected values</caption>
             <thead>
@@ -570,7 +571,7 @@ function CorrectionTab({
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
         <div className={styles.lockedAllocation}>
           <h3 className={styles.subTitle}>
             <ContainerIcon size={24} />

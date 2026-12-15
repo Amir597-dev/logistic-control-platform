@@ -55,6 +55,7 @@ import {
 } from './order-display';
 import { ChargesPanel, ContainersTable, ORDERS_PATH, StatusStepper, useOrder } from './order-parts';
 import styles from './orders.module.css';
+import { ScrollArea } from '../../../components/records/scroll-area';
 
 /** Sort choices of the toolbar: field and direction together. */
 const SORT_OPTIONS = [
@@ -260,7 +261,7 @@ export function OrdersScreen() {
           <h2 id={ids.heading} className="visually-hidden">
             {status ? `${ORDER_STATUS_LABELS[status]} orders` : 'All orders'}
           </h2>
-          <div className={styles.tableScroll}>
+          <ScrollArea className={styles.tableScroll}>
             <table className={`data-table ${styles.ordersTable}`} aria-busy={orders.fetching}>
               <thead>
                 <tr>
@@ -385,7 +386,7 @@ export function OrdersScreen() {
                 )}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
           {orders.total !== null && orders.total > 0 ? (
             <Pagination
               page={orders.page}

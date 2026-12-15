@@ -18,6 +18,7 @@ import { useHasPermission, useSession } from '../../../lib/session/session-provi
 import { allocationText, WAYBILLS_PATH } from './waybill-display';
 import { WaybillStatusBadge } from './waybill-parts';
 import styles from './waybills.module.css';
+import { ScrollArea } from '../../../components/records/scroll-area';
 
 const MAX_ROWS = 100;
 
@@ -90,7 +91,7 @@ function WaybillsTable({
           {waybills.fetching ? 'Loading…' : `Order ${orderNumber} has no waybills yet.`}
         </p>
       ) : (
-        <div className={styles.tableScroll}>
+        <ScrollArea className={styles.tableScroll}>
           <table className="data-table">
             <caption className="visually-hidden">Waybills of order {orderNumber}</caption>
             <thead>
@@ -120,7 +121,7 @@ function WaybillsTable({
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
     </section>
   );

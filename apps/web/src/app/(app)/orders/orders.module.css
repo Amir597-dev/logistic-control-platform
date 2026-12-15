@@ -65,6 +65,10 @@
 }
 
 .breadcrumb a {
+  /* WCAG 2.5.8 target size: at least 24 px tall (Phase 9 A-004). */
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
   text-decoration: none;
 }
 
@@ -542,7 +546,7 @@
   position: relative;
   width: 30px;
   height: 30px;
-  color: #1f8a3c;
+  color: var(--completed-text); /* #1f8a3c was 4.4:1 on white (Phase 9 A-003) */
   background: var(--white);
   border: 2px solid var(--gray-300);
   border-radius: 50%;
@@ -1034,7 +1038,7 @@
 }
 
 .check_ok svg {
-  color: #1f8a3c;
+  color: var(--completed-text); /* #1f8a3c was 4.4:1 on white (Phase 9 A-003) */
 }
 
 .check_error {
@@ -1157,7 +1161,7 @@
 }
 
 .timelineCurrent .timelineLabel {
-  color: #1f8a3c;
+  color: var(--completed-text); /* #1f8a3c was 4.4:1 on white (Phase 9 A-003) */
 }
 
 .timeline li.timelineCurrent::before {

@@ -153,7 +153,7 @@
 }
 
 .docReady {
-  color: #1f8a3c;
+  color: var(--completed-text); /* #1f8a3c was 4.4:1 on white (Phase 9 A-003) */
 }
 
 /* Amount column of the shorter tablet and phone tables. */
@@ -396,7 +396,7 @@
 }
 
 .docValidated {
-  color: #1f8a3c;
+  color: var(--completed-text); /* #1f8a3c was 4.4:1 on white (Phase 9 A-003) */
 }
 
 .docMissing {
@@ -446,7 +446,7 @@
 }
 
 .inlineSuccess {
-  color: #1f8a3c;
+  color: var(--completed-text); /* #1f8a3c was 4.4:1 on white (Phase 9 A-003) */
 }
 
 /* ------------------------------------------------- status effect box */
@@ -565,7 +565,7 @@
 
 .policy svg {
   flex-shrink: 0;
-  color: #1f8a3c;
+  color: var(--completed-text); /* #1f8a3c was 4.4:1 on white (Phase 9 A-003) */
 }
 
 /* ---------------------------------------------------------- detail */

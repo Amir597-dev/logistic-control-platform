@@ -16,6 +16,7 @@ import { useSession } from '../../../../lib/session/session-provider';
 import { REPORT_ROUTES } from '../report-display';
 import { OptionPicker, ReportFooter, ReportsHeader } from '../report-parts';
 import styles from '../reports.module.css';
+import { ScrollArea } from '../../../../components/records/scroll-area';
 
 const FINANCIAL_REPORTS: readonly {
   readonly type: ReportType;
@@ -77,7 +78,7 @@ export function FinancialReportsScreen() {
           Every report reads the posted ledger and operations; printed and exported PDFs carry the
           same totals as the screen.
         </p>
-        <div className={styles.tableScroll}>
+        <ScrollArea className={styles.tableScroll}>
           <table className={styles.catalogue}>
             <tbody>
               {reports.map((report) => (
@@ -104,7 +105,7 @@ export function FinancialReportsScreen() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       </section>
 
       {canOpenCustomerOperation ? (

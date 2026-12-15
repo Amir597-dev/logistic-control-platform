@@ -41,6 +41,7 @@ import {
   useReport,
 } from '../reports/report-parts';
 import styles from '../reports/reports.module.css';
+import { ScrollArea } from '../../../components/records/scroll-area';
 
 /**
  * Operations dashboard (approved template): order flow by status, the
@@ -213,7 +214,7 @@ export function OperationsDashboard({ switcher }: { readonly switcher: ReactNode
               <LayersIcon size={28} />
               {owner === 'me' ? 'My operational queue' : 'Operational queue'}
             </h2>
-            <div className={`${styles.tableScroll} ${styles.spaced}`}>
+            <ScrollArea className={`${styles.tableScroll} ${styles.spaced}`}>
               <table className={`data-table ${styles.compactTable}`}>
                 <thead>
                   <tr>
@@ -265,7 +266,7 @@ export function OperationsDashboard({ switcher }: { readonly switcher: ReactNode
                   )}
                 </tbody>
               </table>
-            </div>
+            </ScrollArea>
             {orders.queueTotal > orders.queue.length ? (
               <p className={styles.muted}>
                 Showing {orders.queue.length} of {orders.queueTotal} incomplete orders.

@@ -47,6 +47,7 @@ import {
   issuesToFields,
   useAccount,
 } from './finance-parts';
+import { ScrollArea } from '../../../components/records/scroll-area';
 
 /** The company the invoice is issued by (the system owner's brand; never the template's sample name). */
 const BRAND = 'Sora General Logistics Control System';
@@ -410,7 +411,7 @@ export function InvoiceEditorScreen() {
               Line items
             </h2>
             {errors.lines ? <p className="field-error">{errors.lines}</p> : null}
-            <div className={styles.tableScroll}>
+            <ScrollArea className={styles.tableScroll}>
               <table className={`data-table ${styles.linesTable}`}>
                 <thead>
                   <tr>
@@ -513,7 +514,7 @@ export function InvoiceEditorScreen() {
                   })}
                 </tbody>
               </table>
-            </div>
+            </ScrollArea>
             <button
               type="button"
               className="button button-secondary"

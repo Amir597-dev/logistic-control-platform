@@ -8,3 +8,8 @@ apps/api/prisma/migrations/**/migration.sql
 /backups
 /apps/api/storage
 /apps/api/src/generated
+playwright-report
+test-results
+/apps/e2e/.auth
+/apps/e2e/.storage
+/tests/performance/results

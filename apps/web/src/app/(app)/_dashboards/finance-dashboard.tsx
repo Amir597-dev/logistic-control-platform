@@ -45,6 +45,7 @@ import {
   useReport,
 } from '../reports/report-parts';
 import styles from '../reports/reports.module.css';
+import { ScrollArea } from '../../../components/records/scroll-area';
 
 /**
  * Finance dashboard (approved template): balances from the ledger, what was
@@ -283,7 +284,7 @@ export function FinanceDashboard({ switcher }: { readonly switcher: ReactNode })
               <FileIcon size={28} />
               Recent posted transactions
             </h2>
-            <div className={`${styles.tableScroll} ${styles.spaced}`}>
+            <ScrollArea className={`${styles.tableScroll} ${styles.spaced}`}>
               <table className={`data-table ${styles.compactTable}`}>
                 <thead>
                   <tr>
@@ -332,7 +333,7 @@ export function FinanceDashboard({ switcher }: { readonly switcher: ReactNode })
                   )}
                 </tbody>
               </table>
-            </div>
+            </ScrollArea>
             <Link href="/finance/ledger" className={`${styles.sectionLink} ${styles.spaced}`}>
               <ExternalLinkIcon size={18} />
               View all transactions

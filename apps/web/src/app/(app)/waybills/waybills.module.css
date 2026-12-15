@@ -230,7 +230,7 @@
 }
 
 .pdfReady {
-  color: #1f8a3c;
+  color: var(--completed-text); /* #1f8a3c was 4.4:1 on white (Phase 9 A-003) */
 }
 
 .pdfVoid {
@@ -486,7 +486,7 @@
 }
 
 .step_done .stepMarker {
-  color: #1f8a3c;
+  color: var(--completed-text); /* #1f8a3c was 4.4:1 on white (Phase 9 A-003) */
   background: none;
 }
 
@@ -618,7 +618,7 @@
 }
 
 .okText svg {
-  color: #1f8a3c;
+  color: var(--completed-text); /* #1f8a3c was 4.4:1 on white (Phase 9 A-003) */
 }
 
 .mutedLine {
@@ -843,7 +843,7 @@
 }
 
 .summaryGood > :first-child svg {
-  color: #1f8a3c;
+  color: var(--completed-text); /* #1f8a3c was 4.4:1 on white (Phase 9 A-003) */
 }
 
 .summaryPending {
@@ -1446,7 +1446,7 @@
 
 .correctedChanged svg {
   flex-shrink: 0;
-  color: #1f8a3c;
+  color: var(--completed-text); /* #1f8a3c was 4.4:1 on white (Phase 9 A-003) */
 }
 
 .lockedAllocation {
@@ -1491,7 +1491,7 @@
 }
 
 .impactGood .panelTitle svg {
-  color: #1f8a3c;
+  color: var(--completed-text); /* #1f8a3c was 4.4:1 on white (Phase 9 A-003) */
 }
 
 .dotList {
@@ -1503,7 +1503,7 @@
 }
 
 .dotList li::marker {
-  color: #1f8a3c;
+  color: var(--completed-text); /* #1f8a3c was 4.4:1 on white (Phase 9 A-003) */
 }
 
 .reprintColumns {
@@ -1590,7 +1590,7 @@
 }
 
 .permissionStrip > svg {
-  color: #1f8a3c;
+  color: var(--completed-text); /* #1f8a3c was 4.4:1 on white (Phase 9 A-003) */
 }
 
 .permissionStrip :global(.status) {
@@ -1678,7 +1678,7 @@
   position: absolute;
   top: 50%;
   right: 12px;
-  color: #1f8a3c;
+  color: var(--completed-text); /* #1f8a3c was 4.4:1 on white (Phase 9 A-003) */
   transform: translateY(-50%);
 }
 

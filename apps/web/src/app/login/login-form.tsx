@@ -3,7 +3,7 @@
 import { AuthSessionSchema, LoginRequestSchema } from '@lcs/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { type SubmitEvent, useId, useRef, useState } from 'react';
+import { type SubmitEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import styles from '../../components/auth/auth.module.css';
 import { PasswordField } from '../../components/auth/password-field';
@@ -41,6 +41,17 @@ export function LoginForm({ nextPath, notice }: LoginFormProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+  // Text typed (or autofilled) before React hydrated exists only in the DOM.
+  // Adopt it before the render that follows hydration, which would otherwise
+  // reset the controlled inputs to their empty state (Phase 9 defect D-003,
+  // seen on WebKit: the user name vanished and sign-in asked for it again).
+  useLayoutEffect(() => {
+    const typedUsername = usernameRef.current?.value ?? '';
+    const typedPassword = passwordRef.current?.value ?? '';
+    if (typedUsername !== '') setUsername(typedUsername);
+    if (typedPassword !== '') setPassword(typedPassword);
+  }, []);
 
   const login = useMutation({
     mutationFn: (body: { username: string; password: string }) =>

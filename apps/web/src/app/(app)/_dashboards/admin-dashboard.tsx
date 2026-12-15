@@ -41,6 +41,7 @@ import {
   useReport,
 } from '../reports/report-parts';
 import styles from '../reports/reports.module.css';
+import { ScrollArea } from '../../../components/records/scroll-area';
 
 const SERVICE_CLASS: Readonly<Record<ServiceState, string>> = {
   OPERATIONAL: 'status-completed',
@@ -261,7 +262,7 @@ export function AdminDashboard({ switcher }: { readonly switcher: ReactNode }) {
               <UserIcon size={28} />
               User access
             </h2>
-            <div className={`${styles.tableScroll} ${styles.spaced}`}>
+            <ScrollArea className={`${styles.tableScroll} ${styles.spaced}`}>
               <table className={`data-table ${styles.compactTable}`}>
                 <thead>
                   <tr>
@@ -294,7 +295,7 @@ export function AdminDashboard({ switcher }: { readonly switcher: ReactNode }) {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollArea>
             {canSeeUsers ? (
               <Link href="/admin/users" className={`${styles.sectionLink} ${styles.spaced}`}>
                 <ExternalLinkIcon size={18} />

@@ -58,6 +58,7 @@ import {
   WaybillStatusBadge,
 } from './waybill-parts';
 import styles from './waybills.module.css';
+import { ScrollArea } from '../../../components/records/scroll-area';
 
 const SORT_OPTIONS = [
   { value: 'waybillDate:desc', field: 'Waybill Date', direction: 'newest' },
@@ -248,7 +249,7 @@ export function WaybillsScreen() {
         <h2 id={ids.heading} className="visually-hidden">
           Waybills
         </h2>
-        <div className={styles.tableScroll}>
+        <ScrollArea className={styles.tableScroll}>
           <table className={`data-table ${styles.waybillsTable}`} aria-busy={waybills.fetching}>
             <thead>
               <tr>
@@ -371,7 +372,7 @@ export function WaybillsScreen() {
               )}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
         {waybills.total !== null && waybills.total > 0 ? (
           <Pagination
             page={waybills.page}

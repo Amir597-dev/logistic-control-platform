@@ -59,6 +59,7 @@ import {
   useOperationOrder,
 } from './operation-parts';
 import styles from './operations.module.css';
+import { ScrollArea } from '../../../components/records/scroll-area';
 
 const SORT_OPTIONS = [
   { value: 'operationDate:desc', field: 'Operation Date', direction: 'newest' },
@@ -337,7 +338,7 @@ export function OperationsScreen() {
               ? `Operations of order ${order.data.orderNumber}`
               : 'Operations of all orders'}
           </h2>
-          <div className={styles.tableScroll}>
+          <ScrollArea className={styles.tableScroll}>
             <table
               className={`data-table ${styles.operationsTable}`}
               aria-busy={operations.fetching}
@@ -531,7 +532,7 @@ export function OperationsScreen() {
                 )}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
           {operations.total !== null && operations.total > 0 ? (
             <Pagination
               page={operations.page}

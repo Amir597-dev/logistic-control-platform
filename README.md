@@ -15,7 +15,9 @@ deploy as separate containers, one PostgreSQL database and private document stor
 | `packages/configuration` | Shared TypeScript compiler settings                                    |
 | `infrastructure`         | Dockerfiles, Compose stacks, Caddy, PostgreSQL roles, backup scripts   |
 | `docs`                   | Architecture, decisions, environment, database and operations runbooks |
-| `scripts`                | Repository tooling (architecture boundary check)                       |
+| `apps/e2e`               | Playwright browser journeys, accessibility and responsive checks       |
+| `tests/performance`      | k6 load test                                                           |
+| `scripts`                | Repository tooling (architecture boundary check, UAT workbook)         |
 
 ## Prerequisites
 
@@ -63,6 +65,10 @@ On Windows, run the commands in PowerShell or Git Bash; every `pnpm` script is c
 | `pnpm verify`             | Format check, lint, architecture check, type check, unit tests |
 | `pnpm test`               | Unit tests in every workspace                                  |
 | `pnpm test:integration`   | API integration tests against `lcs_test`                       |
+| `pnpm e2e`                | Browser journeys and accessibility (Playwright, `apps/e2e`)    |
+| `pnpm perf`               | k6 load test with the spec 11 targets (`tests/performance`)    |
+| `pnpm restore-drill`      | Timed backup and restore drill against a database              |
+| `pnpm uat:workbook`       | Rebuild the UAT Excel workbook from `docs/uat`                 |
 | `pnpm build`              | Production builds                                              |
 | `pnpm db:migrate`         | Create and apply a new migration in development                |
 | `pnpm db:migrate:deploy`  | Apply pending migrations                                       |
@@ -87,3 +93,4 @@ API documentation (development): `http://localhost:4000/api/v1/openapi.json`.
 - [Phase 6 delivery notes](docs/phases/phase-6-waybill-management.md)
 - [Phase 7 delivery notes](docs/phases/phase-7-financial-workflows.md)
 - [Phase 8 delivery notes](docs/phases/phase-8-reports-dashboards.md)
+- [Phase 9 delivery notes](docs/phases/phase-9-integrated-testing-uat.md) and the [UAT pack](docs/uat)

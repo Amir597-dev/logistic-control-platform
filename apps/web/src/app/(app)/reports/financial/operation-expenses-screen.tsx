@@ -49,6 +49,7 @@ import {
   useReportOutput,
 } from '../report-parts';
 import styles from '../reports.module.css';
+import { ScrollArea } from '../../../../components/records/scroll-area';
 
 const SORT_FIELDS = ['operationDate'] as const;
 
@@ -215,7 +216,7 @@ export function OperationExpensesScreen() {
 
       <div className={styles.stack}>
         <section className={`panel ${orderStyles.tableCard}`} aria-label="Operations">
-          <div className={styles.tableScroll}>
+          <ScrollArea className={styles.tableScroll}>
             <table className={`data-table ${styles.compactTable}`} aria-busy={report.isFetching}>
               <thead>
                 <tr>
@@ -266,7 +267,7 @@ export function OperationExpensesScreen() {
                 )}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
           {data && data.rows.total > 0 ? (
             <Pagination
               page={data.rows.page}

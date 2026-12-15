@@ -60,6 +60,7 @@ import {
   usePeriod,
 } from '../report-parts';
 import styles from '../reports.module.css';
+import { ScrollArea } from '../../../../components/records/scroll-area';
 
 const SORT_FIELDS = ['requestedAt'] as const;
 
@@ -240,7 +241,7 @@ export function GeneratedReportsScreen() {
 
       <div className={styles.split}>
         <section className={`panel ${orderStyles.tableCard}`} aria-label="Report exports">
-          <div className={styles.tableScroll}>
+          <ScrollArea className={styles.tableScroll}>
             <table className="data-table" aria-busy={exports.fetching}>
               <thead>
                 <tr>
@@ -323,7 +324,7 @@ export function GeneratedReportsScreen() {
                 )}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
           {exports.total !== null && exports.total > 0 ? (
             <Pagination
               page={exports.page}

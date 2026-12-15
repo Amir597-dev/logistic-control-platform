@@ -45,6 +45,7 @@ import {
   useReportOutput,
 } from '../report-parts';
 import styles from '../reports.module.css';
+import { ScrollArea } from '../../../../components/records/scroll-area';
 
 const SECTIONS = [
   { key: 'orderDetails', label: 'Order details' },
@@ -242,7 +243,7 @@ export function CustomerOperationScreen({ orderId }: { readonly orderId: string 
               {sections.operationExpenses ? (
                 <section className={styles.paperBox}>
                   <h3>Operation expenses</h3>
-                  <div className={styles.tableScroll}>
+                  <ScrollArea className={styles.tableScroll}>
                     <table className={`data-table ${styles.compactTable}`}>
                       <thead>
                         <tr>
@@ -269,7 +270,7 @@ export function CustomerOperationScreen({ orderId }: { readonly orderId: string 
                         </tr>
                       </tbody>
                     </table>
-                  </div>
+                  </ScrollArea>
                 </section>
               ) : null}
               {sections.attachmentReferences ? (

@@ -40,6 +40,7 @@ import {
   useOperation,
 } from './operation-parts';
 import styles from './operations.module.css';
+import { ScrollArea } from '../../../components/records/scroll-area';
 
 /** Operation detail page (approved "Operation detail" templates). */
 export function OperationDetailScreen({ operationId }: { readonly operationId: string }) {
@@ -247,7 +248,7 @@ function OperationDetailView({
         <h2 id={ids.versions} className={styles.panelTitle}>
           Versions
         </h2>
-        <div className={styles.tableScroll}>
+        <ScrollArea className={styles.tableScroll}>
           <table className="data-table">
             <caption className="visually-hidden">
               Versions of operation {operation.fileNumber}
@@ -291,7 +292,7 @@ function OperationDetailView({
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       </section>
 
       {operation.documentHistory.length > 0 ? (
@@ -299,7 +300,7 @@ function OperationDetailView({
           <h2 id={ids.replaced} className={styles.panelTitle}>
             Replaced documents
           </h2>
-          <div className={styles.tableScroll}>
+          <ScrollArea className={styles.tableScroll}>
             <table className={`data-table ${styles.replacedTable}`}>
               <caption className="visually-hidden">Documents replaced by corrections</caption>
               <thead>
@@ -344,7 +345,7 @@ function OperationDetailView({
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         </section>
       ) : null}
 

@@ -60,6 +60,7 @@ import {
   WaybillOrderPicker,
 } from './waybill-parts';
 import styles from './waybills.module.css';
+import { ScrollArea } from '../../../components/records/scroll-area';
 
 interface DetailValues {
   driverName: string;
@@ -742,7 +743,7 @@ function ContainerAllocation({
           No recorded container is waiting for a waybill.
         </p>
       ) : (
-        <div className={styles.tableScroll}>
+        <ScrollArea className={styles.tableScroll}>
           <table className={`data-table ${styles.containerTable}`}>
             <caption className="visually-hidden">Containers available for this waybill</caption>
             <thead>
@@ -791,7 +792,7 @@ function ContainerAllocation({
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {allocation.unrecordedContainers > 0 ? (
         <p className={styles.emptyNote}>

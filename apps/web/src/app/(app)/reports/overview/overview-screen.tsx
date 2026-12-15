@@ -47,6 +47,7 @@ import {
 } from '../report-parts';
 import styles from '../reports.module.css';
 import { downloadBlob } from '../../../../lib/pdf-files';
+import { ScrollArea } from '../../../../components/records/scroll-area';
 
 /** Reports that open as a page from the catalogue (the customer operation report needs an order). */
 const CATALOGUE: readonly {
@@ -208,7 +209,7 @@ export function OverviewScreen() {
           <p className={`${styles.muted} ${styles.lead}`}>
             Run key operational and financial reports from committed records.
           </p>
-          <div className={styles.tableScroll}>
+          <ScrollArea className={styles.tableScroll}>
             <table className={styles.catalogue}>
               <thead>
                 <tr>
@@ -246,7 +247,7 @@ export function OverviewScreen() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         </section>
       </div>
 
@@ -279,7 +280,7 @@ function RecentExports({ items }: { readonly items: readonly ReportExport[] }) {
     return <p className={styles.empty}>No report has been exported yet.</p>;
   }
   return (
-    <div className={styles.tableScroll}>
+    <ScrollArea className={styles.tableScroll}>
       <table className="data-table">
         <thead>
           <tr>
@@ -333,6 +334,6 @@ function RecentExports({ items }: { readonly items: readonly ReportExport[] }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollArea>
   );
 }

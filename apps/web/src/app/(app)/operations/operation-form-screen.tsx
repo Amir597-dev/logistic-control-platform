@@ -67,6 +67,7 @@ import {
   useOperationOrder,
 } from './operation-parts';
 import styles from './operations.module.css';
+import { ScrollArea } from '../../../components/records/scroll-area';
 
 const DEBOUNCE_MS = 350;
 
@@ -630,7 +631,7 @@ export function OperationFormScreen() {
                 </span>
               )}
             </div>
-            <div className={styles.tableScroll}>
+            <ScrollArea className={styles.tableScroll}>
               <table className={`data-table ${styles.docTable}`}>
                 <caption className="visually-hidden">Documents to post with the operation</caption>
                 <thead>
@@ -728,7 +729,7 @@ export function OperationFormScreen() {
                   })}
                 </tbody>
               </table>
-            </div>
+            </ScrollArea>
             <input
               ref={fileInput}
               type="file"

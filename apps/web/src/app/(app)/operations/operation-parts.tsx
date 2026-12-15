@@ -49,6 +49,7 @@ import {
   rateText,
 } from './operation-display';
 import styles from './operations.module.css';
+import { ScrollArea } from '../../../components/records/scroll-area';
 
 export function operationQueryKey(id: string) {
   return [OPERATIONS_PATH, 'detail', id] as const;
@@ -269,7 +270,7 @@ export function DocumentsTable({
       <h2 id={headingId} className={styles.panelTitle}>
         {title} ({operation.documentPackage.uploaded}/{operation.documentPackage.total})
       </h2>
-      <div className={styles.tableScroll}>
+      <ScrollArea className={styles.tableScroll}>
         <table className={`data-table ${styles.docTable}`}>
           <caption className="visually-hidden">
             Documents of operation {operation.fileNumber}
@@ -346,7 +347,7 @@ export function DocumentsTable({
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollArea>
       <input
         ref={inputRef}
         type="file"

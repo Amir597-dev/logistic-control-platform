@@ -24,6 +24,7 @@ import {
   statusSteps,
 } from './order-display';
 import styles from './orders.module.css';
+import { ScrollArea } from '../../../components/records/scroll-area';
 
 /** Every order query key starts with this, so invalidating it refreshes lists and details. */
 export const ORDERS_PATH = '/orders';
@@ -151,7 +152,7 @@ export function ContainersTable({
     return <p className={styles.mutedText}>No containers recorded yet.</p>;
   }
   return (
-    <div className={styles.tableScroll}>
+    <ScrollArea className={styles.tableScroll}>
       <table className={`data-table ${styles.compactTable}`}>
         <caption className="visually-hidden">{caption}</caption>
         <thead>
@@ -189,7 +190,7 @@ export function ContainersTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollArea>
   );
 }
 

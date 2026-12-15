@@ -24,6 +24,7 @@ import {
   operationStateLabel,
 } from './operation-display';
 import styles from './operations.module.css';
+import { ScrollArea } from '../../../components/records/scroll-area';
 
 const MAX_ROWS = 100;
 
@@ -101,7 +102,7 @@ function OperationsTable({
           {operations.fetching ? 'Loading…' : `Order ${orderNumber} has no operations yet.`}
         </p>
       ) : (
-        <div className={styles.tableScroll}>
+        <ScrollArea className={styles.tableScroll}>
           <table className="data-table">
             <caption className="visually-hidden">Operations of order {orderNumber}</caption>
             <thead>
@@ -145,7 +146,7 @@ function OperationsTable({
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
       {total > MAX_ROWS ? (
         <p className={styles.mutedText}>

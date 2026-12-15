@@ -88,3 +88,41 @@ No `NEXT_PUBLIC_*` variables are used: nothing secret or environment-specific re
 
 Root `.env` (development) and `infrastructure/compose/stack.env` (staging): see the
 `.example` files next to them.
+
+## Test and operations tools (Phase 9)
+
+These variables configure the testing tools, **not the application**: set them in the terminal (or
+as GitHub Actions secrets) for one run. Do not add them to `apps/api/.env`, `apps/web/.env.local` or
+a deployed environment. Locally every tool works without them: the browser tests and the restore
+drill read `apps/api/.env.test`, and the load test reads the accounts seeded by `pnpm e2e`.
+
+### Browser tests (`pnpm e2e`, `apps/e2e`)
+
+| Variable                       | Default        | Secret | Notes                                                                                                                                                                                                           |
+| ------------------------------ | -------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `E2E_BASE_URL`                 | _(unset)_      | no     | Runs against a site that is already running (staging smoke) instead of starting the local stack. Nothing is reset; sample records marked "E2E Sample" are reused, and each run adds its own orders and deposits |
+| `E2E_SEED_FILE`                | _(unset)_      | yes    | Required with `E2E_BASE_URL`: path to a JSON file **outside the repository** with the admin, operations and finance accounts (shape in `apps/e2e/README.md`). Only read, never rewritten                        |
+| `E2E_API_PORT`, `E2E_WEB_PORT` | `4100`, `3100` | no     | Ports of the local stack Playwright starts                                                                                                                                                                      |
+
+### Load test (`pnpm perf`, `tests/performance`)
+
+| Variable                                        | Default                        | Secret | Notes                                                                                                                 |
+| ----------------------------------------------- | ------------------------------ | ------ | --------------------------------------------------------------------------------------------------------------------- |
+| `K6_API_URL`                                    | `http://127.0.0.1:4100/api/v1` | no     | API under test                                                                                                        |
+| `K6_ORIGIN`                                     | `http://localhost:3100`        | no     | Must be one of the API's `WEB_ORIGINS`                                                                                |
+| `K6_USERNAME`, `K6_PASSWORD`                    | from `apps/e2e/.auth`          | yes    | Account the virtual users sign in with; required against staging                                                      |
+| `K6_BIN`                                        | `k6`                           | no     | Path to the k6 executable when it is not on `PATH`                                                                    |
+| `LOAD_VUS`, `LOAD_DURATION`, `LOAD_SEED_ORDERS` | `50`, `3m`, `200`              | no     | Users, time at full load, orders created first. (`K6_VUS` / `K6_DURATION` are k6's own and would replace the ramp-up) |
+| `K6_DEBUG`                                      | _(unset)_                      | no     | `1` prints the first failed requests of each virtual user                                                             |
+
+During a staging load test, temporarily raise the API's `RATE_LIMIT_MAX_REQUESTS` and
+`LOGIN_RATE_LIMIT_MAX_REQUESTS` (every request comes from one IP), restart the API, and restore the
+values afterwards.
+
+### Restore drill (`pnpm restore-drill`)
+
+| Variable                   | Default                                          | Secret | Notes                                                                                 |
+| -------------------------- | ------------------------------------------------ | ------ | ------------------------------------------------------------------------------------- |
+| `RESTORE_DRILL_SOURCE_URL` | `DATABASE_MIGRATION_URL` of `apps/api/.env.test` | yes    | Owner-role URL of the database to drill; the role must be allowed to create databases |
+| `PGPASSWORD`               | _(unset)_                                        | yes    | Password when it is not in the URL                                                    |
+| `PG_BIN`                   | _(on `PATH`)_                                    | no     | Folder of `pg_dump`, `pg_restore` and `psql`                                          |

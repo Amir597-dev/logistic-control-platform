@@ -83,7 +83,10 @@ function readMultipart(
           // busboy reports partsLimit when the count *reaches* the limit, so one
           // more is allowed here: only a part beyond the expected ones fails.
           parts: textFields.size + fileFields.size + 1,
-          fileSize: options.maxFileBytes,
+          // busboy also reports `limit` when a file *reaches* fileSize, which refused
+          // a file of exactly the advertised size (Phase 9 defect D-001). One byte
+          // more is read, so only a file above the limit is refused.
+          fileSize: options.maxFileBytes + 1,
         },
       });
     } catch {
@@ -93,6 +96,10 @@ function readMultipart(
 
     const fields = new Map<string, string>();
     const files: UploadedFile[] = [];
+    // Fields whose file has started: a file is added to `files` only when its
+    // stream closes, so a second part of the same field may arrive before that
+    // (Phase 9 defect D-002).
+    const fileFieldsSeen = new Set<string>();
     const fieldErrors: Record<string, string> = {};
     let failure: Error | undefined;
     let pendingFiles = 0;
@@ -121,7 +128,8 @@ function readMultipart(
     });
 
     parser.on('file', (name, stream, info) => {
-      const known = fileFields.has(name) && !files.some((file) => file.field === name);
+      const known = fileFields.has(name) && !fileFieldsSeen.has(name);
+      if (fileFields.has(name)) fileFieldsSeen.add(name);
       if (!known) {
         fieldErrors[name] = fileFields.has(name)
           ? 'Upload one file per document'

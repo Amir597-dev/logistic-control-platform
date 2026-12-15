@@ -38,3 +38,8 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Browser tests (Phase 9): seeded accounts, document storage and the web build
+/apps/e2e/.auth/
+/apps/e2e/.storage/
+/tests/performance/results/
