@@ -114,6 +114,7 @@ drill read `apps/api/.env.test`, and the load test reads the accounts seeded by 
 | `K6_BIN`                                        | `k6`                           | no     | Path to the k6 executable when it is not on `PATH`                                                                    |
 | `LOAD_VUS`, `LOAD_DURATION`, `LOAD_SEED_ORDERS` | `50`, `3m`, `200`              | no     | Users, time at full load, orders created first. (`K6_VUS` / `K6_DURATION` are k6's own and would replace the ramp-up) |
 | `K6_DEBUG`                                      | _(unset)_                      | no     | `1` prints the first failed requests of each virtual user                                                             |
+| `LOAD_SETUP_TIMEOUT`                            | `15m`                          | no     | Time allowed for `setup()` (sign-in, sample customer and seed orders) before the users start                          |
 
 During a staging load test, temporarily raise the API's `RATE_LIMIT_MAX_REQUESTS` and
 `LOGIN_RATE_LIMIT_MAX_REQUESTS` (every request comes from one IP), restart the API, and restore the

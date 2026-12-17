@@ -59,8 +59,12 @@ function routes(): Record<Role, string[]> {
 
 for (const role of ['operations', 'finance', 'admin'] as const) {
   test(`${role} pages meet WCAG 2.2 AA and fit the screen @mobile`, async ({ page }, info) => {
+    const urls = routes()[role];
+    // One test walks every page of the role: allow time per page, since a
+    // remote staging server can take several seconds for each one.
+    test.setTimeout(30_000 + urls.length * 20_000);
     await signIn(page, role);
-    for (const url of routes()[role]) {
+    for (const url of urls) {
       await page.goto(url);
       await settled(page);
       await expectAccessible(page, url);
