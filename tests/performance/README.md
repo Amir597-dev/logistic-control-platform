@@ -13,7 +13,7 @@ Baseline load test with the spec section 11 targets (ADR 0011):
 Mix per iteration: 70 % reads (order list / search / detail, operations, waybills, customers, ledger,
 balance), 20 % writes (an order and a deposit), 10 % reports (order dashboard, customer
 transactions, expenses by order, operations dashboard). File transfer is excluded, as the
-specification says. `setup()` first creates `LOAD_SEED_ORDERS` (200) orders so lists are representative.
+specification says. `setup()` first creates `LOAD_SEED_ORDERS` (200) orders so lists are representative, printing its progress; it may take up to `LOAD_SETUP_TIMEOUT` (15 m), since a remote staging server is much slower at this than a local one.
 
 ## Run
 

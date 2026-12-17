@@ -44,6 +44,14 @@ Free-tier terms change; check each provider's pricing page when you sign up.
 3. Choose **one region** for everything, close to the client: e.g. **Frankfurt** (Neon
    `AWS Europe Central 1` / Render `Frankfurt`) or **Singapore**. Same region = faster.
 
+   > **Measured on staging (2026-12-17):** with the API in Virginia and the database in Frankfurt,
+   > reads took 2.9 s and writes 5.5 s at the 95th percentile, because every request makes many
+   > database round trips in sequence and each one crossed the Atlantic. With the API moved to
+   > Frankfurt: 1.0 s and 1.6 s, measured from Ethiopia on free plans
+   > ([evidence](../uat/evidence/staging-load-test-2026-12-17.md)). Render cannot move a service to
+   > another region: create new services in the right region and delete the old ones. Keep the
+   > S3-compatible document storage in the same region too.
+
 ---
 
 ## Step 1 — Neon (PostgreSQL)

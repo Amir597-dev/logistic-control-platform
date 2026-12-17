@@ -20,6 +20,9 @@ const ORIGIN = __ENV.K6_ORIGIN || 'http://localhost:3100';
 const VUS = Number(__ENV.LOAD_VUS || 50);
 const DURATION = __ENV.LOAD_DURATION || '3m';
 const SEED_ORDERS = Number(__ENV.LOAD_SEED_ORDERS || 200);
+// setup() creates the seed orders one by one: on a remote staging server that
+// takes far longer than k6's 60 s default.
+const SETUP_TIMEOUT = __ENV.LOAD_SETUP_TIMEOUT || '15m';
 
 const serverErrors = new Counter('server_errors');
 
@@ -47,6 +50,7 @@ export const options = {
     checks: ['rate>0.99'],
     server_errors: ['count<1'],
   },
+  setupTimeout: SETUP_TIMEOUT,
   summaryTrendStats: ['avg', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
 };
 
@@ -129,6 +133,7 @@ export function setup() {
   });
   const agent = post('/agents', { name: `Load Test Agent ${suffix}` });
   const orders = [];
+  const started = Date.now();
   for (let index = 0; index < SEED_ORDERS; index += 1) {
     orders.push(
       post('/orders', {
@@ -141,6 +146,11 @@ export function setup() {
         bulk: { quantity: '100', quantityUnit: 'MT', weightTons: '100' },
       }).id,
     );
+    if ((index + 1) % 10 === 0 || index + 1 === SEED_ORDERS) {
+      console.log(
+        `setup: ${index + 1}/${SEED_ORDERS} seed orders (${Math.round((Date.now() - started) / 1000)} s)`,
+      );
+    }
   }
   return { customerId: customer.id, agentId: agent.id, orders, suffix };
 }

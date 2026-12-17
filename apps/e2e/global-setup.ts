@@ -47,11 +47,27 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
   }
   const seed = JSON.parse(readFileSync(process.env.E2E_SEED_FILE ?? SEED_FILE, 'utf8')) as SeedData;
 
-  const api = await request.newContext({ baseURL, extraHTTPHeaders: { Origin: baseURL } });
+  // The API compares Origin with WEB_ORIGINS exactly: send the bare origin, so
+  // a trailing slash or path in E2E_BASE_URL does not make it refuse sign-in.
+  const origin = new URL(baseURL).origin;
+  const api = await request.newContext({ baseURL: origin, extraHTTPHeaders: { Origin: origin } });
   const login = await api.post('/api/v1/auth/login', {
     data: { username: seed.accounts.admin.username, password: seed.accounts.admin.password },
   });
-  if (!login.ok()) throw new Error(`Admin sign-in failed: ${String(login.status())}`);
+  if (!login.ok()) {
+    const body = (await login.text()).slice(0, 300);
+    const hint =
+      login.status() === 401
+        ? 'check the admin user name and password in the accounts file'
+        : body.includes('ORIGIN_NOT_ALLOWED')
+          ? `add ${origin} to the API's WEB_ORIGINS on that environment, or fix E2E_BASE_URL`
+          : body.trimStart().startsWith('{')
+            ? 'see the API answer above'
+            : 'the answer is not from the API: a proxy, firewall or bot protection may block automated requests';
+    throw new Error(
+      `Admin sign-in at ${origin} failed: ${String(login.status())} ${body}\nHint: ${hint}`,
+    );
+  }
   const csrf = ((await login.json()) as { data: { csrfToken: string } }).data.csrfToken;
   const headers = { 'X-CSRF-Token': csrf };
 
