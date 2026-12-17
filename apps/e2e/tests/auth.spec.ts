@@ -37,8 +37,12 @@ test.describe('sign-in and session @mobile', () => {
   test('sends the user to the login page when the session ends', async ({ page, context }) => {
     await signIn(page, 'operations');
     await context.clearCookies();
-    await page.goto('/orders');
-    await expect(page).toHaveURL(/\/login/);
+    // A fresh tab: the signed-in tab's own background requests also notice the
+    // ended session and move to /login, which can cancel a navigation started
+    // at the same moment (net::ERR_ABORTED on slower servers).
+    const tab = await context.newPage();
+    await tab.goto('/orders');
+    await expect(tab).toHaveURL(/\/login/);
   });
 
   test('login page meets WCAG 2.2 AA', async ({ page }) => {

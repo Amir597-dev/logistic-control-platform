@@ -47,7 +47,34 @@ calculations.
   balances and migrations identical; backup 40.7 s, restore 8.7 s (target 8 h).
 - [Load test](../uat/evidence/load-test-2026-12-14.md): 50 users without think time, 44,147
   requests, 0 errors; p95 reads 336 ms, writes 652 ms, reports 399 ms (all within spec 11).
+- [Staging load test and region fix](../uat/evidence/staging-load-test-2026-12-17.md): API moved
+  from Virginia to Frankfurt next to the database; 10 users, 1,767 requests, 0 errors; p95 reads
+  996 ms, writes 1.57 s, reports 956 ms (reports within target; reads and writes measured from
+  Ethiopia on free plans, not used for sign-off).
 - Playwright HTML report: `apps/e2e/playwright-report` (CI artifact `playwright-report`).
+
+## Staging runs
+
+Staging: Render (web and API, free plan) and Neon (free plan), API and database both in Frankfurt.
+
+| Date       | Run                                                                    | Result                                                                                                                                                                                                                                                                                                                                               |
+| ---------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-16 | `pnpm e2e -- --project=chromium` with `E2E_BASE_URL` / `E2E_SEED_FILE` | 14 of 16 passed. The two failures were test timing on the slower server, not application defects: the accessibility walk of 11 operations pages ran out of its 60 s test budget, and the session-end test's navigation was cancelled by the page's own redirect to login. Fixed in the tests (20 s per page; a fresh tab). Re-run on staging pending |
+| 2026-12-16 | Setup sign-in                                                          | First answered 403: the `Origin` header was built from `E2E_BASE_URL` as given. The setup now sends the bare origin and explains a failed sign-in (credentials, `WEB_ORIGINS`, or a blocking proxy)                                                                                                                                                  |
+| 2026-12-17 | `pnpm perf` (10 users), API in Virginia, database in Frankfurt         | 0 errors; p95 reads 2.91 s, writes 5.48 s, reports 3.17 s. Health checks showed 0.3–0.6 s spent on database checks alone, and an 18 s first request (free service waking up)                                                                                                                                                                         |
+| 2026-12-17 | Region fix                                                             | API and web services recreated in Frankfurt, next to the Neon database                                                                                                                                                                                                                                                                               |
+| 2026-12-17 | `pnpm perf` (10 users), everything in Frankfurt                        | 0 errors; p95 reads 996 ms, writes 1.57 s, reports 956 ms; a seed order 0.4 s instead of 3.7 s; throughput 2.4 → 16 requests per second                                                                                                                                                                                                              |
+
+Lessons for production hosting:
+
+- **Web, API, database and document storage in one region.** A cross-region database multiplied
+  request times by 3–9 times, because each request makes many database round trips in sequence.
+  Frankfurt is the nearest of the usual regions to the users in Ethiopia and Djibouti.
+- **An instance that does not sleep.** Free services sleep when idle; the first request then waited
+  18 s.
+- **Load-test scripts:** setup now has 15 minutes (`LOAD_SETUP_TIMEOUT`) instead of k6's 60 s
+  default and prints its progress; staging needs `RATE_LIMIT_MAX_REQUESTS` and
+  `LOGIN_RATE_LIMIT_MAX_REQUESTS` raised during the run only (every request comes from one IP).
 
 ## Known risks for the client's decision
 
@@ -66,6 +93,7 @@ at production volume (R-003), real Safari / iOS (R-004), manual screen-reader ch
   first: k6 cleared each user's session cookie after every iteration, and k6's own `K6_VUS` /
   `K6_DURATION` variables replaced the ramp-up scenario (now `LOAD_VUS` / `LOAD_DURATION`).
 - `pnpm restore-drill`: PASSED (see Evidence).
+- Staging: see "Staging runs". The staging restore drill has not been run yet.
 - `pnpm uat:workbook`: workbook rebuilt from the Markdown; formulas checked by reading the file
   back (LibreOffice recalculation is not available on Windows; Excel computes them on opening).
 - Observation, not a defect: the API logs a `pg` deprecation warning ("client.query() when the
