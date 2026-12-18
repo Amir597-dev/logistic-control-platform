@@ -1,72 +1,356 @@
-/* User Role permission matrix: permissions down, departments across. */
+/* User Role: permissions grouped by module, with the departments that hold them. */
 
-.matrix th,
-.matrix td {
+.table th,
+.table td {
   vertical-align: middle;
 }
 
-.departmentHeader {
-  min-width: 120px;
-  text-align: center;
-  white-space: nowrap;
+.nameColumn {
+  width: 30%;
 }
 
-.unsaved {
+.departmentsColumn {
+  width: 22%;
+}
+
+.groupRow th {
+  padding: 0;
+  background: transparent;
+  border-bottom: 1px solid var(--gray-200);
+  border-radius: 0;
+}
+
+.groupToggle {
+  width: 100%;
+  padding: 12px var(--space-4);
+  color: var(--navy-950);
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.groupToggle:hover {
+  background: var(--gray-50);
+}
+
+.groupName {
+  font-weight: 700;
+}
+
+.groupCount {
+  color: var(--gray-600);
+  font-weight: 400;
+}
+
+.chevronOpen,
+.chevronClosed {
+  flex: none;
+  transition: transform 120ms ease;
+}
+
+.chevronClosed {
+  transform: rotate(-90deg);
+}
+
+.moduleOff {
+  margin-left: var(--space-2);
+  padding: 2px 8px;
   color: var(--warning-text);
+  background: var(--warning-bg);
+  border-radius: 999px;
   font-size: 12px;
   font-weight: 500;
 }
 
-.groupRow th {
-  padding-top: var(--space-4);
+/* A row header (<th>), styled as a body cell. */
+.table tbody th.nameCell {
+  padding-left: calc(var(--space-4) + 26px);
   color: var(--navy-950);
-  background: var(--gray-100);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  background: transparent;
+  border-bottom: 1px solid var(--gray-200);
+  border-radius: 0;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: normal;
 }
 
-.moduleOff {
+.mobileDescription {
+  display: none;
+}
+
+.departmentsCell {
+  white-space: nowrap;
+}
+
+.none {
   color: var(--gray-600);
-  font-weight: 500;
-  text-transform: none;
 }
 
-.permissionCell {
-  min-width: 260px;
-  font-weight: 500;
-  text-align: left;
+.holderCount {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
 }
 
-.permissionDescription {
+.tooltipHost {
+  position: relative;
+  display: inline-block;
+  cursor: default;
+  border-radius: var(--radius-sm);
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 20;
+  bottom: calc(100% + 6px);
+  left: 0;
+  width: max-content;
+  max-width: 280px;
+  padding: 6px 10px;
+  color: var(--white);
+  background: var(--navy-950);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  font-size: 13px;
+  font-weight: 400;
+  white-space: normal;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.tooltipHost:hover .tooltip,
+.tooltipHost:focus-visible .tooltip {
+  visibility: visible;
+  opacity: 1;
+}
+
+.descriptionCell {
+  color: var(--gray-600);
+}
+
+.description {
   display: block;
 }
 
-.permissionCode {
+.code {
   margin-top: 2px;
   display: block;
   color: var(--gray-500);
   font-size: 12px;
 }
 
-.checkCell {
-  text-align: center;
+/* "PERMISSIONS 45" under the table. */
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.checkCell input[type='checkbox'] {
-  width: 20px;
-  height: 20px;
+.summaryLabel {
+  color: var(--gray-600);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.summaryValue {
+  color: var(--navy-950);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* Edit dialog */
+.editDialog {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.dialogHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.dialogField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dialogField textarea {
+  resize: none;
+}
+
+.dialogField input[readonly],
+.dialogField textarea[readonly] {
+  color: var(--gray-600);
+  background: var(--gray-50);
+}
+
+.fieldLabel {
+  color: var(--navy-950);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.pickerField {
+  position: relative;
+}
+
+.pickerTrigger {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 72px 0 12px;
+  color: var(--navy-950);
+  background: var(--white);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
-.checkCell input[type='checkbox']:disabled {
+.pickerTrigger svg {
+  position: absolute;
+  right: 12px;
+}
+
+.pickerChevron,
+.pickerChevronOpen {
+  transition: transform 120ms ease;
+}
+
+.pickerChevronOpen {
+  transform: rotate(180deg);
+}
+
+.pickerTrigger:disabled {
   cursor: default;
+  opacity: 0.6;
 }
 
-.footerActions {
+.pickerClear {
+  position: absolute;
+  top: 50%;
+  right: 40px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--gray-600);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(-50%);
+}
+
+.pickerClear:hover {
+  color: var(--navy-950);
+  background: var(--gray-100);
+}
+
+.pickerPanel {
+  padding: var(--space-3);
+  background: var(--white);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.pickerSearch {
+  width: 100%;
+}
+
+.pickerOptions {
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.chipList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: var(--space-2);
+}
+
+.chip {
+  padding: 4px 6px 4px 12px;
+  color: var(--navy-950);
+  background: var(--white);
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.chipRemove {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--gray-600);
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chipRemove:hover {
+  color: var(--navy-950);
+  background: var(--gray-100);
+}
+
+@media (max-width: 767px) {
+  .descriptionColumn,
+  .descriptionCell {
+    display: none;
+  }
+
+  .table tbody th.nameCell {
+    padding-left: var(--space-4);
+  }
+
+  .mobileDescription {
+    margin-top: 2px;
+    display: block;
+    color: var(--gray-600);
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .departmentsCell {
+    white-space: normal;
+  }
 }

@@ -2,24 +2,34 @@
 
 import {
   type DepartmentPermissions,
+  DepartmentPermissionsSchema,
   type ModuleId,
-  type PermissionCode,
   type PermissionDescriptor,
   type PermissionMatrix,
   PermissionMatrixSchema,
 } from '@lcs/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useMemo, useState } from 'react';
+import { z } from 'zod';
 
+import { ChevronDownIcon } from '../../../../components/icons';
+import { type FilterField, splitList } from '../../../../components/records/filters/filter-model';
+import { useFilters } from '../../../../components/records/filters/use-filters';
+import { ListToolbar } from '../../../../components/records/list-toolbar';
 import { Notice, type NoticeMessage } from '../../../../components/records/notice';
 import styles from '../../../../components/records/records.module.css';
+import { RowActionsMenu } from '../../../../components/records/row-actions-menu';
+import { useListState } from '../../../../components/records/use-list-state';
 import { apiRequest } from '../../../../lib/api/client';
 import { ApiError } from '../../../../lib/api/errors';
 import { describeApiError } from '../../../../lib/api/form-errors';
 import { useHasPermission } from '../../../../lib/session/session-provider';
-import matrixStyles from './user-roles.module.css';
+import { type DepartmentChange, PermissionDialog } from './permission-dialog';
+import roleStyles from './user-roles.module.css';
 
 const QUERY_KEY = ['/department-permissions'] as const;
+const UpdatedDepartmentsSchema = z.array(DepartmentPermissionsSchema);
+const LIST_DEFAULTS = { sort: 'name', order: 'asc', sortFields: ['name'] } as const;
 
 const MODULE_LABELS: Readonly<Record<ModuleId, string>> = {
   identity: 'Users and administration',
@@ -31,75 +41,137 @@ const MODULE_LABELS: Readonly<Record<ModuleId, string>> = {
   reports: 'Reports',
 };
 
-/** Unsaved changes: department id → the complete set of codes being edited. */
-type Drafts = Readonly<Record<string, ReadonlySet<PermissionCode>>>;
+interface Group {
+  readonly module: ModuleId;
+  readonly enabled: boolean;
+  readonly permissions: readonly PermissionDescriptor[];
+}
 
-function groupByModule(permissions: readonly PermissionDescriptor[]) {
+function groupByModule(permissions: readonly PermissionDescriptor[]): Group[] {
   const groups = new Map<ModuleId, PermissionDescriptor[]>();
   for (const permission of permissions) {
     const group = groups.get(permission.module) ?? [];
     group.push(permission);
     groups.set(permission.module, group);
   }
-  return [...groups.entries()];
+  return [...groups.entries()].map(([module, list]) => ({
+    module,
+    enabled: list.every((permission) => permission.moduleEnabled),
+    permissions: list,
+  }));
 }
 
-function sameSet(a: ReadonlySet<string>, b: readonly string[]) {
-  return a.size === b.length && b.every((code) => a.has(code));
+function plural(count: number, word: string) {
+  return `${String(count)} ${word}${count === 1 ? '' : 's'}`;
 }
 
 /**
  * Client "Setup > User Role": permissions are granted to departments (ADR
- * 0002) and every user inherits the grants of their department. Each
- * department column is saved on its own, carrying the version that was read.
- * The API refuses a change that would leave no active administrator able to
- * manage users and permissions.
+ * 0002) and every user inherits the grants of their department. The list
+ * shows each permission with the departments that hold it, grouped by module
+ * (groups start collapsed). "Edit permission" changes which departments hold
+ * one permission; the API saves all of those changes together or none, and
+ * refuses a change that would leave no active administrator (ADR 0012).
  */
 export function UserRolesScreen() {
   const canManage = useHasPermission('department-permissions.manage');
   const queryClient = useQueryClient();
-  const [drafts, setDrafts] = useState<Drafts>({});
+  const titleId = useId();
+  const listState = useListState(LIST_DEFAULTS);
+  const search = listState.state.search;
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
+  const [editing, setEditing] = useState<PermissionDescriptor | null>(null);
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  /** Groups the user opened or closed; the rest follow the default. */
+  const [toggled, setToggled] = useState<Readonly<Partial<Record<ModuleId, boolean>>>>({});
 
   const matrix = useQuery({
     queryKey: QUERY_KEY,
     queryFn: ({ signal }) =>
       apiRequest('/department-permissions', { schema: PermissionMatrixSchema, signal }),
   });
+  const data: PermissionMatrix | undefined = matrix.data;
+  const departments = useMemo(() => data?.departments ?? [], [data]);
 
-  const discard = (departmentId: string) => {
-    setDrafts((current) => {
-      const { [departmentId]: _removed, ...rest } = current;
-      return rest;
-    });
-  };
+  const filterFields = useMemo<readonly FilterField[]>(
+    () => [
+      {
+        kind: 'multi',
+        name: 'module',
+        label: 'Module',
+        allLabel: 'All modules',
+        options: (Object.keys(MODULE_LABELS) as ModuleId[]).map((module) => ({
+          value: module,
+          label: MODULE_LABELS[module],
+        })),
+      },
+      {
+        kind: 'multi',
+        name: 'department',
+        label: 'Department',
+        hint: 'Permissions held by any of the chosen departments',
+        allLabel: 'All departments',
+        options: departments.map((department) => ({
+          value: department.id,
+          label: department.name,
+        })),
+      },
+    ],
+    [departments],
+  );
+  const filters = useFilters(filterFields);
+  const moduleFilter = splitList(filters.values.module ?? '');
+  const departmentFilter = splitList(filters.values.department ?? '');
+  const filtering = search !== '' || filters.count > 0;
+
+  const holders = (code: string): DepartmentPermissions[] =>
+    departments.filter((department) =>
+      (department.permissionCodes as readonly string[]).includes(code),
+    );
+
+  const needle = search.toLowerCase();
+  const visible = (data?.permissions ?? []).filter(
+    (permission) =>
+      (moduleFilter.length === 0 || moduleFilter.includes(permission.module)) &&
+      (departmentFilter.length === 0 ||
+        holders(permission.code).some((department) => departmentFilter.includes(department.id))) &&
+      (needle === '' ||
+        permission.label.toLowerCase().includes(needle) ||
+        permission.description.toLowerCase().includes(needle) ||
+        permission.code.includes(needle)),
+  );
+  const groups = groupByModule(visible);
 
   const save = useMutation({
     mutationFn: ({
-      department,
-      codes,
+      permission,
+      changes,
     }: {
-      department: DepartmentPermissions;
-      codes: ReadonlySet<PermissionCode>;
+      permission: PermissionDescriptor;
+      changes: readonly DepartmentChange[];
     }) =>
-      apiRequest(`/departments/${department.id}/permissions`, {
+      apiRequest(`/permissions/${permission.code}/departments`, {
         method: 'PUT',
-        body: { version: department.version, permissionCodes: [...codes].sort() },
+        body: { changes },
+        schema: UpdatedDepartmentsSchema,
       }),
-    onSuccess: (_result, { department }) => {
-      discard(department.id);
-      setNotice({ tone: 'success', text: `Permissions of ${department.name} saved.` });
+    onSuccess: (_result, { permission }) => {
+      setEditing(null);
+      setNotice({ tone: 'success', text: `${permission.label} saved.` });
       void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
     },
-    onError: (error, { department }) => {
-      setNotice({ tone: 'error', text: `${department.name}: ${describeApiError(error)}` });
+    onError: (error, { permission }) => {
       if (
         error instanceof ApiError &&
         (error.code === 'VERSION_CONFLICT' || error.code === 'NOT_FOUND')
       ) {
-        discard(department.id);
+        // Someone else changed a department meanwhile: show the current grants.
+        setEditing(null);
+        setNotice({ tone: 'error', text: `${permission.label}: ${describeApiError(error)}` });
         void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+        return;
       }
+      setDialogError(describeApiError(error));
     },
   });
 
@@ -115,138 +187,198 @@ export function UserRolesScreen() {
     );
   }
 
-  const data: PermissionMatrix = matrix.data;
-  const codesOf = (department: DepartmentPermissions): ReadonlySet<PermissionCode> =>
-    drafts[department.id] ?? new Set(department.permissionCodes);
-
-  const toggle = (department: DepartmentPermissions, code: PermissionCode, granted: boolean) => {
-    const next = new Set(codesOf(department));
-    if (granted) next.add(code);
-    else next.delete(code);
-    setNotice(null);
-    setDrafts((current) => {
-      if (sameSet(next, department.permissionCodes)) {
-        const { [department.id]: _removed, ...rest } = current;
-        return rest;
-      }
-      return { ...current, [department.id]: next };
-    });
-  };
+  const total = matrix.data.permissions.length;
+  const columnCount = canManage ? 4 : 3;
 
   return (
     <div className={styles.workspace}>
-      <section className={`panel ${styles.listPanel}`} aria-labelledby="user-roles-title">
-        <div className={styles.formHeader}>
-          <h2 id="user-roles-title" className={styles.formTitle}>
-            Department permissions
-          </h2>
-          <span className={styles.formMeta}>
-            {canManage
-              ? 'Tick what each department may do, then save that department.'
-              : 'Read only: you may view but not change permissions.'}
+      <section className={styles.listSection} aria-labelledby={titleId}>
+        <h2 id={titleId} className="visually-hidden">
+          Permissions
+        </h2>
+        <ListToolbar
+          search={search}
+          onSearch={listState.setSearch}
+          searchLabel="Search permissions"
+          filters={filters}
+          filterTitle="Filter permissions"
+        />
+        <Notice message={notice} />
+        {canManage ? null : (
+          <p className="helper-text">Read only: you may view but not change permissions.</p>
+        )}
+        <div className={`panel ${styles.tablePanel}`}>
+          <div className={styles.tableWrap}>
+            <table className={`data-table ${roleStyles.table}`}>
+              <caption className="visually-hidden">
+                Permissions, grouped by module, and the departments that hold them
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col" className={roleStyles.nameColumn}>
+                    Name
+                  </th>
+                  <th scope="col" className={roleStyles.departmentsColumn}>
+                    Departments
+                  </th>
+                  <th scope="col" className={roleStyles.descriptionColumn}>
+                    Description
+                  </th>
+                  {canManage ? (
+                    <th scope="col" className={styles.actionsCell}>
+                      <span className="visually-hidden">Actions</span>
+                    </th>
+                  ) : null}
+                </tr>
+              </thead>
+              {groups.length === 0 ? (
+                <tbody>
+                  <tr>
+                    <td colSpan={columnCount} className={styles.empty}>
+                      {search
+                        ? `No permissions match “${search}”.`
+                        : 'No permissions match the filters.'}
+                    </td>
+                  </tr>
+                </tbody>
+              ) : null}
+              {groups.map((group) => {
+                const open = toggled[group.module] ?? filtering;
+                const bodyId = `${titleId}-${group.module}`;
+                return (
+                  <tbody key={group.module} id={bodyId}>
+                    <tr className={roleStyles.groupRow}>
+                      <th scope="colgroup" colSpan={columnCount}>
+                        <button
+                          type="button"
+                          className={roleStyles.groupToggle}
+                          aria-expanded={open}
+                          onClick={() => {
+                            setToggled((current) => ({ ...current, [group.module]: !open }));
+                          }}
+                        >
+                          <ChevronDownIcon
+                            size={18}
+                            className={open ? roleStyles.chevronOpen : roleStyles.chevronClosed}
+                          />
+                          <span className={roleStyles.groupName}>
+                            {MODULE_LABELS[group.module]}
+                          </span>
+                          <span className={roleStyles.groupCount}>
+                            {plural(group.permissions.length, 'permission')}
+                          </span>
+                          {group.enabled ? null : (
+                            <span className={roleStyles.moduleOff}>Module switched off</span>
+                          )}
+                        </button>
+                      </th>
+                    </tr>
+                    {open
+                      ? group.permissions.map((permission) => (
+                          <PermissionRow
+                            key={permission.code}
+                            permission={permission}
+                            holders={holders(permission.code)}
+                            canManage={canManage}
+                            onEdit={() => {
+                              setNotice(null);
+                              setDialogError(null);
+                              setEditing(permission);
+                            }}
+                          />
+                        ))
+                      : null}
+                  </tbody>
+                );
+              })}
+            </table>
+          </div>
+        </div>
+        <div className={roleStyles.summary}>
+          <span className={roleStyles.summaryLabel}>Permissions</span>
+          <span className={roleStyles.summaryValue}>
+            {filtering ? `${String(visible.length)} of ${String(total)}` : total}
           </span>
         </div>
-        <Notice message={notice} />
-        <div className={styles.tableWrap}>
-          <table className={`data-table ${matrixStyles.matrix}`}>
-            <caption className="visually-hidden">Permissions granted to each department</caption>
-            <thead>
-              <tr>
-                <th scope="col">Permission</th>
-                {data.departments.map((department) => (
-                  <th key={department.id} scope="col" className={matrixStyles.departmentHeader}>
-                    {department.name}
-                    {drafts[department.id] ? (
-                      <span className={matrixStyles.unsaved}> (unsaved)</span>
-                    ) : null}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            {groupByModule(data.permissions).map(([module, permissions]) => {
-              const enabled = permissions.every((permission) => permission.moduleEnabled);
-              return (
-                <tbody key={module}>
-                  <tr className={matrixStyles.groupRow}>
-                    <th scope="colgroup" colSpan={data.departments.length + 1}>
-                      {MODULE_LABELS[module]}
-                      {enabled ? null : (
-                        <span className={matrixStyles.moduleOff}> (module switched off)</span>
-                      )}
-                    </th>
-                  </tr>
-                  {permissions.map((permission) => (
-                    <tr key={permission.code}>
-                      <th scope="row" className={matrixStyles.permissionCell}>
-                        <span className={matrixStyles.permissionDescription}>
-                          {permission.description}
-                        </span>
-                        <code className={matrixStyles.permissionCode}>{permission.code}</code>
-                      </th>
-                      {data.departments.map((department) => {
-                        const granted = codesOf(department).has(permission.code);
-                        return (
-                          <td key={department.id} className={matrixStyles.checkCell}>
-                            <input
-                              type="checkbox"
-                              checked={granted}
-                              disabled={!canManage || save.isPending}
-                              aria-label={`${department.name}: ${permission.description}`}
-                              onChange={(event) => {
-                                toggle(department, permission.code, event.target.checked);
-                              }}
-                            />
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              );
-            })}
-            {canManage ? (
-              <tfoot>
-                <tr>
-                  <th scope="row">Save</th>
-                  {data.departments.map((department) => {
-                    const draft = drafts[department.id];
-                    return (
-                      <td key={department.id} className={matrixStyles.checkCell}>
-                        <div className={matrixStyles.footerActions}>
-                          <button
-                            type="button"
-                            className={`button button-primary ${styles.buttonSmall}`}
-                            disabled={!draft || save.isPending}
-                            aria-label={`Save permissions of ${department.name}`}
-                            onClick={() => {
-                              if (draft) save.mutate({ department, codes: draft });
-                            }}
-                          >
-                            Save
-                          </button>
-                          {draft ? (
-                            <button
-                              type="button"
-                              className={`button ${styles.buttonQuiet} ${styles.buttonSmall}`}
-                              disabled={save.isPending}
-                              aria-label={`Discard changes to ${department.name}`}
-                              onClick={() => {
-                                discard(department.id);
-                              }}
-                            >
-                              Discard
-                            </button>
-                          ) : null}
-                        </div>
-                      </td>
-                    );
-                  })}
-                </tr>
-              </tfoot>
-            ) : null}
-          </table>
-        </div>
       </section>
+
+      {canManage ? (
+        <PermissionDialog
+          permission={editing}
+          departments={departments}
+          busy={save.isPending}
+          error={dialogError}
+          onSave={(changes) => {
+            if (!editing) return;
+            setDialogError(null);
+            if (changes.length === 0) {
+              setEditing(null);
+              return;
+            }
+            save.mutate({ permission: editing, changes });
+          }}
+          onClose={() => {
+            if (!save.isPending) setEditing(null);
+          }}
+        />
+      ) : null}
     </div>
+  );
+}
+
+function PermissionRow({
+  permission,
+  holders,
+  canManage,
+  onEdit,
+}: {
+  readonly permission: PermissionDescriptor;
+  readonly holders: readonly DepartmentPermissions[];
+  readonly canManage: boolean;
+  readonly onEdit: () => void;
+}) {
+  return (
+    <tr>
+      <th scope="row" className={roleStyles.nameCell}>
+        {canManage ? (
+          <button type="button" className={styles.rowLink} onClick={onEdit}>
+            {permission.label}
+          </button>
+        ) : (
+          permission.label
+        )}
+        <span className={roleStyles.mobileDescription}>{permission.description}</span>
+      </th>
+      <td className={roleStyles.departmentsCell}>
+        <HolderSummary holders={holders} />
+      </td>
+      <td className={roleStyles.descriptionCell}>
+        <span className={roleStyles.description}>{permission.description}</span>
+        <code className={roleStyles.code}>{permission.code}</code>
+      </td>
+      {canManage ? (
+        <td className={styles.actionsCell}>
+          <RowActionsMenu
+            label={permission.label}
+            actions={[{ label: 'Edit permission', onSelect: onEdit }]}
+          />
+        </td>
+      ) : null}
+    </tr>
+  );
+}
+
+/** "Admin", "No departments", or "3 departments" with the names on hover and focus. */
+function HolderSummary({ holders }: { readonly holders: readonly DepartmentPermissions[] }) {
+  const tooltipId = useId();
+  if (holders.length === 0) return <span className={roleStyles.none}>No departments</span>;
+  if (holders.length === 1) return <>{holders[0]?.name}</>;
+  return (
+    <span className={roleStyles.tooltipHost} tabIndex={0} aria-describedby={tooltipId}>
+      <span className={roleStyles.holderCount}>{plural(holders.length, 'department')}</span>
+      <span id={tooltipId} role="tooltip" className={roleStyles.tooltip}>
+        {holders.map((department) => department.name).join(', ')}
+      </span>
+    </span>
   );
 }

@@ -64,25 +64,26 @@ All require a session; writes also require the CSRF token. List endpoints return
 
 ### Identity administration (always on)
 
-| Method | Path                           | Permission                                                 | Purpose                                                        |
-| ------ | ------------------------------ | ---------------------------------------------------------- | -------------------------------------------------------------- |
-| GET    | `/departments?status=`         | `departments.view`, `employees.view` or `employees.manage` | Department list with active user and employee counts           |
-| GET    | `/departments/:id`             | `departments.view`                                         | One department                                                 |
-| POST   | `/departments`                 | `departments.manage`                                       | Create (code derived from the name)                            |
-| PATCH  | `/departments/:id`             | `departments.manage`                                       | Rename (code never changes)                                    |
-| POST   | `/departments/:id/archive`     | `departments.manage`                                       | Archive; refused for seeded departments or while in use        |
-| POST   | `/departments/:id/restore`     | `departments.manage`                                       | Restore                                                        |
-| GET    | `/department-permissions`      | `department-permissions.manage` or `departments.view`      | User Role matrix (catalogue + grants per department)           |
-| PUT    | `/departments/:id/permissions` | `department-permissions.manage`                            | Replace one department's grants (lock-out protected)           |
-| GET    | `/users`                       | `users.view`                                               | Search; `status` and `departmentId` take comma-separated lists |
-| GET    | `/users/linkable-employees`    | `users.manage`                                             | Active employees without an account (max 50, search)           |
-| GET    | `/users/:id`                   | `users.view`                                               | One account                                                    |
-| POST   | `/users`                       | `users.manage`                                             | Create for an employee, with a temporary password              |
-| PATCH  | `/users/:id`                   | `users.manage`                                             | Display name; link or move to an employee                      |
-| POST   | `/users/:id/status`            | `users.manage`                                             | Enable / disable (disable ends sessions; not yourself)         |
-| POST   | `/users/:id/reset-password`    | `users.manage`                                             | Temporary password, ends sessions, clears lockout              |
-| POST   | `/users/:id/sign-out`          | `users.manage`                                             | End every session of the user                                  |
-| GET    | `/audit-events`                | `audit.view`                                               | Text `search`; actor, action prefix, record, date range        |
+| Method | Path                             | Permission                                                 | Purpose                                                        |
+| ------ | -------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------- |
+| GET    | `/departments?status=`           | `departments.view`, `employees.view` or `employees.manage` | Department list with active user and employee counts           |
+| GET    | `/departments/:id`               | `departments.view`                                         | One department                                                 |
+| POST   | `/departments`                   | `departments.manage`                                       | Create (code derived from the name)                            |
+| PATCH  | `/departments/:id`               | `departments.manage`                                       | Rename (code never changes)                                    |
+| POST   | `/departments/:id/archive`       | `departments.manage`                                       | Archive; refused for seeded departments or while in use        |
+| POST   | `/departments/:id/restore`       | `departments.manage`                                       | Restore                                                        |
+| GET    | `/department-permissions`        | `department-permissions.manage` or `departments.view`      | User Role matrix (catalogue + grants per department)           |
+| PUT    | `/departments/:id/permissions`   | `department-permissions.manage`                            | Replace one department's grants (lock-out protected)           |
+| PUT    | `/permissions/:code/departments` | `department-permissions.manage`                            | Grant/withdraw one permission for several departments at once  |
+| GET    | `/users`                         | `users.view`                                               | Search; `status` and `departmentId` take comma-separated lists |
+| GET    | `/users/linkable-employees`      | `users.manage`                                             | Active employees without an account (max 50, search)           |
+| GET    | `/users/:id`                     | `users.view`                                               | One account                                                    |
+| POST   | `/users`                         | `users.manage`                                             | Create for an employee, with a temporary password              |
+| PATCH  | `/users/:id`                     | `users.manage`                                             | Display name; link or move to an employee                      |
+| POST   | `/users/:id/status`              | `users.manage`                                             | Enable / disable (disable ends sessions; not yourself)         |
+| POST   | `/users/:id/reset-password`      | `users.manage`                                             | Temporary password, ends sessions, clears lockout              |
+| POST   | `/users/:id/sign-out`            | `users.manage`                                             | End every session of the user                                  |
+| GET    | `/audit-events`                  | `audit.view`                                               | Text `search`; actor, action prefix, record, date range        |
 
 ### Master data (`ENABLED_MODULES` must include `master-data`; otherwise 404)
 

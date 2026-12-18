@@ -30,6 +30,7 @@ import {
   LinkableEmployeeQuerySchema,
   LinkableEmployeeSchema,
   type PermissionCode,
+  PermissionCodeParamsSchema,
   PermissionMatrixSchema,
   ReplaceDepartmentPermissionsRequestSchema,
   ResetUserPasswordRequestSchema,
@@ -41,6 +42,7 @@ import {
   UpdateDepartmentRequestSchema,
   UpdateEmployeeRequestSchema,
   UpdateExpenseTypeRequestSchema,
+  UpdatePermissionDepartmentsRequestSchema,
   UpdateUserRequestSchema,
   UserAccountSchema,
   UserListQuerySchema,
@@ -235,6 +237,22 @@ export function administrationPaths(): Record<string, JsonSchema> {
         body: ReplaceDepartmentPermissionsRequestSchema,
         response: DepartmentPermissionsSchema,
         errors: WRITE_ERRORS,
+      }),
+    },
+    '/permissions/{code}/departments': {
+      put: operation({
+        tag: 'User Role',
+        summary: 'Grant or withdraw one permission for several departments',
+        description:
+          'Lists only the departments whose grant changes, each with the version that was read. ' +
+          'All changes are saved together or none is; refused when no active user could still ' +
+          'manage users and permissions.',
+        permissions: ['department-permissions.manage'],
+        mutation: true,
+        params: PermissionCodeParamsSchema,
+        body: UpdatePermissionDepartmentsRequestSchema,
+        response: z.array(DepartmentPermissionsSchema),
+        errors: { ...WRITE_ERRORS, '404': 'NOT_FOUND (a listed department does not exist)' },
       }),
     },
     '/users': {

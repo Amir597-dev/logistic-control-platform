@@ -189,6 +189,121 @@ describe('User Role permission matrix (IAM 03, IAM 07)', () => {
   });
 });
 
+describe('User Role: one permission for several departments', () => {
+  interface MatrixDto {
+    permissions: { code: string; label: string; description: string }[];
+    departments: { id: string; code: string; version: number; permissionCodes: string[] }[];
+  }
+  const readMatrix = async () =>
+    ((await admin.get('/api/v1/department-permissions').expect(200)).body as Envelope<MatrixDto>)
+      .data;
+
+  it('reports a short label for every permission', async () => {
+    const matrix = await readMatrix();
+    expect(matrix.permissions.find((entry) => entry.code === 'users.manage')?.label).toBe(
+      'Manage users',
+    );
+  });
+
+  it('grants and withdraws one permission for several departments together', async () => {
+    const first = await createDepartment();
+    const second = await createDepartment();
+    let matrix = await readMatrix();
+    const version = (id: string) => matrix.departments.find((entry) => entry.id === id)?.version;
+
+    const granted = (
+      await admin
+        .put('/api/v1/permissions/agents.view/departments', {
+          changes: [
+            { departmentId: first.id, version: version(first.id), granted: true },
+            { departmentId: second.id, version: version(second.id), granted: true },
+          ],
+        })
+        .expect(200)
+    ).body as Envelope<{ id: string; permissionCodes: string[] }[]>;
+    expect(granted.data.map((entry) => entry.permissionCodes)).toEqual([
+      ['agents.view'],
+      ['agents.view'],
+    ]);
+
+    matrix = await readMatrix();
+    await admin
+      .put('/api/v1/permissions/agents.view/departments', {
+        changes: [{ departmentId: first.id, version: version(first.id), granted: false }],
+      })
+      .expect(200);
+    matrix = await readMatrix();
+    expect(matrix.departments.find((entry) => entry.id === first.id)?.permissionCodes).toEqual([]);
+    expect(matrix.departments.find((entry) => entry.id === second.id)?.permissionCodes).toEqual([
+      'agents.view',
+    ]);
+
+    const events = await container.prisma.auditEvent.findMany({
+      where: { action: 'department.permissions.updated', entityId: first.id },
+      orderBy: { occurredAt: 'asc' },
+    });
+    expect(events.map((event) => event.metadata)).toMatchObject([
+      { added: ['agents.view'], removed: [] },
+      { added: [], removed: ['agents.view'] },
+    ]);
+  });
+
+  it('saves nothing when one department was changed by someone else', async () => {
+    const first = await createDepartment();
+    const second = await createDepartment();
+    const matrix = await readMatrix();
+    const version = (id: string) => matrix.departments.find((entry) => entry.id === id)?.version;
+    const stale = (version(second.id) ?? 1) + 5;
+
+    await admin
+      .put('/api/v1/permissions/customers.view/departments', {
+        changes: [
+          { departmentId: first.id, version: version(first.id), granted: true },
+          { departmentId: second.id, version: stale, granted: true },
+        ],
+      })
+      .expect(409);
+    const after = await readMatrix();
+    expect(after.departments.find((entry) => entry.id === first.id)?.permissionCodes).toEqual([]);
+  });
+
+  it('refuses withdrawing an administration permission from the last administrators', async () => {
+    const matrix = await readMatrix();
+    const holders = matrix.departments.filter((entry) =>
+      entry.permissionCodes.includes('department-permissions.manage'),
+    );
+    const response = await admin
+      .put('/api/v1/permissions/department-permissions.manage/departments', {
+        changes: holders.map((entry) => ({
+          departmentId: entry.id,
+          version: entry.version,
+          granted: false,
+        })),
+      })
+      .expect(409);
+    expect((response.body as ErrorBody).error.message).toMatch(/no active user/);
+  });
+
+  it('rejects unknown permission codes and duplicate departments', async () => {
+    const department = await createDepartment();
+    const matrix = await readMatrix();
+    const version = matrix.departments.find((entry) => entry.id === department.id)?.version;
+    await admin
+      .put('/api/v1/permissions/not.a-permission/departments', {
+        changes: [{ departmentId: department.id, version, granted: true }],
+      })
+      .expect(422);
+    await admin
+      .put('/api/v1/permissions/agents.view/departments', {
+        changes: [
+          { departmentId: department.id, version, granted: true },
+          { departmentId: department.id, version, granted: false },
+        ],
+      })
+      .expect(422);
+  });
+});
+
 describe('users (IAM 01, IAM 05)', () => {
   it('creates an account from an employee in the employee department with a temporary password', async () => {
     const operation = await container.prisma.department.findFirstOrThrow({

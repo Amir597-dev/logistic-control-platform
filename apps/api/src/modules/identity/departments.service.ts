@@ -10,6 +10,7 @@ import {
   type RecordStatusFilter,
   type ReplaceDepartmentPermissionsRequest,
   type UpdateDepartmentRequest,
+  type UpdatePermissionDepartmentsRequest,
 } from '@lcs/contracts';
 
 import type { CommandContext } from '../../http/auth-context.js';
@@ -254,6 +255,7 @@ export class DepartmentService {
       permissions: PERMISSION_CODES.map((code) => ({
         code,
         module: PERMISSION_CATALOGUE[code].module,
+        label: PERMISSION_CATALOGUE[code].label,
         description: PERMISSION_CATALOGUE[code].description,
         moduleEnabled: enabled.has(PERMISSION_CATALOGUE[code].module),
       })),
@@ -326,6 +328,86 @@ export class DepartmentService {
         );
       }
       return toDepartmentPermissions(updated);
+    });
+  }
+
+  /**
+   * Grants or withdraws one permission for several departments at once (the
+   * User Role edit dialog). Every listed department must be active and still
+   * at the version that was read; the changes are saved together or not at
+   * all, and the lock-out check sees the result of all of them.
+   */
+  async updatePermissionDepartments(
+    code: PermissionCode,
+    input: UpdatePermissionDepartmentsRequest,
+    context: CommandContext,
+  ): Promise<DepartmentPermissions[]> {
+    const { prisma, audit } = this.deps;
+    return prisma.$transaction(async (tx) => {
+      await lockAccessControl(tx);
+      const ids = input.changes.map((change) => change.departmentId);
+      const current = await tx.department.findMany({
+        where: { id: { in: ids } },
+        include: {
+          permissions: { where: { permissionCode: code }, select: { permissionCode: true } },
+        },
+      });
+      const byId = new Map(current.map((row) => [row.id, row]));
+
+      const updated: DepartmentPermissions[] = [];
+      for (const change of input.changes) {
+        const department = byId.get(change.departmentId);
+        if (!department) throw errors.notFound();
+        assertVersion(department.version, change.version);
+        if (department.archivedAt !== null) {
+          throw errors.conflict(
+            `${department.name} is archived; its permissions cannot be changed`,
+          );
+        }
+        const held = department.permissions.length > 0;
+        if (held === change.granted) {
+          // Nothing to do for this department; the version still guarded the read.
+          continue;
+        }
+        if (change.granted) {
+          await tx.departmentPermission.create({
+            data: {
+              departmentId: department.id,
+              permissionCode: code,
+              grantedByUserId: context.actor.id,
+            },
+          });
+        } else {
+          await tx.departmentPermission.deleteMany({
+            where: { departmentId: department.id, permissionCode: code },
+          });
+        }
+        const row = await updateVersioned(() =>
+          tx.department.update({
+            where: { id: department.id, version: change.version },
+            data: { version: { increment: 1 } },
+            include: { permissions: { select: { permissionCode: true } } },
+          }),
+        );
+        await audit.record(
+          {
+            action: 'department.permissions.updated',
+            entityType: 'department',
+            entityId: department.id,
+            actor: context.actor,
+            request: context.request,
+            metadata: {
+              department: department.code,
+              added: change.granted ? [code] : [],
+              removed: change.granted ? [] : [code],
+            },
+          },
+          tx,
+        );
+        updated.push(toDepartmentPermissions(row));
+      }
+      await assertAdministrationRemainsPossible(tx);
+      return updated;
     });
   }
 

@@ -34,6 +34,7 @@ describe('buildOpenApiDocument', () => {
         '/departments',
         '/departments/{id}/permissions',
         '/department-permissions',
+        '/permissions/{code}/departments',
         '/users',
         '/users/linkable-employees',
         '/users/{id}/reset-password',

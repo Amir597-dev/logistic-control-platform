@@ -20,16 +20,16 @@ export const errorResponse = (description: string) => ({
 export const authenticated = [{ sessionCookie: [] }];
 export const authenticatedMutation = [{ sessionCookie: [], csrfToken: [] }];
 
-/** Turns the properties of a query-string schema into OpenAPI parameters. */
-function queryParameters(source: z.ZodType): JsonSchema[] {
+/** Turns the properties of a query-string or path schema into OpenAPI parameters. */
+function parametersOf(source: z.ZodType, where: 'query' | 'path'): JsonSchema[] {
   const object = schema(source, 'input') as {
     properties?: Record<string, JsonSchema>;
     required?: string[];
   };
   return Object.entries(object.properties ?? {}).map(([name, property]) => ({
     name,
-    in: 'query',
-    required: object.required?.includes(name) ?? false,
+    in: where,
+    required: where === 'path' || (object.required?.includes(name) ?? false),
     schema: property,
   }));
 }
@@ -49,6 +49,8 @@ interface OperationSpec {
   readonly permissions: readonly PermissionCode[];
   readonly mutation?: boolean;
   readonly withId?: boolean;
+  /** Path parameters other than `id`, e.g. a permission code. */
+  readonly params?: z.ZodType;
   readonly query?: z.ZodType;
   readonly body?: z.ZodType;
   /** Response item schema; `page` wraps a list in the paginated envelope. */
@@ -63,7 +65,8 @@ interface OperationSpec {
 export function operation(spec: OperationSpec): JsonSchema {
   const parameters = [
     ...(spec.withId ? [ID_PARAMETER] : []),
-    ...(spec.query ? queryParameters(spec.query) : []),
+    ...(spec.params ? parametersOf(spec.params, 'path') : []),
+    ...(spec.query ? parametersOf(spec.query, 'query') : []),
   ];
   const permissionText =
     spec.permissions.length === 1

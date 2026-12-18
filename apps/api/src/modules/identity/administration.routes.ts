@@ -4,10 +4,12 @@ import {
   DepartmentListQuerySchema,
   IdParamsSchema,
   LinkableEmployeeQuerySchema,
+  PermissionCodeParamsSchema,
   ReplaceDepartmentPermissionsRequestSchema,
   ResetUserPasswordRequestSchema,
   SetUserStatusRequestSchema,
   UpdateDepartmentRequestSchema,
+  UpdatePermissionDepartmentsRequestSchema,
   UpdateUserRequestSchema,
   UserListQuerySchema,
   VersionedActionSchema,
@@ -115,6 +117,21 @@ export function createAdministrationRouter(deps: AdministrationRouterDeps): Rout
           res,
           200,
           await departments.replacePermissions(params.id, body, commandContext(req)),
+        );
+      },
+    ),
+  );
+
+  router.put(
+    '/permissions/:code/departments',
+    requirePermission('department-permissions.manage'),
+    handle(
+      { params: PermissionCodeParamsSchema, body: UpdatePermissionDepartmentsRequestSchema },
+      async ({ params, body }, req, res) => {
+        sendData(
+          res,
+          200,
+          await departments.updatePermissionDepartments(params.code, body, commandContext(req)),
         );
       },
     ),

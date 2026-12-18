@@ -55,6 +55,8 @@ export const DepartmentListQuerySchema = z.strictObject({ status: RecordStatusFi
 export const PermissionDescriptorSchema = z.object({
   code: PermissionCodeSchema,
   module: ModuleIdSchema,
+  /** Short name, e.g. "Manage users". */
+  label: z.string(),
   description: z.string(),
   /** False while the module is switched off in this environment (feature flag). */
   moduleEnabled: z.boolean(),
@@ -87,6 +89,33 @@ export const ReplaceDepartmentPermissionsRequestSchema = z.strictObject({
 });
 export type ReplaceDepartmentPermissionsRequest = z.input<
   typeof ReplaceDepartmentPermissionsRequestSchema
+>;
+
+export const PermissionCodeParamsSchema = z.strictObject({ code: PermissionCodeSchema });
+
+/**
+ * Changes which departments hold one permission (the User Role edit dialog).
+ * Lists only the departments whose grant changes, each with the version that
+ * was read; all changes are saved together or none is.
+ */
+export const UpdatePermissionDepartmentsRequestSchema = z.strictObject({
+  changes: z
+    .array(
+      z.strictObject({
+        departmentId: z.uuid('Invalid identifier'),
+        version: VersionSchema,
+        granted: z.boolean(),
+      }),
+    )
+    .min(1, 'Change at least one department')
+    .max(500)
+    .refine(
+      (changes) => new Set(changes.map((change) => change.departmentId)).size === changes.length,
+      'Each department may appear once',
+    ),
+});
+export type UpdatePermissionDepartmentsRequest = z.input<
+  typeof UpdatePermissionDepartmentsRequestSchema
 >;
 
 // ---------------------------------------------------------------------------

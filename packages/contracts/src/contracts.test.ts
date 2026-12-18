@@ -22,6 +22,16 @@ describe('permission catalogue', () => {
       expect(MODULES).toContain(definition.module);
     }
   });
+
+  it('gives every permission a short, unique label', () => {
+    const labels = Object.values(PERMISSION_CATALOGUE).map((definition) => definition.label);
+    for (const label of labels) {
+      expect(label.trim()).toBe(label);
+      expect(label.length).toBeGreaterThan(0);
+      expect(label.length).toBeLessThanOrEqual(40);
+    }
+    expect(new Set(labels).size).toBe(labels.length);
+  });
 });
 
 describe('LoginRequestSchema', () => {
