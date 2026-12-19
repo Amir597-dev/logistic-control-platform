@@ -61,12 +61,15 @@ interface LineState {
   operationId: string | null;
 }
 
-const POSITIVE = /^(0|[1-9]\d{0,14})(\.\d{1,4})?$/;
+/** Quantities: at most 4 decimals (e.g. tons). */
+const QUANTITY = /^(0|[1-9]\d{0,14})(\.\d{1,4})?$/;
+/** Unit prices: whole cents (ADR 0013). */
+const PRICE = /^(0|[1-9]\d{0,14})(\.\d{1,2})?$/;
 
 function amountOf(line: LineState): string | null {
   const quantity = line.quantity.replace(/,/g, '').trim();
   const price = line.unitPriceUsd.replace(/,/g, '').trim();
-  if (!POSITIVE.test(quantity) || !POSITIVE.test(price)) return null;
+  if (!QUANTITY.test(quantity) || !PRICE.test(price)) return null;
   return lineAmount(quantity, price);
 }
 
@@ -88,7 +91,7 @@ function newLine(
   };
 }
 
-/** "250.0000" → "250.00" for the input boxes (4 decimals kept when present). */
+/** "250.0000" → "250.00" for the price input boxes (prices are whole cents). */
 function toInput(value: string): string {
   const [whole = '0', fraction = ''] = value.split('.');
   const trimmed = fraction.replace(/0+$/, '');

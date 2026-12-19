@@ -78,19 +78,19 @@ shipped quantities and waybill numbers (Phase 6) show as 0 / "—" / "Not shippe
 
 Every rule is checked by the API service and again by the database:
 
-| Rule                                                    | Service                                  | Database                                             |
-| ------------------------------------------------------- | ---------------------------------------- | ---------------------------------------------------- |
-| Unique order number (ORD 01)                            | `assertOrderNumberAvailable`             | `orders_order_number_key`                            |
-| Active customer and agent (ORD 02)                      | `assertActiveParty` (row lock FOR SHARE) | `orders_check_write` (FOR SHARE)                     |
-| One detail set per shipment type (ORD 03-04)            | Contract discriminated union             | `orders_shipment_details_chk`                        |
-| Containers ≤ plan, no duplicates (ORD 05)               | Contract refinement                      | Deferred plan triggers, partial unique indexes       |
-| Container on one open order                             | `assertContainersAvailable`              | `order_containers_number_open_key`                   |
-| State machine (ORD 08)                                  | `ORDER_STATUS_TRANSITIONS`               | `orders_check_write`                                 |
-| Stale updates refused (ORD 09)                          | `assertVersion`, row lock FOR UPDATE     | `update … where version`                             |
-| Completed locked; identity fields Pending-only (ORD 10) | `orderEditRules`                         | `orders_check_write`, `order_containers_check_write` |
-| Charge = quantity × rate, 4 decimals half up (FIN 04)   | `chargeAmount` (decimal.js)              | `order_charges_amount_chk`                           |
-| Charges, history, orders never deleted or rewritten     | —                                        | append-only triggers, privileges revoked             |
-| No archive of a customer / agent with open orders       | `OpenOrderReader` port                   | `parties_prevent_archive_with_open_orders`           |
+| Rule                                                       | Service                                  | Database                                             |
+| ---------------------------------------------------------- | ---------------------------------------- | ---------------------------------------------------- |
+| Unique order number (ORD 01)                               | `assertOrderNumberAvailable`             | `orders_order_number_key`                            |
+| Active customer and agent (ORD 02)                         | `assertActiveParty` (row lock FOR SHARE) | `orders_check_write` (FOR SHARE)                     |
+| One detail set per shipment type (ORD 03-04)               | Contract discriminated union             | `orders_shipment_details_chk`                        |
+| Containers ≤ plan, no duplicates (ORD 05)                  | Contract refinement                      | Deferred plan triggers, partial unique indexes       |
+| Container on one open order                                | `assertContainersAvailable`              | `order_containers_number_open_key`                   |
+| State machine (ORD 08)                                     | `ORDER_STATUS_TRANSITIONS`               | `orders_check_write`                                 |
+| Stale updates refused (ORD 09)                             | `assertVersion`, row lock FOR UPDATE     | `update … where version`                             |
+| Completed locked; identity fields Pending-only (ORD 10)    | `orderEditRules`                         | `orders_check_write`, `order_containers_check_write` |
+| Charge = quantity × rate, cents half up (FIN 04; ADR 0013) | `chargeAmount` (decimal.js)              | `order_charges_amount_chk`                           |
+| Charges, history, orders never deleted or rewritten        | —                                        | append-only triggers, privileges revoked             |
+| No archive of a customer / agent with open orders          | `OpenOrderReader` port                   | `parties_prevent_archive_with_open_orders`           |
 
 Concurrency: two simultaneous orders with the same number, or with the same container, end with
 one 201 and one field-level 409 (the losing transaction's unique violation is mapped back to the

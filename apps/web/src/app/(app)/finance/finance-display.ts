@@ -68,12 +68,11 @@ export function isNegative(value: string): boolean {
 }
 
 /**
- * A balance below zero as shown, at cent precision: a sub-cent remainder
- * (-0.0048, left by amounts converted at 4 decimals) shows as USD 0.00 and
- * is not flagged as negative.
+ * A balance below zero. Balances are whole cents (ADR 0013), so there is no
+ * sub-cent remainder to hide: what is shown is what is stored.
  */
 export function isNegativeBalance(value: string): boolean {
-  return formatCents(value).startsWith('-');
+  return moneyUnits(value) < 0n;
 }
 
 export const LEDGER_STATUS_CLASS: Readonly<Record<LedgerEntryStatus, string>> = {

@@ -20,6 +20,10 @@ For a free, no-cost client demo (Neon + Render), see [free-demo-hosting.md](free
 
 1. CI green on the release commit (quality, tests, security scan, image build and scan).
 2. Take or confirm a fresh backup (`backup.sh`) before any migration.
+   - Releasing migration `20261219120000_money_in_cents` (ADR 0013) for the first time: run
+     `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f infrastructure/scripts/cent-rounding-preview.sql`
+     against the database first. It changes nothing and lists every customer and employee whose
+     balance as shown will move when amounts are rounded to cents; check the list before deploying.
 3. Set `APP_RELEASE` in `stack.env` to the release tag.
 4. `docker compose -f compose.stack.yaml --env-file stack.env build`
 5. `docker compose -f compose.stack.yaml --env-file stack.env up -d`

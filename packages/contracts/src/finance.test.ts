@@ -16,7 +16,9 @@ import {
   ReverseLedgerEntryRequestSchema,
   subtractMoney,
   sumMoney,
+  UnitPriceUsdSchema,
 } from './finance.js';
+import { MONEY_PATTERN } from './fields.js';
 
 const ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 
@@ -41,20 +43,31 @@ describe('decimal arithmetic (FIN 04)', () => {
     expect(subtractMoney('170', '498.03')).toBe('-328.0300');
   });
 
-  it('rounds invoice line amounts half up to 4 decimals, as the database does', () => {
+  it('rounds invoice line amounts half up to cents, as the database does (ADR 0013)', () => {
     expect(lineAmount('2', '250')).toBe('500.0000');
-    expect(lineAmount('2.5', '33.333')).toBe('83.3325');
-    expect(lineAmount('0.3333', '0.0005')).toBe('0.0002');
-    expect(lineAmount('1.5', '0.0001')).toBe('0.0002');
+    expect(lineAmount('2.5', '33.33')).toBe('83.3300'); // 83.325 → 83.33
+    expect(lineAmount('12.345', '6.25')).toBe('77.1600'); // 77.15625
+    expect(lineAmount('0.3333', '0.01')).toBe('0.0000'); // 0.003333
+    expect(lineAmount('1.5', '0.01')).toBe('0.0200'); // 0.015 half up
   });
 
-  it('settles invoices at cent precision: a sub-cent remainder neither keeps them open nor is credit', () => {
-    // INV-000001: an operation converted from ETB made the total 535.6148, paid 535.61.
-    expect(invoiceRemainder('535.6148', '535.61')).toBe('0.0000');
-    expect(invoiceStatusFor('535.6148', '535.61')).toBe('PAID');
-    expect(invoiceRemainder('535.615', '535.61')).toBe('0.0050');
-    expect(invoiceStatusFor('535.615', '535.61')).toBe('PARTIALLY_PAID');
-    expect(invoiceRemainder('100', '100.0049')).toBe('0.0000');
+  it('accepts prices and amounts in whole cents, with trailing zeros as the API writes them', () => {
+    for (const valid of ['250', '250.5', '250.50', '250.5000', '5.6100']) {
+      expect(UnitPriceUsdSchema.safeParse(valid).success).toBe(true);
+      expect(MONEY_PATTERN.test(valid)).toBe(true);
+    }
+    for (const invalid of ['5.6148', '250.005', '250.50001']) {
+      expect(UnitPriceUsdSchema.safeParse(invalid).success).toBe(false);
+      expect(MONEY_PATTERN.test(invalid)).toBe(false);
+    }
+  });
+
+  it('settles invoices in whole cents: paying the amount shown leaves exactly nothing', () => {
+    // The customer shown USD 535.61 pays 535.61 (ADR 0013).
+    expect(invoiceRemainder('535.6100', '535.61')).toBe('0.0000');
+    expect(invoiceStatusFor('535.6100', '535.61')).toBe('PAID');
+    expect(invoiceRemainder('535.62', '535.61')).toBe('0.0100');
+    expect(invoiceStatusFor('535.62', '535.61')).toBe('PARTIALLY_PAID');
     expect(invoiceRemainder('100', '143.56')).toBe('-43.5600');
     expect(invoiceStatusFor('100', '143.56')).toBe('PAID');
     expect(invoiceStatusFor('100', '0')).toBe('ISSUED');

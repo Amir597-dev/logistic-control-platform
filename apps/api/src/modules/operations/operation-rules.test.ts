@@ -9,26 +9,27 @@ import { contentDisposition } from '../../http/content-disposition.js';
 const PDF = Buffer.from('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF');
 
 describe('djfToUsd', () => {
-  it('divides by the DJF rate and rounds half up to 4 decimals', () => {
+  it('divides by the DJF rate and rounds half up to cents (ADR 0013)', () => {
     expect(djfToUsd('88500', '177').toFixed(4)).toBe('500.0000');
     expect(djfToUsd('21240', '177').toFixed(4)).toBe('120.0000');
-    expect(djfToUsd('100', '177.72100000').toFixed(4)).toBe('0.5627');
-    // 1 / 3 = 0.33333... -> 0.3333; 2 / 3 = 0.66666... -> 0.6667
-    expect(djfToUsd('1', '3').toFixed(4)).toBe('0.3333');
-    expect(djfToUsd('2', '3').toFixed(4)).toBe('0.6667');
+    // 0.56267... -> 0.56
+    expect(djfToUsd('100', '177.72100000').toFixed(4)).toBe('0.5600');
+    // 1 / 3 = 0.33333... -> 0.33; 2 / 3 = 0.66666... -> 0.67
+    expect(djfToUsd('1', '3').toFixed(4)).toBe('0.3300');
+    expect(djfToUsd('2', '3').toFixed(4)).toBe('0.6700');
   });
 
-  it('rounds an exact half away from zero', () => {
-    // 0.00005 exactly: 1 / 20000
-    expect(djfToUsd('1', '20000').toFixed(4)).toBe('0.0001');
-    expect(djfToUsd('0.01', '400').toFixed(4)).toBe('0.0000');
+  it('rounds an exact half cent away from zero', () => {
+    // 0.005 exactly: 1 / 200
+    expect(djfToUsd('1', '200').toFixed(4)).toBe('0.0100');
+    expect(djfToUsd('1', '20000').toFixed(4)).toBe('0.0000');
   });
 
   it('agrees with the exact database check for large amounts', () => {
     const amount = new Prisma.Decimal('999999999999999.99');
     const rate = new Prisma.Decimal('177.12345678');
     const usd = djfToUsd(amount, rate);
-    const half = new Prisma.Decimal('0.00005');
+    const half = new Prisma.Decimal('0.005'); // operations_amount_usd_chk (ADR 0013)
     expect(usd.minus(half).times(rate).lte(amount)).toBe(true);
     expect(amount.lt(usd.plus(half).times(rate))).toBe(true);
   });

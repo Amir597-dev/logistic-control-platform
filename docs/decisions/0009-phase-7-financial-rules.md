@@ -42,10 +42,12 @@ Also applied, following the specification and earlier ADRs:
   category and an explanation, a date not before the original's, and the original's number typed
   again. An entry is reversed at most once; a reversal is final.
 - **Currency and rates** (FIN 03, FIN 11; ADR 0005): ETB and DJF use the rate in force on the
-  transaction date (units per 1 USD); USD = amount ÷ rate, rounded half up to 4 decimals with
+  transaction date (units per 1 USD); USD = amount ÷ rate, rounded half up to 4 decimals (cents since
+  ADR 0013) with
   decimal arithmetic. USD entries carry rate 1 and no rate record. The rate and USD value are
   stored with the entry, so a later rate never changes it.
-- **Settling invoices at cent precision**: converted amounts carry 4 decimals (an operation of
+- **Settling invoices at cent precision** (superseded by ADR 0013: amounts are stored in cents and an
+  invoice is Paid once paid ≥ total): converted amounts carry 4 decimals (an operation of
   USD 5.6148) while payments are made in cents, so an invoice is Paid once what remains rounds to
   USD 0.00 or less; a sub-cent remainder is shown as neither outstanding nor credit. The stored
   amounts keep 4 decimals (`invoiceStatusFor` in the contracts; `invoices_status_chk`).

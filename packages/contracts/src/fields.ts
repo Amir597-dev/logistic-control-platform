@@ -59,15 +59,17 @@ export const DateOnlySchema = z.iso.date('Enter a date as YYYY-MM-DD');
 
 /**
  * Monetary amounts travel as decimal strings so no binary floating point is
- * ever involved (spec FIN 04). NUMERIC(19,4): up to 15 integer digits and 4
- * decimals, never negative here.
+ * ever involved (spec FIN 04). NUMERIC(19,2): up to 15 integer digits and
+ * whole cents (ADR 0013), never negative here. Trailing zeros up to 4
+ * decimals are accepted, so a value the API sent ("1250.5000") can be sent
+ * back as is.
  */
-export const MONEY_PATTERN = /^(0|[1-9]\d{0,14})(\.\d{1,4})?$/;
+export const MONEY_PATTERN = /^(0|[1-9]\d{0,14})(\.\d{1,2}0{0,2})?$/;
 
 export const MoneySchema = z
   .string()
   .trim()
-  .regex(MONEY_PATTERN, 'Enter an amount with at most 4 decimal places, for example 1250.50');
+  .regex(MONEY_PATTERN, 'Enter an amount with at most 2 decimal places, for example 1250.50');
 
 /**
  * Exchange rates: NUMERIC(19,8), strictly positive, up to 11 integer digits

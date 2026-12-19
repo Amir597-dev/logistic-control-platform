@@ -136,7 +136,7 @@ export function financePaths(): Record<string, JsonSchema> {
         tag: FINANCE,
         summary: 'The rate in force on a date and the USD value of an amount',
         description:
-          'Calculated exactly as posting will (amount ÷ units per USD, half up, 4 decimals).',
+          'Calculated exactly as posting will (amount ÷ units per USD, half up, to cents).',
         permissions: ['finance.post', 'invoices.pay'],
         query: FinanceConversionQuerySchema,
         response: FinanceConversionSchema,

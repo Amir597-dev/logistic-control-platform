@@ -2,16 +2,17 @@ import { Prisma } from '../../lib/prisma.js';
 
 /**
  * High-precision decimal for the division, so the only rounding is the final
- * one to 4 decimals (no double rounding). The database checks the stored
+ * one to cents (no double rounding). The database checks the stored
  * amount with exact multiplication (ledger_transactions_amount_usd_chk).
  */
 const Precise = Prisma.Decimal.clone({ precision: 60, rounding: Prisma.Decimal.ROUND_HALF_UP });
 
-export const USD_DECIMALS = 4;
+/** Money is stored in whole cents (ADR 0013). */
+export const USD_DECIMALS = 2;
 
 /**
  * Converts an amount to US dollars with a rate stated as units per 1 USD
- * (ADR 0005, ADR 0009): amount ÷ rate, rounded half up to 4 decimals, with
+ * (ADR 0005, ADR 0009, ADR 0013): amount ÷ rate, rounded half up to cents, with
  * decimal arithmetic only (spec FIN 04). A USD amount has rate 1.
  */
 export function toUsd(

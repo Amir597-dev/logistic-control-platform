@@ -41,7 +41,7 @@ Admin only by `db:sync`, invoice lines in USD, several invoices per order allowe
 - **Document preview**: images preview inline; PDFs open or download through the API (the API's
   sandbox policy keeps PDFs out of embedded frames).
 - Shared look kept from Phases 3–6: dates as "6 Dec 2026", 10 rows per page, date range button,
-  amounts rounded to cents for display (database precision is 4 decimals).
+  amounts in whole cents (stored as cents since ADR 0013).
 
 ## Rules and where they are enforced
 

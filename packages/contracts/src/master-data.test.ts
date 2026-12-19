@@ -150,7 +150,7 @@ describe('company profile', () => {
 describe('order charge rates', () => {
   const rate = { kind: 'SERVICE_CHARGE_BULK_TON', amountUsd: '6.25', effectiveDate: '2027-01-01' };
 
-  it('accepts a positive USD amount with up to 4 decimals, from any date since 2000', () => {
+  it('accepts a positive USD amount in whole cents, from any date since 2000', () => {
     expect(CreateOrderChargeRateRequestSchema.parse(rate)).toEqual(rate);
     expect(
       CreateOrderChargeRateRequestSchema.safeParse({ ...rate, effectiveDate: '2000-01-01' })
@@ -161,7 +161,7 @@ describe('order charge rates', () => {
   it('rejects zero, too many decimals, dates before 2000 and unknown charges', () => {
     for (const invalid of [
       { ...rate, amountUsd: '0.0000' },
-      { ...rate, amountUsd: '6.12345' },
+      { ...rate, amountUsd: '6.125' },
       { ...rate, amountUsd: '-6' },
       { ...rate, effectiveDate: '1999-12-31' },
       { ...rate, kind: 'SERVICE_CHARGE' },

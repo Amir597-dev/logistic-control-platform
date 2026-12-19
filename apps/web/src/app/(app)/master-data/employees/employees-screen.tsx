@@ -46,7 +46,7 @@ const EmployeeFormSchema = z
       context.addIssue({
         code: 'custom',
         path: ['salaryAmount'],
-        message: 'Enter an amount with at most 4 decimal places, for example 25000.50',
+        message: 'Enter an amount with at most 2 decimal places, for example 25000.50',
       });
     }
     if (values.salaryAmount !== '' && values.salaryCurrency === '') {

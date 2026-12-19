@@ -12,11 +12,12 @@ import { entryTypeLabel } from './ledger-mapping.js';
 const D = (value: string) => new Prisma.Decimal(value);
 
 describe('conversion (FIN 03, FIN 04)', () => {
-  it('divides by the units per USD and rounds half up to 4 decimals', () => {
+  it('divides by the units per USD and rounds half up to cents (ADR 0013)', () => {
     expect(toUsd('154250', '154.25').toFixed(4)).toBe('1000.0000');
     expect(toUsd('88500', '177').toFixed(4)).toBe('500.0000');
-    expect(toUsd('1', '3').toFixed(4)).toBe('0.3333');
-    expect(toUsd('2', '3').toFixed(4)).toBe('0.6667');
+    expect(toUsd('1', '3').toFixed(4)).toBe('0.3300');
+    expect(toUsd('2', '3').toFixed(4)).toBe('0.6700');
+    expect(toUsd('1', '200').toFixed(4)).toBe('0.0100'); // exactly half a cent
     expect(toUsd('600', '1').toFixed(4)).toBe('600.0000');
   });
 
@@ -78,10 +79,9 @@ describe('reversibility (ADR 0009)', () => {
 describe('invoice status', () => {
   it('follows the paid amount; overpayment stays Paid', () => {
     expect(invoiceStatusFor(D('100'), D('0'))).toBe('ISSUED');
-    expect(invoiceStatusFor(D('100'), D('99.995'))).toBe('PARTIALLY_PAID');
-    // Settled at cent precision: less than half a cent left rounds to USD 0.00.
-    expect(invoiceStatusFor(D('100'), D('99.9951'))).toBe('PAID');
-    expect(invoiceStatusFor(D('535.6148'), D('535.61'))).toBe('PAID');
+    expect(invoiceStatusFor(D('100'), D('99.99'))).toBe('PARTIALLY_PAID');
+    // Whole cents (ADR 0013): paying the total shown settles it exactly.
+    expect(invoiceStatusFor(D('535.61'), D('535.61'))).toBe('PAID');
     expect(invoiceStatusFor(D('100'), D('100'))).toBe('PAID');
     expect(invoiceStatusFor(D('100'), D('150'))).toBe('PAID');
   });

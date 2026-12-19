@@ -79,7 +79,7 @@ order except Completed, File Numbers from the **customer's** initials (ADR 0005)
 | Completed orders take no operations                          | `acceptsOperations` (order locked FOR UPDATE) | `operations_check_write`                          |
 | Status effect: Pending → Processing; No9 → Goods in Freezone | `OrderProgress.applyOperationPosted`          | `operations_check_write`, `orders_check_write`    |
 | Free Time exactly for Delivery Order                         | `assertFreeTime`                              | `operations_check_write`                          |
-| DJF ÷ rate in force on the date, half up to 4 decimals       | `djfToUsd` (60-digit decimal)                 | `operations_amount_usd_chk` (exact), rate check   |
+| DJF ÷ rate in force on the date, half up to cents (ADR 0013) | `djfToUsd` (60-digit decimal)                 | `operations_amount_usd_chk` (exact), rate check   |
 | Invoice Attachment required; PDF only; size limit            | `validateDocuments`, multipart limits         | deferred `operations_check_consistency`           |
 | Corrections: amount, Free Time, remarks; saved rate kept     | `OperationService.correct` (version checked)  | `operations_check_write`, append-only versions    |
 | Documents never deleted; one in force per category           | `addDocuments` / `correct`                    | `operation_documents_check_write`, partial unique |

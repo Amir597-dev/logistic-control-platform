@@ -145,11 +145,16 @@ export const ContainerNumberSchema = z
 
 /**
  * A strictly positive decimal entered as text, with at most `decimals`
- * fraction digits and 15 integer digits (NUMERIC(19,4) columns). Thousands
- * separators typed by the user ("18,500") are removed.
+ * significant fraction digits and 15 integer digits. Trailing zeros up to 4
+ * decimals are accepted, so a value the API sent ("250.0000") can be sent
+ * back as is (ADR 0013). Thousands separators typed by the user ("18,500")
+ * are removed.
  */
 export function positiveDecimal(decimals: number, example: string) {
-  const pattern = new RegExp(`^(0|[1-9]\\d{0,14})(\\.\\d{1,${String(decimals)}})?$`);
+  const zeros = Math.max(0, 4 - decimals);
+  const pattern = new RegExp(
+    `^(0|[1-9]\\d{0,14})(\\.\\d{1,${String(decimals)}}0{0,${String(zeros)}})?$`,
+  );
   return z
     .string({ error: 'Required' })
     .transform((value) => value.trim().replace(/,/g, ''))

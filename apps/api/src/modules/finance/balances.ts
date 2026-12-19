@@ -11,14 +11,15 @@ function accountColumn(accountType: LedgerAccountType) {
   return Prisma.raw(accountType === 'CUSTOMER' ? '"customer_id"' : '"employee_id"');
 }
 
-/** NUMERIC(19,4) text as PostgreSQL returns it, normalised to 4 decimals. */
+/** A sum of NUMERIC(19,2) amounts in the API's 4-decimal format ("535.6100"). */
 function money(value: Prisma.Decimal | string | null | undefined): string {
   return new Prisma.Decimal(value ?? 0).toFixed(4);
 }
 
 /**
  * Balances are never stored (spec FIN 05; ADR 0009): each is the sum of the
- * account's posted entries, credits minus debits, in USD. Indexed by
+ * account's posted entries, credits minus debits, in USD. Every entry is whole
+ * cents (ADR 0013), so every balance is too. Indexed by
  * (customer_id, sequence) and (employee_id, sequence).
  */
 export async function balancesOf(

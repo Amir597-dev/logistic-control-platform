@@ -5,8 +5,7 @@ import { type DbClient, Prisma } from '../../lib/prisma.js';
 
 /**
  * The status the posted payments call for (ADR 0009: overpayment leaves it
- * Paid), settled at cent precision: a remainder under half a cent, left by
- * amounts converted to USD at four decimals, does not keep it open.
+ * Paid). Amounts are whole cents (ADR 0013), so Paid means paid ≥ total.
  */
 export function invoiceStatusFor(totalUsd: Prisma.Decimal, paidUsd: Prisma.Decimal): InvoiceStatus {
   return statusForAmounts(totalUsd.toFixed(4), paidUsd.toFixed(4));

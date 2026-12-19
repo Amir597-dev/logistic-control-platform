@@ -181,12 +181,16 @@ export function formatPaymentNumber(sequence: number): string {
 
 /**
  * Money travels as decimal strings. The screens preview totals with these
- * helpers, which work on integers of ten-thousandths (NUMERIC(19,4)), so the
- * preview and the API can never disagree through floating point.
+ * helpers, which work on integers of ten-thousandths (the 4-decimal strings
+ * the API sends), so the preview and the API can never disagree through
+ * floating point. Stored money is whole cents (ADR 0013), so the last two
+ * digits of an amount from the API are always 0.
  */
 const MONEY_SCALE = 4;
 const SCALE_FACTOR = 10n ** BigInt(MONEY_SCALE);
 const DECIMAL_TEXT = /^(-)?(\d+)(?:\.(\d+))?$/;
+/** Ten-thousandths in a cent. */
+const CENT_UNITS = SCALE_FACTOR / 100n;
 
 /** Ten-thousandths of a decimal string; extra decimals are rounded half up. */
 export function moneyUnits(value: string): bigint {
@@ -201,7 +205,7 @@ export function moneyUnits(value: string): bigint {
   return negative ? -units : units;
 }
 
-/** Ten-thousandths back to a decimal string at database precision ("1250.5000"). */
+/** Ten-thousandths back to a decimal string in the API's format ("1250.5000"). */
 export function formatMoneyUnits(units: bigint): string {
   const negative = units < 0n;
   const absolute = negative ? -units : units;
@@ -210,56 +214,49 @@ export function formatMoneyUnits(units: bigint): string {
   return `${negative ? '-' : ''}${String(whole)}.${fraction}`;
 }
 
-/** Sum of decimal strings at database precision. */
+/** Sum of decimal strings, exact. */
 export function sumMoney(values: readonly string[]): string {
   return formatMoneyUnits(values.reduce((total, value) => total + moneyUnits(value), 0n));
 }
 
-/** a − b at database precision (may be negative). */
+/** a − b, exact (may be negative). */
 export function subtractMoney(a: string, b: string): string {
   return formatMoneyUnits(moneyUnits(a) - moneyUnits(b));
 }
 
 /**
- * Quantity × unit price, rounded half up to 4 decimals: the amount of an
- * invoice line, exactly as the database checks it (`round(q * p, 4)`).
+ * Quantity × unit price, rounded half up to cents: the amount of an invoice
+ * line, exactly as the database checks it (`round(q * p, 2)`; ADR 0013).
  */
 export function lineAmount(quantity: string, unitPrice: string): string {
   const product = moneyUnits(quantity) * moneyUnits(unitPrice); // scale 8
-  const half = SCALE_FACTOR / 2n;
-  const rounded = (product + half) / SCALE_FACTOR;
-  return formatMoneyUnits(rounded);
+  const perCent = SCALE_FACTOR * CENT_UNITS; // scale-8 units in a cent
+  const cents = (product + perCent / 2n) / perCent;
+  return formatMoneyUnits(cents * CENT_UNITS);
 }
 
-/** Half a US cent in ten-thousandths: a smaller remainder rounds to USD 0.00. */
-const HALF_CENT_UNITS = SCALE_FACTOR / 200n;
-
 /**
- * What is left on an invoice, total − paid, at cent precision: positive is
- * outstanding, negative is credit, and a remainder under half a cent is
- * "0.0000". Amounts converted from ETB or DJF carry four decimals (an
- * operation of USD 5.6148), while payments are made in cents, so an invoice
- * paid to the cent may differ from its total by less than a cent; that
- * remainder cannot be paid and does not keep the invoice open.
+ * What is left on an invoice, total − paid: positive is outstanding, negative
+ * is credit. Amounts are whole cents (ADR 0013), so paying the amount shown
+ * leaves exactly "0.0000".
  */
 export function invoiceRemainder(totalUsd: string, paidUsd: string): string {
-  const difference = moneyUnits(totalUsd) - moneyUnits(paidUsd);
-  const magnitude = difference < 0n ? -difference : difference;
-  return formatMoneyUnits(magnitude < HALF_CENT_UNITS ? 0n : difference);
+  return subtractMoney(totalUsd, paidUsd);
 }
 
 /**
- * The status an invoice's payments call for (ADR 0009): Issued with nothing
- * paid, Paid once what remains rounds to USD 0.00 or less (overpayment stays
+ * The status an invoice's payments call for (ADR 0009, ADR 0013): Issued with
+ * nothing paid, Paid once the amount paid reaches the total (overpayment stays
  * Paid), Partially Paid otherwise. The database checks the same rule
- * (`round(total_usd - paid_usd, 2) <= 0`).
+ * (`invoices_status_chk`).
  */
 export function invoiceStatusFor(
   totalUsd: string,
   paidUsd: string,
 ): Exclude<InvoiceStatus, 'CANCELLED'> {
-  if (moneyUnits(paidUsd) === 0n) return 'ISSUED';
-  return moneyUnits(invoiceRemainder(totalUsd, paidUsd)) > 0n ? 'PARTIALLY_PAID' : 'PAID';
+  const paid = moneyUnits(paidUsd);
+  if (paid === 0n) return 'ISSUED';
+  return paid < moneyUnits(totalUsd) ? 'PARTIALLY_PAID' : 'PAID';
 }
 
 // ---------------------------------------------------------------------------
@@ -272,8 +269,8 @@ export const FinanceAmountSchema = positiveDecimal(2, '154250.00');
 /** Invoice quantities: positive, at most 4 decimals (e.g. tons). */
 export const InvoiceQuantitySchema = positiveDecimal(4, '2');
 
-/** Invoice unit prices in USD: positive, at most 4 decimals. */
-export const UnitPriceUsdSchema = positiveDecimal(4, '250.00');
+/** Invoice unit prices in USD: positive, whole cents (ADR 0013). */
+export const UnitPriceUsdSchema = positiveDecimal(2, '250.00');
 
 const BankReferenceSchema = optionalText(100);
 const BANK_REFERENCE_REQUIRED = 'Enter the bank reference';

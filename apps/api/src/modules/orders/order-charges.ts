@@ -8,7 +8,7 @@ import { Prisma } from '../../lib/prisma.js';
  *  - Service Charge: per planned 20-foot and 40-foot container, or per ton of
  *    a bulk order's weight (to 3 decimals, never rounded).
  * Amounts are the quantity times the USD rate in force on the order date,
- * rounded half up to 4 decimals with decimal arithmetic (spec FIN 04). The
+ * rounded half up to cents with decimal arithmetic (spec FIN 04; ADR 0013). The
  * database checks the same formula on every stored line.
  */
 
@@ -41,7 +41,8 @@ export interface ChargeCalculation {
   readonly totalUsd: Prisma.Decimal;
 }
 
-const AMOUNT_DECIMALS = 4;
+/** Money is stored in whole cents (ADR 0013). */
+const AMOUNT_DECIMALS = 2;
 
 /** The charges an order receives and the quantity of each, in display order. */
 export function chargeQuantities(
@@ -72,7 +73,7 @@ export function chargeQuantities(
   return quantities;
 }
 
-/** Quantity × rate, rounded half up to 4 decimals (the database's `round(…, 4)`). */
+/** Quantity × rate, rounded half up to cents (the database's `round(…, 2)`). */
 export function chargeAmount(quantity: Prisma.Decimal, rateUsd: Prisma.Decimal): Prisma.Decimal {
   return quantity.mul(rateUsd).toDecimalPlaces(AMOUNT_DECIMALS, Prisma.Decimal.ROUND_HALF_UP);
 }

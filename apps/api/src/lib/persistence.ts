@@ -103,7 +103,10 @@ export async function lockRow(
   return row ? { archivedAt: row.archived_at } : undefined;
 }
 
-/** NUMERIC(19,4) money at database precision, e.g. "1250.5000". */
+/**
+ * Money in the API's 4-decimal string format, e.g. "1250.5000". Stored money
+ * is NUMERIC(19,2), whole cents (ADR 0013), so the last two digits are 0.
+ */
 export function moneyToString(value: Prisma.Decimal): string {
   return value.toFixed(4);
 }

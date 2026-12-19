@@ -237,7 +237,7 @@ export function ChargeRatesScreen() {
                 required
                 inputMode="decimal"
                 maxLength={20}
-                hint="Up to 4 decimal places, for example 250 or 6.25"
+                hint="Up to 2 decimal places, for example 250 or 6.25"
                 disabled={record.isPending}
               />
               <TextField

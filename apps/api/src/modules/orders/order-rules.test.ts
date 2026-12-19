@@ -76,22 +76,22 @@ describe('automatic order charges (OPS 06)', () => {
     ).toEqual(['FILE_COST']);
   });
 
-  it('uses decimal arithmetic and rounds half up to four decimals, like the database (FIN 04)', () => {
+  it('uses decimal arithmetic and rounds half up to cents, like the database (FIN 04; ADR 0013)', () => {
     // 0.1 + 0.2 style binary errors would show here with floating point.
     expect(chargeAmount(new Prisma.Decimal('0.3'), new Prisma.Decimal('0.1')).toFixed(4)).toBe(
       '0.0300',
     );
-    expect(chargeAmount(new Prisma.Decimal('1.005'), new Prisma.Decimal('6.0005')).toFixed(4)).toBe(
-      '6.0305',
+    // 12.345 t × 6.25 = 77.15625 -> 77.16
+    expect(chargeAmount(new Prisma.Decimal('12.345'), new Prisma.Decimal('6.25')).toFixed(4)).toBe(
+      '77.1600',
     );
-    expect(chargeAmount(new Prisma.Decimal('0.001'), new Prisma.Decimal('0.25')).toFixed(4)).toBe(
-      '0.0003',
+    // 0.002 × 2.5 = 0.005 exactly -> 0.01
+    expect(chargeAmount(new Prisma.Decimal('0.002'), new Prisma.Decimal('2.5')).toFixed(4)).toBe(
+      '0.0100',
     );
     expect(
-      chargeAmount(new Prisma.Decimal('999999999.999'), new Prisma.Decimal('99999.9999')).toFixed(
-        4,
-      ),
-    ).toBe('99999999899900.0000');
+      chargeAmount(new Prisma.Decimal('999999999.999'), new Prisma.Decimal('99999.99')).toFixed(4),
+    ).toBe('99999989999900.0000');
   });
 
   it('fails loudly when a needed rate is missing', () => {

@@ -731,12 +731,12 @@ describe('invoices and payments (FIN 06, FIN 07)', () => {
           .post('/api/v1/invoices', {
             customerId,
             issueDate: TX_DATE,
-            lines: [{ description: 'Storage', quantity: '2.5', unitPriceUsd: '33.333' }],
+            lines: [{ description: 'Storage', quantity: '2.5', unitPriceUsd: '33.33' }],
           })
           .expect(201)
       ).body as Envelope<InvoiceDto>
     ).data;
-    expect(issued.totalUsd).toBe('83.3325');
+    expect(issued.totalUsd).toBe('83.3300'); // 2.5 × 33.33 = 83.325, half up to cents
     await admin
       .post(`/api/v1/invoices/${issued.id}/cancellation`, {
         version: issued.version,
@@ -770,8 +770,25 @@ describe('invoices and payments (FIN 06, FIN 07)', () => {
       .expect(409);
   });
 
-  it('settles an invoice paid to the cent although its converted total has 4 decimals', async () => {
-    // An operation line converted from DJF: USD 5.6148, as on INV-000001 in the dev database.
+  it('stores converted amounts in cents, so paying the balance shown leaves exactly zero (ADR 0013)', async () => {
+    // 1000 DJF at 177 per USD is 5.649717…: stored as USD 5.65, not 5.6497.
+    const converted = ((await expense({ amount: '1000' }).expect(201)).body as Envelope<EntryDto>)
+      .data;
+    expect(converted.amountUsd).toBe('5.6500');
+    const shown = await balance('CUSTOMER', customerId);
+    expect(shown).toMatch(/\.\d\d00$/);
+
+    // Pay (or charge) exactly what is shown: the balance is then exactly zero.
+    const owed = shown.startsWith('-') ? shown.slice(1) : null;
+    if (owed) {
+      await deposit({ currency: 'USD', amount: Number(owed).toFixed(2) }).expect(201);
+    } else if (shown !== '0.0000') {
+      await expense({ currency: 'USD', amount: Number(shown).toFixed(2) }).expect(201);
+    }
+    expect(await balance('CUSTOMER', customerId)).toBe('0.0000');
+  });
+
+  it('settles an invoice paid to the cent, and accepts prices sent back as the API wrote them', async () => {
     const issued = (
       (
         await admin
@@ -780,13 +797,14 @@ describe('invoices and payments (FIN 06, FIN 07)', () => {
             issueDate: TX_DATE,
             lines: [
               { description: 'Service Charge', quantity: '1', unitPriceUsd: '530' },
-              { description: 'Operation', quantity: '1', unitPriceUsd: '5.6148' },
+              // As the draft returns an operation converted from DJF.
+              { description: 'Operation', quantity: '1', unitPriceUsd: '5.6100' },
             ],
           })
           .expect(201)
       ).body as Envelope<InvoiceDto>
     ).data;
-    expect(issued.totalUsd).toBe('535.6148');
+    expect(issued.totalUsd).toBe('535.6100');
     const pay = (amount: string) =>
       admin
         .multipart(`/api/v1/invoices/${issued.id}/payments`, {
@@ -805,7 +823,7 @@ describe('invoices and payments (FIN 06, FIN 07)', () => {
       (await admin.get(`/api/v1/invoices/${issued.id}`).expect(200)).body as Envelope<InvoiceDto>
     ).data;
     expect(partial.status).toBe('PARTIALLY_PAID');
-    expect(partial.outstandingUsd).toBe('35.6148');
+    expect(partial.outstandingUsd).toBe('35.6100');
     await pay('35.61');
     const settled = (
       (await admin.get(`/api/v1/invoices/${issued.id}`).expect(200)).body as Envelope<InvoiceDto>
@@ -814,6 +832,15 @@ describe('invoices and payments (FIN 06, FIN 07)', () => {
     expect(settled.paidUsd).toBe('535.6100');
     expect(settled.outstandingUsd).toBe('0.0000');
     expect(settled.creditUsd).toBe('0.0000');
+
+    // A price with more than whole cents is refused.
+    await admin
+      .post('/api/v1/invoices', {
+        customerId,
+        issueDate: TX_DATE,
+        lines: [{ description: 'Operation', quantity: '1', unitPriceUsd: '5.6148' }],
+      })
+      .expect(422);
   });
 
   it('refuses charge lines of another order and lines without the linked order', async () => {

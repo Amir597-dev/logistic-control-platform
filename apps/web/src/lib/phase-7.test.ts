@@ -34,9 +34,9 @@ describe('finance money display (spec 6.3: rounded for display)', () => {
     expect(formatSignedUsd('-500.0000')).toBe('-USD 500.00');
     expect(formatMoney('ETB', '154250.0000')).toBe('ETB 154,250.00');
     expect(isNegative('-0.0000')).toBe(false);
-    // A sub-cent balance shows as USD 0.00 and is not flagged negative.
-    expect(isNegativeBalance('-0.0048')).toBe(false);
-    expect(isNegativeBalance('-0.0050')).toBe(true);
+    // Balances are whole cents (ADR 0013): any amount below zero is negative.
+    expect(isNegativeBalance('0.0000')).toBe(false);
+    expect(isNegativeBalance('-0.0100')).toBe(true);
     expect(isNegativeBalance('-12.50')).toBe(true);
   });
 
