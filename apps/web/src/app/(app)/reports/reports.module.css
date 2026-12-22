@@ -1252,3 +1252,66 @@
     display: none !important;
   }
 }
+
+/* "New report export" menu of the export center. */
+.exportMenu {
+  position: relative;
+}
+
+.exportMenuList {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  padding: 8px;
+  color: var(--navy-800);
+  background: var(--white);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.exportMenuHint {
+  margin: 0;
+  padding: 6px 10px 10px;
+  color: var(--gray-600);
+  font-size: 13px;
+  border-bottom: 1px solid var(--gray-200);
+  margin-bottom: 6px;
+}
+
+.exportMenuItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 10px;
+  color: var(--navy-800);
+  border-radius: var(--radius-md);
+  text-decoration: none;
+}
+
+.exportMenuItem:hover,
+.exportMenuItem:focus-visible {
+  color: var(--primary-600);
+  background: var(--primary-50);
+}
+
+.exportMenuText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.exportMenuName {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.exportMenuDescription {
+  color: var(--gray-600);
+  font-size: 13px;
+}

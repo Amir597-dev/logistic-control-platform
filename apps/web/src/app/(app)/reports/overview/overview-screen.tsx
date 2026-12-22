@@ -3,14 +3,11 @@
 import {
   ORDER_STATUS_LABELS,
   ORDER_STATUSES,
-  permittedReportTypes,
   REPORT_TYPE_LABELS,
   type ReportExport,
-  type ReportType,
   ReportsOverviewSchema,
 } from '@lcs/contracts';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
 
 import {
   CheckCircleIcon,
@@ -21,13 +18,10 @@ import {
   ExternalLinkIcon,
   FileIcon,
   LayersIcon,
-  UserIcon,
-  UsersIcon,
 } from '../../../../components/icons';
 import { DateRangeButton } from '../../../../components/records/filters/date-range-button';
 import { Notice } from '../../../../components/records/notice';
 import { describeApiError } from '../../../../lib/api/form-errors';
-import { useSession } from '../../../../lib/session/session-provider';
 import {
   EXPORT_STATUS_CLASS,
   exportStatusLabel,
@@ -45,55 +39,16 @@ import {
   usePeriod,
   useReport,
 } from '../report-parts';
+import { usePermittedCatalogue } from '../report-catalogue';
 import styles from '../reports.module.css';
 import { downloadBlob } from '../../../../lib/pdf-files';
 import { ScrollArea } from '../../../../components/records/scroll-area';
 
-/** Reports that open as a page from the catalogue (the customer operation report needs an order). */
-const CATALOGUE: readonly {
-  readonly type: ReportType;
-  readonly href: string;
-  readonly icon: ReactNode;
-  readonly description: string;
-}[] = [
-  {
-    type: 'CUSTOMER_TRANSACTIONS',
-    href: REPORT_ROUTES.customerTransactions,
-    icon: <UsersIcon size={24} />,
-    description: 'Customer deposits, payments, expenses and reconciled balances.',
-  },
-  {
-    type: 'EMPLOYEE_TRANSACTIONS',
-    href: REPORT_ROUTES.employeeTransactions,
-    icon: <UserIcon size={24} />,
-    description: 'Employee deposits, expenses and balances.',
-  },
-  {
-    type: 'OPERATION_EXPENSES',
-    href: REPORT_ROUTES.operationExpenses,
-    icon: <LayersIcon size={24} />,
-    description: 'Operations with their amounts, employees and documents.',
-  },
-  {
-    type: 'EXPENSES_BY_ORDER',
-    href: REPORT_ROUTES.expensesByOrder,
-    icon: <FileIcon size={24} />,
-    description: 'Everything charged to the customer, grouped by order.',
-  },
-  {
-    type: 'ORDER_DASHBOARD',
-    href: REPORT_ROUTES.orderDashboard,
-    icon: <ContainerIcon size={24} />,
-    description: 'Incomplete and completed orders with their shipment progress.',
-  },
-];
-
 /** Reports › Overview (approved "Reports hub" templates). */
 export function OverviewScreen() {
-  const session = useSession();
   const period = usePeriod('month');
   const overview = useReport(`${REPORTS_API}/overview`, period.api, ReportsOverviewSchema);
-  const permitted = permittedReportTypes(session.permissions);
+  const catalogue = usePermittedCatalogue();
   const data = overview.data;
 
   return (
@@ -223,7 +178,7 @@ export function OverviewScreen() {
                 </tr>
               </thead>
               <tbody>
-                {CATALOGUE.filter((item) => permitted.includes(item.type)).map((item) => (
+                {catalogue.map((item) => (
                   <tr key={item.type}>
                     <td>
                       <span className={styles.catalogueName}>

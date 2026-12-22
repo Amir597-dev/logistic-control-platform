@@ -24,7 +24,6 @@ import {
   FileIcon,
   InfoIcon,
   LayersIcon,
-  PlusIcon,
   UndoIcon,
 } from '../../../../components/icons';
 import { DateRangeButton } from '../../../../components/records/filters/date-range-button';
@@ -59,6 +58,7 @@ import {
   useParamValue,
   usePeriod,
 } from '../report-parts';
+import { NewExportMenu } from '../report-catalogue';
 import styles from '../reports.module.css';
 import { ScrollArea } from '../../../../components/records/scroll-area';
 
@@ -143,10 +143,7 @@ export function GeneratedReportsScreen() {
         title="Generated reports"
         subtitle="Track long-running PDF exports and download authorized results."
         actions={
-          <Link href="/reports/overview" className="button button-primary">
-            <PlusIcon size={22} />
-            New report export
-          </Link>
+          <NewExportMenu />
         }
       />
 
