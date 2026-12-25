@@ -58,7 +58,9 @@ export type FilterValues = Readonly<Record<string, string>>;
 
 export interface FilterChip {
   readonly name: string;
-  /** "Department: Admin, Finance". */
+  /** The one value this chip stands for; a multi-choice filter has a chip per value. */
+  readonly value: string;
+  /** "Department: Finance". */
   readonly text: string;
 }
 
@@ -118,16 +120,11 @@ function isActive(field: FilterField, value: string): boolean {
   return value !== emptyValue(field);
 }
 
-/** How many filters differ from their default: the number on the Filters button. */
-export function activeFilterCount(fields: readonly FilterField[], values: FilterValues): number {
-  return fields.filter((field) => isActive(field, values[field.name] ?? emptyValue(field))).length;
-}
-
 function optionLabel(options: readonly FilterOption[], value: string): string {
   return options.find((option) => option.value === value)?.label ?? value;
 }
 
-/** One chip per active filter, e.g. "Account: Active" or "Department: Admin, Finance". */
+/** One chip per selected value, e.g. "Department: Admin" and "Department: Finance". */
 export function filterChips(
   fields: readonly FilterField[],
   values: FilterValues,
@@ -136,17 +133,28 @@ export function filterChips(
   for (const field of fields) {
     const value = values[field.name] ?? emptyValue(field);
     if (!isActive(field, value)) continue;
-    const shown =
-      field.kind === 'multi'
-        ? splitList(value)
-            .map((item) => optionLabel(field.options, item))
-            .join(', ')
-        : field.kind === 'text'
-          ? value
-          : optionLabel(field.options, value);
-    chips.push({ name: field.name, text: `${field.chipLabel ?? field.label}: ${shown}` });
+    const label = field.chipLabel ?? field.label;
+    for (const item of field.kind === 'multi' ? splitList(value) : [value]) {
+      const shown = field.kind === 'text' ? item : optionLabel(field.options, item);
+      chips.push({ name: field.name, value: item, text: `${label}: ${shown}` });
+    }
   }
   return chips;
+}
+
+/** Values without the chip's own value; other values of the same filter stay. */
+export function withoutChip(
+  fields: readonly FilterField[],
+  values: FilterValues,
+  chip: FilterChip,
+): FilterValues {
+  const field = fields.find((item) => item.name === chip.name);
+  if (!field) return values;
+  const next =
+    field.kind === 'multi'
+      ? joinList(splitList(values[field.name] ?? '').filter((item) => item !== chip.value))
+      : emptyValue(field);
+  return { ...values, [field.name]: next };
 }
 
 /** Query-parameter changes for applying values; defaults and empty values are removed. */

@@ -9,7 +9,6 @@ import {
   parseDayRange,
 } from '../components/records/filters/date-range';
 import {
-  activeFilterCount,
   clearedFilters,
   type FilterField,
   filterChips,
@@ -17,6 +16,7 @@ import {
   filterParamChanges,
   readFilters,
   RECORD_STATUS_FIELD,
+  withoutChip,
 } from '../components/records/filters/filter-model';
 
 const ADMIN = '11111111-1111-4111-8111-111111111111';
@@ -92,17 +92,27 @@ describe('filters read from the URL', () => {
 });
 
 describe('chips, count and URL changes', () => {
-  it('shows one chip per active filter and counts them; defaults are not shown', () => {
+  it('shows one chip per selected value; defaults are not shown', () => {
     const values = { account: 'ACTIVE,DISABLED', department: FINANCE };
     expect(filterChips(USER_FIELDS, values)).toEqual([
-      { name: 'account', text: 'Account: Active, Disabled' },
-      { name: 'department', text: 'Department: Finance' },
+      { name: 'account', value: 'ACTIVE', text: 'Account: Active' },
+      { name: 'account', value: 'DISABLED', text: 'Account: Disabled' },
+      { name: 'department', value: FINANCE, text: 'Department: Finance' },
     ]);
-    expect(activeFilterCount(USER_FIELDS, values)).toBe(2);
-    expect(activeFilterCount([RECORD_STATUS_FIELD], { status: 'active' })).toBe(0);
+    expect(filterChips([RECORD_STATUS_FIELD], { status: 'active' })).toEqual([]);
     expect(filterChips([RECORD_STATUS_FIELD], { status: 'all' })).toEqual([
-      { name: 'status', text: 'Status: All' },
+      { name: 'status', value: 'all', text: 'Status: All' },
     ]);
+  });
+
+  it('removes only the value of the chosen chip', () => {
+    const fields = [RECORD_STATUS_FIELD, ...USER_FIELDS];
+    const values = { status: 'all', account: 'ACTIVE,DISABLED', department: FINANCE };
+    const [status, active, disabled] = filterChips(fields, values);
+    const withoutActive = withoutChip(fields, values, active!);
+    expect(withoutActive).toEqual({ ...values, account: 'DISABLED' });
+    expect(withoutChip(fields, withoutActive, disabled!)).toEqual({ ...values, account: '' });
+    expect(withoutChip(fields, values, status!)).toEqual({ ...values, status: 'active' });
   });
 
   it('removes defaults and empty values from the URL', () => {
