@@ -1,12 +1,13 @@
 'use client';
 
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 
 import { SearchIcon, SlidersIcon } from '../icons';
 import { FilterChips } from './filters/filter-chips';
 import { FilterDialog } from './filters/filter-dialog';
 import type { FiltersState } from './filters/use-filters';
 import styles from './records.module.css';
+import { useSearchText } from './use-search-text';
 
 interface ListToolbarProps {
   readonly search?: string;
@@ -33,28 +34,9 @@ const SEARCH_DELAY_MS = 300;
 export function ListToolbar(props: ListToolbarProps) {
   const { search = '', onSearch, filters } = props;
   const searchId = useId();
-  const [text, setText] = useState(search);
+  const [text, setText] = useSearchText(search, onSearch, SEARCH_DELAY_MS);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersButtonRef = useRef<HTMLButtonElement>(null);
-  const onSearchRef = useRef(onSearch);
-  useEffect(() => {
-    onSearchRef.current = onSearch;
-  }, [onSearch]);
-
-  // Follow external changes (back button, cleared URL).
-  useEffect(() => {
-    setText(search);
-  }, [search]);
-
-  useEffect(() => {
-    if (text.trim() === search) return undefined;
-    const timer = setTimeout(() => {
-      onSearchRef.current?.(text.trim());
-    }, SEARCH_DELAY_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [text, search]);
 
   return (
     <div className={styles.toolbarArea}>

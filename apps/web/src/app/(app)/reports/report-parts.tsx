@@ -42,6 +42,7 @@ import { Notice } from '../../../components/records/notice';
 import { REPORT_TABS } from '../../../components/records/section-tab-model';
 import { SectionTabs } from '../../../components/records/section-tabs';
 import { useParamWriter } from '../../../components/records/url-state';
+import { useSearchText } from '../../../components/records/use-search-text';
 import { apiRequest, apiRequestFile, queryString } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { describeApiError } from '../../../lib/api/form-errors';
@@ -793,23 +794,7 @@ export function SearchField({
   readonly value: string;
   readonly onChange: (value: string) => void;
 }) {
-  const [text, setText] = useState(value);
-  const latest = useRef(onChange);
-  useEffect(() => {
-    latest.current = onChange;
-  }, [onChange]);
-  useEffect(() => {
-    setText(value);
-  }, [value]);
-  useEffect(() => {
-    if (text.trim() === value) return undefined;
-    const timer = setTimeout(() => {
-      latest.current(text.trim());
-    }, SEARCH_DELAY_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [text, value]);
+  const [text, setText] = useSearchText(value, onChange, SEARCH_DELAY_MS);
   return (
     <div className={styles.filterField}>
       <label className="form-label" htmlFor={id}>
