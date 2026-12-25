@@ -56,7 +56,14 @@ test('shows the customer transaction report reconciled and exports it as a PDF',
     'Reconciled',
   );
 
+  // Leaving the page before the export is accepted would cancel the request.
+  const accepted = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname.endsWith('/reports/exports'),
+  );
   await page.getByRole('button', { name: /Export PDF/ }).click();
+  expect((await accepted).ok()).toBe(true);
   await page.goto('/reports/generated');
   await settled(page);
   const job = page.getByRole('row', { name: /RPT-\d{6} Customer transactions/ }).first();
