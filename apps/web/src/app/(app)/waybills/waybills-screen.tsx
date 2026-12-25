@@ -571,11 +571,6 @@ function WaybillPreviewBody({
           )}
         </section>
       </div>
-      {copy.isError && asking === null ? (
-        <Notice
-          message={{ tone: 'error', text: describeApiError(copy.error, 'The PDF was not created') }}
-        />
-      ) : null}
       <div className={styles.previewActions}>
         <Link href={`/waybills/${waybill.id}`} className="button button-secondary">
           <ExternalLinkIcon size={22} />

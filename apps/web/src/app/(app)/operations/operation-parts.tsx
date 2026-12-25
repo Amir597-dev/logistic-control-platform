@@ -1,5 +1,6 @@
 'use client';
 
+import { clearErrorToasts, showToast } from '../../../components/toast/toast-store';
 import {
   DEFAULT_MAX_UPLOAD_BYTES,
   DOCUMENT_CATEGORIES,
@@ -21,7 +22,6 @@ import Link from 'next/link';
 import { useId, useRef, useState } from 'react';
 
 import {
-  AlertCircleIcon,
   ArrowRightIcon,
   BuildingIcon,
   CalendarIcon,
@@ -229,7 +229,6 @@ export function DocumentsTable({
   const defaults = useFormDefaults(canUpload);
   const inputRef = useRef<HTMLInputElement>(null);
   const [target, setTarget] = useState<DocumentCategory | null>(null);
-  const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
   const byCategory = new Map(operation.documents.map((document) => [document.category, document]));
 
   const upload = useMutation({
@@ -245,12 +244,12 @@ export function DocumentsTable({
     onSuccess: async (updated, { category }) => {
       queryClient.setQueryData(operationQueryKey(updated.id), updated);
       await queryClient.invalidateQueries({ queryKey: [OPERATIONS_PATH, 'list'] });
-      setMessage({ tone: 'success', text: `${DOCUMENT_CATEGORY_LABELS[category]} uploaded.` });
+      showToast({ tone: 'success', text: `${DOCUMENT_CATEGORY_LABELS[category]} uploaded.` });
     },
     onError: (error, { category }) => {
       const fieldMessage =
         error instanceof ApiError ? error.fields[DOCUMENT_UPLOAD_FIELDS[category]] : undefined;
-      setMessage({
+      showToast({
         tone: 'error',
         text: fieldMessage
           ? `${DOCUMENT_CATEGORY_LABELS[category]}: ${fieldMessage}`
@@ -261,7 +260,7 @@ export function DocumentsTable({
 
   const choose = (category: DocumentCategory) => {
     setTarget(category);
-    setMessage(null);
+    clearErrorToasts();
     inputRef.current?.click();
   };
 
@@ -361,25 +360,12 @@ export function DocumentsTable({
           if (!file || !target) return;
           const problem = checkPdfFile(file, maxUploadBytes(defaults.data));
           if (problem) {
-            setMessage({ tone: 'error', text: `${DOCUMENT_CATEGORY_LABELS[target]}: ${problem}` });
+            showToast({ tone: 'error', text: `${DOCUMENT_CATEGORY_LABELS[target]}: ${problem}` });
             return;
           }
           upload.mutate({ category: target, file });
         }}
       />
-      {message ? (
-        <p
-          className={message.tone === 'error' ? styles.inlineError : styles.inlineSuccess}
-          role={message.tone === 'error' ? 'alert' : 'status'}
-        >
-          {message.tone === 'error' ? (
-            <AlertCircleIcon size={18} />
-          ) : (
-            <CheckCircleSolidIcon size={18} />
-          )}
-          {message.text}
-        </p>
-      ) : null}
       <p className={styles.mutedText}>
         <InfoIcon size={18} />
         PDF only, at most {formatFileSize(maxUploadBytes(defaults.data))} per file. Replacing an

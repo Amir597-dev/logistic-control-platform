@@ -46,7 +46,12 @@ import {
 } from '../../../components/icons';
 import { ConfirmDialog } from '../../../components/records/confirm-dialog';
 import { FieldFrame, SelectField, TextField } from '../../../components/records/fields';
-import { Notice, type NoticeMessage } from '../../../components/records/notice';
+import { Notice } from '../../../components/records/notice';
+import {
+  clearErrorToasts,
+  showInvalidFormToast,
+  showToast,
+} from '../../../components/toast/toast-store';
 import { OrderStatusBadge } from '../../../components/status-badge';
 import { apiRequest, queryString } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
@@ -177,7 +182,6 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
     customer: initial ? customerLabel(initial.customer) : '',
     agent: initial ? agentLabel(initial.agent) : '',
   });
-  const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [conflict, setConflict] = useState<OrderDetail | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const leaving = useRef(false);
@@ -282,15 +286,18 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
     setLabels({ customer: customerLabel(latest.customer), agent: agentLabel(latest.agent) });
     form.reset(orderToValues(latest));
     setConflict(null);
-    setNotice({
+    showToast({
       tone: 'info',
       text: 'The latest saved values are loaded. Apply your changes again.',
     });
   };
 
   const onSubmit = form.handleSubmit(async (submittedValues) => {
-    setNotice(null);
-    if (numberTaken) return;
+    clearErrorToasts();
+    if (numberTaken) {
+      showInvalidFormToast();
+      return;
+    }
     const { body, rowIndexes } = buildOrderRequest(submittedValues, versionRef.current);
     try {
       const saved = base
@@ -303,7 +310,13 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
       queryClient.setQueryData(orderQueryKey(saved.id), saved);
       await queryClient.invalidateQueries({ queryKey: [ORDERS_PATH, 'list'] });
       leaving.current = true;
-      router.push(`/orders/${saved.id}?${base ? 'saved' : 'created'}=1`);
+      showToast({
+        tone: 'success',
+        text: base
+          ? `Order ${saved.orderNumber} was saved.`
+          : `Order ${saved.orderNumber} was created with its automatic charges.`,
+      });
+      router.push(`/orders/${saved.id}`);
     } catch (error) {
       if (error instanceof ApiError && error.code === 'VERSION_CONFLICT' && base) {
         try {
@@ -313,7 +326,7 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
           queryClient.setQueryData(orderQueryKey(latest.id), latest);
           setConflict(latest);
         } catch (reloadError) {
-          setNotice({ tone: 'error', text: describeApiError(reloadError) });
+          showToast({ tone: 'error', text: describeApiError(reloadError) });
         }
         return;
       }
@@ -327,12 +340,12 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
           }
         }
       }
-      setNotice({
+      showToast({
         tone: 'error',
         text: marked ? 'Check the highlighted fields.' : describeApiError(error),
       });
     }
-  });
+  }, showInvalidFormToast);
 
   const leave = () => {
     leaving.current = true;
@@ -426,7 +439,6 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
           </div>
         </div>
       ) : null}
-      <Notice message={notice} />
 
       <form id={ids.form} noValidate onSubmit={(event) => void onSubmit(event)} aria-label={title}>
         <div className={styles.formLayout}>

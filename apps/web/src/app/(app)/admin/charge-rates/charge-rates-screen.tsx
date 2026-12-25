@@ -23,7 +23,12 @@ import type { FilterField } from '../../../../components/records/filters/filter-
 import { useFilters } from '../../../../components/records/filters/use-filters';
 import { ListHeading } from '../../../../components/records/list-heading';
 import { ListToolbar } from '../../../../components/records/list-toolbar';
-import { Notice, type NoticeMessage } from '../../../../components/records/notice';
+import { Notice } from '../../../../components/records/notice';
+import {
+  clearErrorToasts,
+  showInvalidFormToast,
+  showToast,
+} from '../../../../components/toast/toast-store';
 import { LoadMore, Pagination } from '../../../../components/records/pagination';
 import { DiscardDialog } from '../../../../components/records/record-workspace';
 import styles from '../../../../components/records/records.module.css';
@@ -115,10 +120,6 @@ export function ChargeRatesScreen() {
   });
   const filters = useFilters(FILTER_FIELDS);
   const kindFilter = filters.values.kind ?? '';
-  const [notice, setNotice] = useState<{
-    readonly where: 'form' | 'list';
-    readonly message: NoticeMessage;
-  } | null>(null);
   const [confirming, setConfirming] = useState<FormOut | null>(null);
 
   const form = useForm<FormIn, unknown, FormOut>({
@@ -140,7 +141,6 @@ export function ChargeRatesScreen() {
   }, [open, reset]);
 
   useSectionAddHandler(() => {
-    setNotice(null);
     inline.open({ kind: 'new' });
   });
 
@@ -167,22 +167,16 @@ export function ChargeRatesScreen() {
       void queryClient.invalidateQueries({ queryKey: [PATH] });
       reset(emptyValues());
       dirtyRef.current = false;
-      setNotice({
-        where: 'list',
-        message: {
-          tone: 'success',
-          text: `Recorded ${ORDER_CHARGE_LABELS[rate.kind].name}: ${describeRate(rate.kind, rate.amountUsd)}, effective ${formatDate(rate.effectiveDate)}.`,
-        },
+      showToast({
+        tone: 'success',
+        text: `Recorded ${ORDER_CHARGE_LABELS[rate.kind].name}: ${describeRate(rate.kind, rate.amountUsd)}, effective ${formatDate(rate.effectiveDate)}.`,
       });
       inline.closeNow();
     },
     onError: (error) => {
       setConfirming(null);
       applyFieldErrors(error, form.setError, FIELDS);
-      setNotice({
-        where: 'form',
-        message: { tone: 'error', text: describeApiError(error, 'The rate was not recorded') },
-      });
+      showToast({ tone: 'error', text: describeApiError(error, 'The rate was not recorded') });
     },
   });
 
@@ -205,7 +199,6 @@ export function ChargeRatesScreen() {
               aria-label="Close the form"
               disabled={record.isPending}
               onClick={() => {
-                setNotice(null);
                 inline.close();
               }}
             >
@@ -215,10 +208,10 @@ export function ChargeRatesScreen() {
           <form
             noValidate
             onSubmit={(event) => {
-              setNotice(null);
+              clearErrorToasts();
               void form.handleSubmit((values) => {
                 setConfirming(values);
-              })(event);
+              }, showInvalidFormToast)(event);
             }}
           >
             <div className={styles.formGrid}>
@@ -272,7 +265,6 @@ export function ChargeRatesScreen() {
                 className={`button ${styles.buttonQuiet}`}
                 disabled={record.isPending}
                 onClick={() => {
-                  setNotice(null);
                   inline.close();
                 }}
               >
@@ -280,9 +272,6 @@ export function ChargeRatesScreen() {
               </button>
             </div>
           </form>
-          <div className={styles.formNotice}>
-            <Notice message={notice?.where === 'form' ? notice.message : null} />
-          </div>
         </section>
       ) : null}
 
@@ -340,7 +329,6 @@ export function ChargeRatesScreen() {
       <section className={styles.listSection} aria-labelledby={historyTitleId}>
         <ListToolbar filters={filters} filterTitle="Filter rate history" />
         <ListHeading id={historyTitleId} title="Rate history" total={history.total} />
-        <Notice message={notice?.where === 'list' ? notice.message : null} />
         {history.error ? (
           <Notice
             message={{

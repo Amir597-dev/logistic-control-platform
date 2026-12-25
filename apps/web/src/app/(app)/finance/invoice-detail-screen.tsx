@@ -42,7 +42,12 @@ import {
   UsersIcon,
 } from '../../../components/icons';
 import { FieldFrame } from '../../../components/records/fields';
-import { Notice, type NoticeMessage } from '../../../components/records/notice';
+import { Notice } from '../../../components/records/notice';
+import {
+  clearErrorToasts,
+  showInvalidFormToast,
+  showToast,
+} from '../../../components/toast/toast-store';
 import { apiRequest } from '../../../lib/api/client';
 import { describeApiError } from '../../../lib/api/form-errors';
 import { businessToday, formatDate, formatDateTime, formatDecimal } from '../../../lib/format';
@@ -112,11 +117,6 @@ function InvoiceDetailView({ invoice }: { readonly invoice: InvoiceDetail }) {
   const open = invoice.status === 'ISSUED' || invoice.status === 'PARTIALLY_PAID';
   const [paying, setPaying] = useState(params.get('pay') === '1' && canPay && open);
   const [cancelling, setCancelling] = useState(false);
-  const [notice, setNotice] = useState<NoticeMessage | null>(
-    params.get('issued') === '1'
-      ? { tone: 'success', text: `${invoice.number} was issued.` }
-      : null,
-  );
   const pdf = useInvoicePdf(invoice);
   const percent = paidPercent(invoice.totalUsd, invoice.paidUsd);
   const hasPostedPayments = invoice.payments.some((payment) => payment.status === 'POSTED');
@@ -201,12 +201,6 @@ function InvoiceDetailView({ invoice }: { readonly invoice: InvoiceDetail }) {
         </div>
       </header>
 
-      <Notice message={notice} />
-      {pdf.isError ? (
-        <Notice
-          message={{ tone: 'error', text: describeApiError(pdf.error, 'The PDF was not created') }}
-        />
-      ) : null}
       {invoice.cancellation ? (
         <p className={`${styles.banner} ${styles.bannerDanger}`}>
           <AlertTriangleIcon size={24} />
@@ -366,7 +360,7 @@ function InvoiceDetailView({ invoice }: { readonly invoice: InvoiceDetail }) {
             }}
             onRecorded={(message) => {
               setPaying(false);
-              setNotice({ tone: 'success', text: message });
+              showToast({ tone: 'success', text: message });
               router.replace(`${INVOICES_ROUTE}/${invoice.id}`);
             }}
           />
@@ -379,7 +373,7 @@ function InvoiceDetailView({ invoice }: { readonly invoice: InvoiceDetail }) {
             }}
             onCancelled={() => {
               setCancelling(false);
-              setNotice({ tone: 'success', text: `${invoice.number} was cancelled.` });
+              showToast({ tone: 'success', text: `${invoice.number} was cancelled.` });
             }}
           />
         ) : null}
@@ -476,7 +470,6 @@ function PaymentPanel({
   const [bankReference, setBankReference] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const idempotencyKey = useRef(crypto.randomUUID());
 
@@ -495,7 +488,7 @@ function PaymentPanel({
   const overpaid = remaining !== null && moneyUnits(remaining) < 0n;
 
   const submit = async () => {
-    setNotice(null);
+    clearErrorToasts();
     const body = {
       paymentDate,
       paymentMethod,
@@ -509,7 +502,10 @@ function PaymentPanel({
       fields.paymentDate = 'The payment date cannot be before the invoice date';
     }
     setErrors(fields);
-    if (Object.keys(fields).length > 0) return;
+    if (Object.keys(fields).length > 0) {
+      showInvalidFormToast();
+      return;
+    }
     const form = new FormData();
     form.append(FINANCE_FORM_FIELDS.payment, JSON.stringify(body));
     if (file) form.append(LEDGER_ATTACHMENT_FIELD, file, file.name);
@@ -534,7 +530,7 @@ function PaymentPanel({
     } catch (error) {
       const serverFields = apiFields(error);
       setErrors(serverFields);
-      setNotice({
+      showToast({
         tone: 'error',
         text:
           Object.keys(serverFields).length > 0
@@ -560,7 +556,6 @@ function PaymentPanel({
           <CloseIcon size={22} />
         </button>
       </div>
-      <Notice message={notice} />
       <div className={styles.formRows}>
         <FieldFrame id="field-paymentDate" label="Payment date" required error={errors.paymentDate}>
           <input
@@ -751,7 +746,6 @@ function CancelPanel({
   const [reason, setReason] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async () => {
@@ -762,9 +756,12 @@ function CancelPanel({
       fields.confirmation = `Type ${invoice.number} to confirm`;
     }
     setErrors(fields);
-    if (Object.keys(fields).length > 0) return;
+    if (Object.keys(fields).length > 0) {
+      showInvalidFormToast();
+      return;
+    }
     setSubmitting(true);
-    setNotice(null);
+    clearErrorToasts();
     try {
       const updated = await apiRequest(`${INVOICES_PATH}/${invoice.id}/cancellation`, {
         method: 'POST',
@@ -777,7 +774,7 @@ function CancelPanel({
     } catch (error) {
       const serverFields = apiFields(error);
       setErrors(serverFields);
-      setNotice({ tone: 'error', text: describeApiError(error, 'The invoice was not cancelled') });
+      showToast({ tone: 'error', text: describeApiError(error, 'The invoice was not cancelled') });
     } finally {
       setSubmitting(false);
     }
@@ -801,7 +798,6 @@ function CancelPanel({
         Cancelling marks {invoice.number} as Cancelled; it stays in the records with a CANCELLED
         marking and takes no payments. This cannot be undone.
       </p>
-      <Notice message={notice} />
       <FieldFrame id="field-cancelReason" label="Reason" required error={errors.reason}>
         <textarea
           id="field-cancelReason"

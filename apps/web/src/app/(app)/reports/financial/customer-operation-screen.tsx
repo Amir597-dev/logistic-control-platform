@@ -20,6 +20,7 @@ import {
   PrinterIcon,
   ShieldCheckIcon,
 } from '../../../../components/icons';
+import { clearErrorToasts, showToast } from '../../../../components/toast/toast-store';
 import { Notice } from '../../../../components/records/notice';
 import { useParamWriter } from '../../../../components/records/url-state';
 import { OrderStatusBadge } from '../../../../components/status-badge';
@@ -82,7 +83,6 @@ export function CustomerOperationScreen({ orderId }: { readonly orderId: string 
   );
   const output = useReportOutput();
   const [shareSupported, setShareSupported] = useState(false);
-  const [shareError, setShareError] = useState<string | null>(null);
   useEffect(() => {
     setShareSupported(canShareFiles());
   }, []);
@@ -138,10 +138,13 @@ export function CustomerOperationScreen({ orderId }: { readonly orderId: string 
           className="button button-primary"
           disabled={!data || output.exportPdf.isPending}
           onClick={() => {
-            setShareError(null);
+            clearErrorToasts();
             if (readyToShare) {
               shareExport(job).catch(() => {
-                setShareError('The report could not be shared from this device.');
+                showToast({
+                  tone: 'error',
+                  text: 'The report could not be shared from this device.',
+                });
               });
             } else {
               output.exportPdf.mutate({ request, intent: 'share' });
@@ -180,9 +183,7 @@ export function CustomerOperationScreen({ orderId }: { readonly orderId: string 
         message={
           report.error
             ? { tone: 'error', text: reportError(report.error, 'The report could not be loaded') }
-            : shareError
-              ? { tone: 'error', text: shareError }
-              : null
+            : null
         }
       />
 

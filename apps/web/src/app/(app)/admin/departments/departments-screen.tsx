@@ -15,7 +15,12 @@ import { RECORD_STATUS_FIELD } from '../../../../components/records/filters/filt
 import { useFilters } from '../../../../components/records/filters/use-filters';
 import { ListHeading } from '../../../../components/records/list-heading';
 import { ListToolbar } from '../../../../components/records/list-toolbar';
-import { Notice, type NoticeMessage } from '../../../../components/records/notice';
+import { Notice } from '../../../../components/records/notice';
+import {
+  clearErrorToasts,
+  showInvalidFormToast,
+  showToast,
+} from '../../../../components/toast/toast-store';
 import { DiscardDialog } from '../../../../components/records/record-workspace';
 import styles from '../../../../components/records/records.module.css';
 import type { RowAction } from '../../../../components/records/row-actions-menu';
@@ -63,8 +68,6 @@ const COLUMNS: readonly Column<Department>[] = [
   },
 ];
 
-type Notices = { readonly where: 'form' | 'list'; readonly message: NoticeMessage } | null;
-
 /**
  * Client "New > Department". Admin, Operation and Finance are seeded and
  * cannot be archived; any department with active users or employees must be
@@ -80,7 +83,6 @@ export function DepartmentsScreen() {
   const listState = useListState({ sort: 'name', order: 'asc', sortFields: ['name'] });
   const filters = useFilters(STATUS_FIELDS);
   const { search, status } = listState.state;
-  const [notice, setNotice] = useState<Notices>(null);
   const [pending, setPending] = useState<{
     department: Department;
     action: 'archive' | 'restore';
@@ -144,16 +146,12 @@ export function DepartmentsScreen() {
   const { closeNow } = inline;
   useEffect(() => {
     if (recordError instanceof ApiError && recordError.code === 'NOT_FOUND') {
-      setNotice({
-        where: 'list',
-        message: { tone: 'error', text: 'This department no longer exists.' },
-      });
+      showToast({ tone: 'error', text: 'This department no longer exists.' });
       closeNow();
     }
   }, [recordError, closeNow]);
 
   useSectionAddHandler(() => {
-    setNotice(null);
     inline.open({ kind: 'new' });
   });
 
@@ -163,14 +161,13 @@ export function DepartmentsScreen() {
   };
 
   const openDepartment = (department: Department) => {
-    setNotice(null);
     setHighlightId(department.id);
     inline.open({ kind: 'edit', id: department.id });
   };
 
   const onFailure = (error: unknown, where: 'form' | 'list') => {
     if (where === 'form') applyFieldErrors(error, form.setError, ['name']);
-    setNotice({ where, message: { tone: 'error', text: describeApiError(error) } });
+    showToast({ tone: 'error', text: describeApiError(error) });
     if (error instanceof ApiError && error.code === 'VERSION_CONFLICT') refresh();
   };
 
@@ -189,19 +186,13 @@ export function DepartmentsScreen() {
       if (selected) {
         queryClient.setQueryData([PATH, 'item', department.id], department);
         reset({ name: department.name });
-        setNotice({
-          where: 'list',
-          message: { tone: 'success', text: `Department ${department.name} updated.` },
-        });
+        showToast({ tone: 'success', text: `Department ${department.name} updated.` });
         inline.closeNow();
       } else {
         reset({ name: '' });
-        setNotice({
-          where: 'form',
-          message: {
-            tone: 'success',
-            text: `Department ${department.name} saved with code ${department.code}. You can add the next one.`,
-          },
+        showToast({
+          tone: 'success',
+          text: `Department ${department.name} saved with code ${department.code}. You can add the next one.`,
         });
       }
     },
@@ -228,12 +219,9 @@ export function DepartmentsScreen() {
       refresh();
       queryClient.setQueryData([PATH, 'item', department.id], department);
       setHighlightId(department.id);
-      setNotice({
-        where: editId === department.id ? 'form' : 'list',
-        message: {
-          tone: 'success',
-          text: `Department ${department.name} ${action === 'archive' ? 'archived' : 'restored'}.`,
-        },
+      showToast({
+        tone: 'success',
+        text: `Department ${department.name} ${action === 'archive' ? 'archived' : 'restored'}.`,
       });
     },
     onError: (error, { department }) => {
@@ -244,7 +232,6 @@ export function DepartmentsScreen() {
 
   const requestArchive = (department: Department, action: 'archive' | 'restore') => {
     const ask = () => {
-      setNotice(null);
       setPending({ department, action });
     };
     if (editId === department.id) inline.guard(ask);
@@ -305,7 +292,6 @@ export function DepartmentsScreen() {
               aria-label="Close the form"
               disabled={busy}
               onClick={() => {
-                setNotice(null);
                 inline.close();
               }}
             >
@@ -315,10 +301,10 @@ export function DepartmentsScreen() {
           <form
             noValidate
             onSubmit={(event) => {
-              setNotice(null);
+              clearErrorToasts();
               void form.handleSubmit((values) => {
                 if (!loadingRecord) save.mutate(values);
-              })(event);
+              }, showInvalidFormToast)(event);
             }}
           >
             <div className={styles.formGrid}>
@@ -350,7 +336,6 @@ export function DepartmentsScreen() {
                 className={`button ${styles.buttonQuiet}`}
                 disabled={busy}
                 onClick={() => {
-                  setNotice(null);
                   inline.close();
                 }}
               >
@@ -387,9 +372,6 @@ export function DepartmentsScreen() {
               </p>
             ) : null}
           </form>
-          <div className={styles.formNotice}>
-            <Notice message={notice?.where === 'form' ? notice.message : null} />
-          </div>
         </section>
       ) : null}
 
@@ -402,7 +384,6 @@ export function DepartmentsScreen() {
           filterTitle="Filter departments"
         />
         <ListHeading id={listTitleId} title="Departments" total={list.data ? rows.length : null} />
-        <Notice message={notice?.where === 'list' ? notice.message : null} />
         {list.isError ? (
           <Notice
             message={{

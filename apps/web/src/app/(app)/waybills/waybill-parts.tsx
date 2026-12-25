@@ -27,6 +27,7 @@ import {
   LayersIcon,
   TruckIcon,
 } from '../../../components/icons';
+import { clearErrorToasts, showToast } from '../../../components/toast/toast-store';
 import recordStyles from '../../../components/records/records.module.css';
 import { OrderStatusBadge } from '../../../components/status-badge';
 import { apiRequest, apiRequestFile } from '../../../lib/api/client';
@@ -504,6 +505,16 @@ export function useWaybillCopy(waybill: Pick<WaybillDetail, 'id' | 'waybillNumbe
       else downloadBlob(file.blob, name);
       return Number(file.headers.get('x-waybill-copy') ?? '0');
     },
+    onMutate: clearErrorToasts,
+    onSuccess: (sequence, { revision, purpose }) => {
+      showToast({
+        tone: 'success',
+        text: `Copy ${String(sequence)} of revision ${String(revision)} recorded${purpose === 'PRINT' ? ' and sent to the print dialog' : ' and downloaded'}.`,
+      });
+    },
+    onError: (error) => {
+      showToast({ tone: 'error', text: describeApiError(error, 'The copy was not made') });
+    },
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey: [WAYBILLS_PATH] });
     },
@@ -561,12 +572,8 @@ export function ReprintReasonDialog({
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
-  const serverProblem =
-    error instanceof ApiError
-      ? (error.fields.reason ?? error.message)
-      : error
-        ? describeApiError(error, 'The copy was not made')
-        : null;
+  // Other failures are shown as a message at the top right.
+  const serverProblem = error instanceof ApiError ? (error.fields.reason ?? null) : null;
   const shownProblem = problem ?? serverProblem;
   const copies = copiesOf(waybill.outputs, waybill.revision);
   return (

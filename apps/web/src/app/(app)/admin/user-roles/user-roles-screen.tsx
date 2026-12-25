@@ -16,7 +16,8 @@ import { ChevronDownIcon } from '../../../../components/icons';
 import { type FilterField, splitList } from '../../../../components/records/filters/filter-model';
 import { useFilters } from '../../../../components/records/filters/use-filters';
 import { ListToolbar } from '../../../../components/records/list-toolbar';
-import { Notice, type NoticeMessage } from '../../../../components/records/notice';
+import { Notice } from '../../../../components/records/notice';
+import { clearErrorToasts, showToast } from '../../../../components/toast/toast-store';
 import styles from '../../../../components/records/records.module.css';
 import { RowActionsMenu } from '../../../../components/records/row-actions-menu';
 import { useListState } from '../../../../components/records/use-list-state';
@@ -79,9 +80,7 @@ export function UserRolesScreen() {
   const titleId = useId();
   const listState = useListState(LIST_DEFAULTS);
   const search = listState.state.search;
-  const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [editing, setEditing] = useState<PermissionDescriptor | null>(null);
-  const [dialogError, setDialogError] = useState<string | null>(null);
   /** Groups the user opened or closed; the rest follow the default. */
   const [toggled, setToggled] = useState<Readonly<Partial<Record<ModuleId, boolean>>>>({});
 
@@ -157,7 +156,7 @@ export function UserRolesScreen() {
       }),
     onSuccess: (_result, { permission }) => {
       setEditing(null);
-      setNotice({ tone: 'success', text: `${permission.label} saved.` });
+      showToast({ tone: 'success', text: `${permission.label} saved.` });
       void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
     },
     onError: (error, { permission }) => {
@@ -167,11 +166,11 @@ export function UserRolesScreen() {
       ) {
         // Someone else changed a department meanwhile: show the current grants.
         setEditing(null);
-        setNotice({ tone: 'error', text: `${permission.label}: ${describeApiError(error)}` });
+        showToast({ tone: 'error', text: `${permission.label}: ${describeApiError(error)}` });
         void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
         return;
       }
-      setDialogError(describeApiError(error));
+      showToast({ tone: 'error', text: describeApiError(error) });
     },
   });
 
@@ -203,7 +202,6 @@ export function UserRolesScreen() {
           filters={filters}
           filterTitle="Filter permissions"
         />
-        <Notice message={notice} />
         {canManage ? null : (
           <p className="helper-text">Read only: you may view but not change permissions.</p>
         )}
@@ -281,8 +279,7 @@ export function UserRolesScreen() {
                             holders={holders(permission.code)}
                             canManage={canManage}
                             onEdit={() => {
-                              setNotice(null);
-                              setDialogError(null);
+                              clearErrorToasts();
                               setEditing(permission);
                             }}
                           />
@@ -307,10 +304,9 @@ export function UserRolesScreen() {
           permission={editing}
           departments={departments}
           busy={save.isPending}
-          error={dialogError}
           onSave={(changes) => {
             if (!editing) return;
-            setDialogError(null);
+            clearErrorToasts();
             if (changes.length === 0) {
               setEditing(null);
               return;

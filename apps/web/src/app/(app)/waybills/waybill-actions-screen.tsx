@@ -34,6 +34,11 @@ import {
   UndoIcon,
 } from '../../../components/icons';
 import { Notice } from '../../../components/records/notice';
+import {
+  clearErrorToasts,
+  showInvalidFormToast,
+  showToast,
+} from '../../../components/toast/toast-store';
 import { OrderStatusBadge } from '../../../components/status-badge';
 import { apiRequest } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
@@ -192,7 +197,7 @@ function Actions({ waybill }: { readonly waybill: WaybillDetail }) {
           formId={formId}
           waybill={waybill}
           onDone={() => {
-            router.push(`${back}?corrected=1`);
+            router.push(back);
           }}
         />
       ) : tab === 'reprint' ? (
@@ -383,7 +388,6 @@ function CorrectionTab({
   const [reason, setReason] = useState('');
   const [printAfter, setPrintAfter] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<CorrectionField | 'reason', string>>>({});
-  const [notice, setNotice] = useState<string | null>(null);
   const copy = useWaybillCopy(waybill);
   const ids = {
     details: useId(),
@@ -413,6 +417,10 @@ function CorrectionTab({
           // The correction stands; printing can be retried from the detail page.
         }
       }
+      showToast({
+        tone: 'success',
+        text: `Correction saved as ${revisionLabel(updated.revision)}. Earlier revisions stay readable, marked superseded.`,
+      });
       onDone();
     },
     onError: (error) => {
@@ -425,13 +433,13 @@ function CorrectionTab({
         }
         setErrors(next);
       }
-      setNotice(describeApiError(error, 'The correction was not saved'));
+      showToast({ tone: 'error', text: describeApiError(error, 'The correction was not saved') });
     },
   });
 
   const submit = (event: React.SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setNotice(null);
+    clearErrorToasts();
     const body = {
       version: waybill.version,
       reason,
@@ -452,7 +460,7 @@ function CorrectionTab({
     if (changed.length === 0) next.reason ??= 'Change at least one value to correct the waybill';
     setErrors(next);
     if (Object.keys(next).length > 0) {
-      setNotice('Check the highlighted fields.');
+      showInvalidFormToast();
       return;
     }
     correct.mutate(body);
@@ -502,7 +510,6 @@ function CorrectionTab({
           <InfoIcon size={20} />
           Reason, actor, time and changed values are written to audit history.
         </p>
-        <Notice message={notice ? { tone: 'error', text: notice } : null} />
         <ScrollArea className={styles.tableScroll}>
           <table className={`data-table ${styles.correctionTable}`}>
             <caption className="visually-hidden">Original and corrected values</caption>
@@ -708,7 +715,6 @@ function ReprintTab({
   const [purpose, setPurpose] = useState<WaybillOutputPurpose>('PRINT');
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
-  const [done, setDone] = useState<number | null>(null);
   const ids = {
     form: useId(),
     result: useId(),
@@ -728,16 +734,15 @@ function ReprintTab({
   const submit = (event: React.SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     setProblem(null);
-    setDone(null);
     if (reprint && reason.trim() === '') {
       setProblem('Enter the reason for this reprint');
+      showInvalidFormToast();
       return;
     }
     copy.mutate(
       { revision, purpose, ...(reprint ? { reason: reason.trim() } : {}) },
       {
-        onSuccess: (sequence) => {
-          setDone(sequence);
+        onSuccess: () => {
           setReason('');
         },
       },
@@ -767,7 +772,6 @@ function ReprintTab({
                 value={revision}
                 onChange={(event) => {
                   setRevision(Number(event.target.value));
-                  setDone(null);
                 }}
               >
                 {waybill.revisions.map((row) => (
@@ -864,19 +868,6 @@ function ReprintTab({
             <WaybillDocument waybill={waybill} revision={revision} compact />
           </div>
         </div>
-        {copy.isError && !serverProblem ? (
-          <Notice
-            message={{ tone: 'error', text: describeApiError(copy.error, 'The copy was not made') }}
-          />
-        ) : null}
-        {done !== null ? (
-          <Notice
-            message={{
-              tone: 'success',
-              text: `Copy ${String(done)} of revision ${String(revision)} recorded${purpose === 'PRINT' ? ' and sent to the print dialog' : ' and downloaded'}.`,
-            }}
-          />
-        ) : null}
       </section>
 
       <div className={styles.sideColumn}>
@@ -1008,9 +999,12 @@ function ReversalTab({
         queryClient.invalidateQueries({ queryKey: ['/orders'] }),
         queryClient.invalidateQueries({ queryKey: ['/operations'] }),
       ]);
+      showToast({ tone: 'success', text: `Waybill ${updated.waybillNumber} was reversed.` });
       onDone();
     },
+    onMutate: clearErrorToasts,
     onError: (error) => {
+      showToast({ tone: 'error', text: describeApiError(error, 'The waybill was not reversed') });
       if (error instanceof ApiError) {
         setErrors({
           ...(error.fields.reason ? { reason: error.fields.reason } : {}),
@@ -1030,6 +1024,7 @@ function ReversalTab({
     if (!matches) next.confirmation = `Type ${waybill.waybillNumber} exactly to confirm`;
     if (!understood) next.understood = 'Confirm that you understand the reversal cannot be undone';
     setErrors(next);
+    if (Object.keys(next).length > 0) showInvalidFormToast();
     if (Object.keys(next).length > 0 || blocked) return;
     reverse.mutate();
   };
@@ -1296,15 +1291,6 @@ function ReversalTab({
           {errors.understood ? <p className="field-error">{errors.understood}</p> : null}
         </div>
       </div>
-
-      {reverse.isError ? (
-        <Notice
-          message={{
-            tone: 'error',
-            text: describeApiError(reverse.error, 'The waybill was not reversed'),
-          }}
-        />
-      ) : null}
 
       <div className={styles.formFooter}>
         <Link href={`/waybills/${waybill.id}`} className="button button-secondary">

@@ -40,6 +40,10 @@ test('creates a bulk order with the File Cost and per-ton Service Charge', async
   await page.getByRole('button', { name: 'Create order' }).click();
 
   await page.waitForURL(/\/orders\/[0-9a-f-]{36}/);
+  // The message follows from the form to the new order's page.
+  await expect(page.getByRole('list', { name: 'Messages' })).toContainText(
+    `Order ${orderNumber} was created`,
+  );
   orderUrl = new URL(page.url()).pathname;
   await settled(page);
   await expect(page.getByRole('heading', { level: 1 })).toContainText(orderNumber);

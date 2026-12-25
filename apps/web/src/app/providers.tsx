@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
 
+import { Toaster } from '../components/toast/toaster';
 import { onUnauthenticated, setCsrfToken } from '../lib/api/client';
 import { ApiError } from '../lib/api/errors';
 
@@ -43,5 +44,10 @@ export function Providers({ children }: { readonly children: ReactNode }) {
     [queryClient],
   );
 
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      {children}
+      <Toaster />
+    </QueryClientProvider>
+  );
 }

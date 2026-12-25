@@ -33,12 +33,12 @@ import {
   UsersIcon,
   CoinsIcon,
 } from '../../../components/icons';
+import { clearErrorToasts, showToast } from '../../../components/toast/toast-store';
 import {
   addDays,
   type DayRange,
   parseDayRange,
 } from '../../../components/records/filters/date-range';
-import { Notice } from '../../../components/records/notice';
 import { REPORT_TABS } from '../../../components/records/section-tab-model';
 import { SectionTabs } from '../../../components/records/section-tabs';
 import { useParamWriter } from '../../../components/records/url-state';
@@ -398,7 +398,8 @@ export function useExportJob(id: string | null) {
 export function useReportOutput() {
   const queryClient = useQueryClient();
   const [jobId, setJobId] = useState<string | null>(null);
-  const downloaded = useRef(new Set<string>());
+  /** Jobs whose outcome was already handled. */
+  const finished = useRef(new Set<string>());
   /** Jobs requested for the share sheet: they are not downloaded automatically. */
   const forSharing = useRef(new Set<string>());
   const job = useExportJob(jobId);
@@ -407,6 +408,10 @@ export function useReportOutput() {
     mutationFn: async (request: CreateReportExportRequest) => {
       const file = await apiRequestFile(`${REPORTS_API}/print`, { method: 'POST', body: request });
       printBlob(file.blob);
+    },
+    onMutate: clearErrorToasts,
+    onError: (error) => {
+      showToast({ tone: 'error', text: reportError(error, 'The report could not be printed') });
     },
   });
   const exportPdf = useMutation({
@@ -422,19 +427,39 @@ export function useReportOutput() {
       void queryClient.invalidateQueries({ queryKey: [EXPORTS_API] });
       setJobId(created.id);
     },
+    onMutate: clearErrorToasts,
+    onError: (error) => {
+      showToast({ tone: 'error', text: reportError(error, 'The export failed') });
+    },
   });
   const download = useMutation({
     mutationFn: async (target: ReportExport) => {
       const file = await fetchExportFile(target);
       downloadBlob(file.blob, file.fileName);
     },
+    onSuccess: (_result, target) => {
+      showToast({ tone: 'success', text: `${target.number} was downloaded.` });
+    },
+    onError: (error) => {
+      showToast({ tone: 'error', text: reportError(error, 'The download failed') });
+    },
   });
 
   const current = job.data;
   useEffect(() => {
-    if (current?.status !== 'READY' || downloaded.current.has(current.id)) return;
-    downloaded.current.add(current.id);
-    if (!forSharing.current.has(current.id)) download.mutate(current);
+    if (current?.status !== 'READY' && current?.status !== 'FAILED') return;
+    if (finished.current.has(current.id)) return;
+    finished.current.add(current.id);
+    if (current.status === 'FAILED') {
+      showToast({
+        tone: 'error',
+        text: `${current.number}: ${current.failureMessage ?? 'The export failed.'}`,
+      });
+    } else if (forSharing.current.has(current.id)) {
+      showToast({ tone: 'success', text: `${current.number} is ready: use Device share.` });
+    } else {
+      download.mutate(current);
+    }
     void queryClient.invalidateQueries({ queryKey: [EXPORTS_API] });
   }, [current, download, queryClient]);
 
@@ -485,25 +510,11 @@ export function OutputButtons({
   );
 }
 
-/** What became of the last print or export of this page. */
+/** Progress of the last export of this page. */
 export function OutputStatus({ output }: { readonly output: ReturnType<typeof useReportOutput> }) {
   const { job } = output;
-  const error = output.print.error ?? output.exportPdf.error ?? output.download.error;
   return (
     <>
-      <Notice
-        message={
-          error
-            ? {
-                tone: 'error',
-                text: reportError(
-                  error,
-                  output.print.error ? 'The report could not be printed' : 'The export failed',
-                ),
-              }
-            : null
-        }
-      />
       {job ? (
         <div className={styles.exportStatus} role="status" aria-live="polite">
           <FileIcon size={22} />

@@ -6,7 +6,6 @@ import {
   type OperationDetail,
 } from '@lcs/contracts';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
 import { useId, useState } from 'react';
 
 import {
@@ -18,6 +17,7 @@ import {
   ExternalLinkIcon,
   InfoIcon,
 } from '../../../components/icons';
+import { showToast } from '../../../components/toast/toast-store';
 import { Notice } from '../../../components/records/notice';
 import { OrderStatusBadge } from '../../../components/status-badge';
 import { describeApiError } from '../../../lib/api/form-errors';
@@ -45,7 +45,6 @@ import { ScrollArea } from '../../../components/records/scroll-area';
 /** Operation detail page (approved "Operation detail" templates). */
 export function OperationDetailScreen({ operationId }: { readonly operationId: string }) {
   const operation = useOperation(operationId);
-  const params = useSearchParams();
 
   if (operation.isPending) {
     return (
@@ -69,26 +68,16 @@ export function OperationDetailScreen({ operationId }: { readonly operationId: s
       </div>
     );
   }
-  return (
-    <OperationDetailView operation={operation.data} created={params.get('created') !== null} />
-  );
+  return <OperationDetailView operation={operation.data} />;
 }
 
-function OperationDetailView({
-  operation,
-  created,
-}: {
-  readonly operation: OperationDetail;
-  readonly created: boolean;
-}) {
-  const router = useRouter();
+function OperationDetailView({ operation }: { readonly operation: OperationDetail }) {
   const session = useSession();
   const canCorrect = useHasPermission('operations.correct');
   const canOpenOrders =
     session.modules.includes('orders') && session.permissions.includes('orders.view');
   const canAudit = session.permissions.includes('audit.view');
   const [correcting, setCorrecting] = useState(false);
-  const [corrected, setCorrected] = useState<number | null>(null);
   const ids = {
     summary: useId(),
     effect: useId(),
@@ -133,19 +122,6 @@ function OperationDetailView({
           ) : null}
         </div>
       </header>
-
-      <Notice
-        message={
-          created
-            ? {
-                tone: 'success',
-                text: `Operation ${operation.fileNumber} was posted with its documents.`,
-              }
-            : corrected !== null
-              ? { tone: 'success', text: `Correction v${String(corrected)} was saved.` }
-              : null
-        }
-      />
 
       <section className={styles.orderBar} aria-label="Operation">
         <p className={styles.orderBarNumber}>
@@ -358,8 +334,10 @@ function OperationDetailView({
           }}
           onCorrected={(updated) => {
             setCorrecting(false);
-            setCorrected(updated.version);
-            router.replace(`/operations/${updated.id}`, { scroll: false });
+            showToast({
+              tone: 'success',
+              text: `Correction v${String(updated.version)} was saved.`,
+            });
           }}
         />
       ) : null}

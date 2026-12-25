@@ -27,7 +27,12 @@ import {
   UndoIcon,
 } from '../../../components/icons';
 import { FieldFrame } from '../../../components/records/fields';
-import { Notice, type NoticeMessage } from '../../../components/records/notice';
+import { Notice } from '../../../components/records/notice';
+import {
+  clearErrorToasts,
+  showInvalidFormToast,
+  showToast,
+} from '../../../components/toast/toast-store';
 import { apiRequest } from '../../../lib/api/client';
 import { describeApiError } from '../../../lib/api/form-errors';
 import { businessToday, formatDate, formatDateTime } from '../../../lib/format';
@@ -96,7 +101,6 @@ function ReverseForm({ entry }: { readonly entry: LedgerEntryDetail }) {
   const [understood, setUnderstood] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const reversalSigned = isNegative(entry.signedUsd) ? entry.amountUsd : `-${entry.amountUsd}`;
@@ -128,7 +132,7 @@ function ReverseForm({ entry }: { readonly entry: LedgerEntryDetail }) {
   }
 
   const submit = async () => {
-    setNotice(null);
+    clearErrorToasts();
     const body = { reason, explanation, reversalDate, confirmation };
     const result = ReverseLedgerEntryRequestSchema.safeParse(body);
     const fields = result.success ? {} : issuesToFields(result.error);
@@ -141,7 +145,7 @@ function ReverseForm({ entry }: { readonly entry: LedgerEntryDetail }) {
     if (!understood) fields.understood = 'Confirm that you understand what the reversal does';
     setErrors(fields);
     if (Object.keys(fields).length > 0) {
-      setNotice({ tone: 'error', text: 'Check the highlighted fields.' });
+      showInvalidFormToast();
       return;
     }
     const form = new FormData();
@@ -160,11 +164,17 @@ function ReverseForm({ entry }: { readonly entry: LedgerEntryDetail }) {
         queryClient.invalidateQueries({ queryKey: [FINANCE_PATH] }),
         queryClient.invalidateQueries({ queryKey: [INVOICES_PATH] }),
       ]);
-      router.push(`${entryUrl}?reversed=1`);
+      showToast({
+        tone: 'success',
+        text: updated.reversal
+          ? `${updated.number} was reversed by ${updated.reversal.number}.`
+          : `${updated.number} was reversed.`,
+      });
+      router.push(entryUrl);
     } catch (error) {
       const serverFields = apiFields(error);
       setErrors(serverFields);
-      setNotice({
+      showToast({
         tone: 'error',
         text:
           Object.keys(serverFields).length > 0
@@ -220,7 +230,6 @@ function ReverseForm({ entry }: { readonly entry: LedgerEntryDetail }) {
         This does not delete the posted entry; a linked reversal is created and both records remain
         visible.
       </p>
-      <Notice message={notice} />
 
       <div className={styles.detailLayout}>
         <div className={styles.detailMain}>

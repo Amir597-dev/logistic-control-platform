@@ -2,7 +2,6 @@
 
 import { type WaybillDetail } from '@lcs/contracts';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import {
@@ -64,7 +63,6 @@ export function WaybillDetailScreen({ waybillId }: { readonly waybillId: string 
 }
 
 function Detail({ waybill }: { readonly waybill: WaybillDetail }) {
-  const params = useSearchParams();
   const session = useSession();
   const canCorrect = useHasPermission('waybills.correct');
   const canReverse = useHasPermission('waybills.reverse');
@@ -81,8 +79,6 @@ function Detail({ waybill }: { readonly waybill: WaybillDetail }) {
     revision: useId(),
   };
   const { copy, asking, setAsking, start } = useCopyAction(waybill);
-  const created = params.get('created') === '1';
-  const corrected = params.get('corrected') === '1';
 
   useEffect(() => {
     setRevision(waybill.revision);
@@ -149,27 +145,6 @@ function Detail({ waybill }: { readonly waybill: WaybillDetail }) {
         </div>
       </header>
 
-      {created ? (
-        <Notice
-          message={{
-            tone: 'success',
-            text: `Waybill ${waybill.waybillNumber} committed. Print it to issue the original copy.`,
-          }}
-        />
-      ) : null}
-      {corrected ? (
-        <Notice
-          message={{
-            tone: 'success',
-            text: `Correction saved as ${revisionLabel(waybill.revision)}. Earlier revisions stay readable, marked superseded.`,
-          }}
-        />
-      ) : null}
-      {copy.isError && asking === null ? (
-        <Notice
-          message={{ tone: 'error', text: describeApiError(copy.error, 'The PDF was not created') }}
-        />
-      ) : null}
       {waybill.reversal ? (
         <p className={`${styles.reversedBanner}`} role="note">
           <UndoIcon size={24} />

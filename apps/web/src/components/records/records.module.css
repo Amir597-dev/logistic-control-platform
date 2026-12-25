@@ -109,10 +109,6 @@
   background: var(--gray-100);
 }
 
-.formNotice {
-  margin-top: var(--space-4);
-}
-
 /* A line of context under a form's title. */
 .formLead {
   margin-bottom: var(--space-4);

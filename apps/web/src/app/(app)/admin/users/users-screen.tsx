@@ -29,7 +29,12 @@ import { type Column, DataTable } from '../../../../components/records/data-tabl
 import { TextField } from '../../../../components/records/fields';
 import { ListHeading } from '../../../../components/records/list-heading';
 import { ListToolbar } from '../../../../components/records/list-toolbar';
-import { Notice, type NoticeMessage } from '../../../../components/records/notice';
+import { Notice } from '../../../../components/records/notice';
+import {
+  clearErrorToasts,
+  showInvalidFormToast,
+  showToast,
+} from '../../../../components/toast/toast-store';
 import { LoadMore, Pagination } from '../../../../components/records/pagination';
 import { DiscardDialog } from '../../../../components/records/record-workspace';
 import styles from '../../../../components/records/records.module.css';
@@ -130,8 +135,6 @@ const COLUMNS: readonly Column<UserAccount>[] = [
   },
 ];
 
-type Placed = { readonly where: 'form' | 'list'; readonly message: NoticeMessage } | null;
-
 /**
  * Client "New > User": accounts are created for existing employees and take
  * the employee's department, which decides their permissions. Administrators
@@ -149,7 +152,6 @@ export function UsersScreen() {
   const rowIdPrefix = useId();
   const listTitleId = useId();
   const list = useListState({ sort: 'username', order: 'asc', sortFields: USER_SORT_FIELDS });
-  const [notice, setNotice] = useState<Placed>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [confirmDisable, setConfirmDisable] = useState<UserAccount | null>(null);
   /** Bumped after a user is created so the New User form (and its employee search) starts empty. */
@@ -231,16 +233,12 @@ export function UsersScreen() {
   const { closeNow } = inline;
   useEffect(() => {
     if (recordError instanceof ApiError && recordError.code === 'NOT_FOUND') {
-      setNotice({
-        where: 'list',
-        message: { tone: 'error', text: 'This user account no longer exists.' },
-      });
+      showToast({ tone: 'error', text: 'This user account no longer exists.' });
       closeNow();
     }
   }, [recordError, closeNow]);
 
   useSectionAddHandler(() => {
-    setNotice(null);
     inline.open({ kind: 'new' });
   });
 
@@ -251,7 +249,6 @@ export function UsersScreen() {
   };
 
   const openUser = (user: UserAccount) => {
-    setNotice(null);
     setHighlightId(user.id);
     inline.open({ kind: 'edit', id: user.id });
   };
@@ -261,20 +258,20 @@ export function UsersScreen() {
     refresh();
     if (user === null) {
       setNewUserForm((current) => current + 1);
-      setNotice({ where: 'form', message: { tone: 'success', text: message } });
+      showToast({ tone: 'success', text: message });
       return;
     }
     queryClient.setQueryData([USERS_KEY, 'item', user.id], user);
     setHighlightId(user.id);
-    setNotice({ where: close ? 'list' : 'form', message: { tone: 'success', text: message } });
+    showToast({ tone: 'success', text: message });
     if (close) {
       dirtyRef.current = false;
       inline.closeNow();
     }
   };
 
-  const onFailure = (error: unknown, where: 'form' | 'list' = 'form') => {
-    setNotice({ where, message: { tone: 'error', text: describeApiError(error) } });
+  const onFailure = (error: unknown) => {
+    showToast({ tone: 'error', text: describeApiError(error) });
     if (error instanceof ApiError && error.code === 'VERSION_CONFLICT') refresh();
   };
 
@@ -291,20 +288,17 @@ export function UsersScreen() {
       refresh();
       queryClient.setQueryData([USERS_KEY, 'item', updated.id], updated);
       setHighlightId(updated.id);
-      setNotice({
-        where: 'list',
-        message: {
-          tone: 'success',
-          text:
-            updated.status === 'ACTIVE'
-              ? `User ${updated.username} enabled.`
-              : `User ${updated.username} disabled and signed out everywhere.`,
-        },
+      showToast({
+        tone: 'success',
+        text:
+          updated.status === 'ACTIVE'
+            ? `User ${updated.username} enabled.`
+            : `User ${updated.username} disabled and signed out everywhere.`,
       });
     },
     onError: (error) => {
       setConfirmDisable(null);
-      onFailure(error, 'list');
+      onFailure(error);
     },
   });
 
@@ -324,7 +318,6 @@ export function UsersScreen() {
             label: 'Disable',
             danger: true,
             onSelect: () => {
-              setNotice(null);
               setConfirmDisable(user);
             },
           });
@@ -332,7 +325,6 @@ export function UsersScreen() {
           actions.push({
             label: 'Enable',
             onSelect: () => {
-              setNotice(null);
               setStatus.mutate({ user, status: 'ACTIVE' });
             },
           });
@@ -361,7 +353,6 @@ export function UsersScreen() {
               className={styles.closeButton}
               aria-label="Close the form"
               onClick={() => {
-                setNotice(null);
                 inline.close();
               }}
             >
@@ -387,9 +378,6 @@ export function UsersScreen() {
               onCancel={inline.close}
             />
           ) : null}
-          <div className={styles.formNotice}>
-            <Notice message={notice?.where === 'form' ? notice.message : null} />
-          </div>
         </section>
       ) : null}
 
@@ -402,7 +390,6 @@ export function UsersScreen() {
           filterTitle="Filter users"
         />
         <ListHeading id={listTitleId} title="Users" total={users.total} />
-        <Notice message={notice?.where === 'list' ? notice.message : null} />
         {users.error ? (
           <Notice
             message={{
@@ -548,9 +535,10 @@ function NewUserPanel({ onChanged, onFailure, onCancel, dirtyRef }: PanelCallbac
       <form
         noValidate
         onSubmit={(event) => {
+          clearErrorToasts();
           void form.handleSubmit((values) => {
             create.mutate(values);
-          })(event);
+          }, showInvalidFormToast)(event);
         }}
       >
         <div className={styles.formGrid}>
@@ -770,9 +758,10 @@ function EditUserPanel({
       <form
         noValidate
         onSubmit={(event) => {
+          clearErrorToasts();
           void form.handleSubmit((values) => {
             update.mutate(values);
-          })(event);
+          }, showInvalidFormToast)(event);
         }}
       >
         <div className={styles.formGrid}>
@@ -867,9 +856,10 @@ function EditUserPanel({
           style={{ marginTop: 'var(--space-6)' }}
           aria-labelledby="reset-password-title"
           onSubmit={(event) => {
+            clearErrorToasts();
             void resetForm.handleSubmit((values) => {
               resetPassword.mutate(values);
-            })(event);
+            }, showInvalidFormToast)(event);
           }}
         >
           <h3 id="reset-password-title" className={styles.formTitle} style={{ fontSize: 16 }}>

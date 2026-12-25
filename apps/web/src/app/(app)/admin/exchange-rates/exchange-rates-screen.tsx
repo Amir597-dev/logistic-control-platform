@@ -19,7 +19,12 @@ import { ConfirmDialog } from '../../../../components/records/confirm-dialog';
 import { type Column, DataTable } from '../../../../components/records/data-table';
 import { SelectField, TextAreaField, TextField } from '../../../../components/records/fields';
 import { ListHeading } from '../../../../components/records/list-heading';
-import { Notice, type NoticeMessage } from '../../../../components/records/notice';
+import { Notice } from '../../../../components/records/notice';
+import {
+  clearErrorToasts,
+  showInvalidFormToast,
+  showToast,
+} from '../../../../components/toast/toast-store';
 import { LoadMore, Pagination } from '../../../../components/records/pagination';
 import { DiscardDialog } from '../../../../components/records/record-workspace';
 import styles from '../../../../components/records/records.module.css';
@@ -104,11 +109,6 @@ export function ExchangeRatesScreen() {
   });
   const filters = useFilters(FILTER_FIELDS);
   const currency = filters.values.currency ?? '';
-  /** The form's outcome: in the form after an error, above the history after a success. */
-  const [notice, setNotice] = useState<{
-    readonly where: 'form' | 'list';
-    readonly message: NoticeMessage;
-  } | null>(null);
   const [confirming, setConfirming] = useState<FormOut | null>(null);
 
   const form = useForm<FormIn, unknown, FormOut>({
@@ -130,7 +130,6 @@ export function ExchangeRatesScreen() {
   }, [open, reset]);
 
   useSectionAddHandler(() => {
-    setNotice(null);
     inline.open({ kind: 'new' });
   });
 
@@ -157,22 +156,16 @@ export function ExchangeRatesScreen() {
       void queryClient.invalidateQueries({ queryKey: [PATH] });
       reset(emptyValues());
       dirtyRef.current = false;
-      setNotice({
-        where: 'list',
-        message: {
-          tone: 'success',
-          text: `Recorded 1 USD = ${formatDecimal(rate.unitsPerUsd)} ${rate.currency}, effective ${formatDate(rate.effectiveDate)}.`,
-        },
+      showToast({
+        tone: 'success',
+        text: `Recorded 1 USD = ${formatDecimal(rate.unitsPerUsd)} ${rate.currency}, effective ${formatDate(rate.effectiveDate)}.`,
       });
       inline.closeNow();
     },
     onError: (error) => {
       setConfirming(null);
       applyFieldErrors(error, form.setError, FIELDS);
-      setNotice({
-        where: 'form',
-        message: { tone: 'error', text: describeApiError(error, 'The rate was not recorded') },
-      });
+      showToast({ tone: 'error', text: describeApiError(error, 'The rate was not recorded') });
     },
   });
 
@@ -193,7 +186,6 @@ export function ExchangeRatesScreen() {
               aria-label="Close the form"
               disabled={record.isPending}
               onClick={() => {
-                setNotice(null);
                 inline.close();
               }}
             >
@@ -203,10 +195,10 @@ export function ExchangeRatesScreen() {
           <form
             noValidate
             onSubmit={(event) => {
-              setNotice(null);
+              clearErrorToasts();
               void form.handleSubmit((values) => {
                 setConfirming(values);
-              })(event);
+              }, showInvalidFormToast)(event);
             }}
           >
             <div className={styles.formGrid}>
@@ -263,7 +255,6 @@ export function ExchangeRatesScreen() {
                 className={`button ${styles.buttonQuiet}`}
                 disabled={record.isPending}
                 onClick={() => {
-                  setNotice(null);
                   inline.close();
                 }}
               >
@@ -271,9 +262,6 @@ export function ExchangeRatesScreen() {
               </button>
             </div>
           </form>
-          <div className={styles.formNotice}>
-            <Notice message={notice?.where === 'form' ? notice.message : null} />
-          </div>
         </section>
       ) : null}
 
@@ -323,7 +311,6 @@ export function ExchangeRatesScreen() {
       <section className={styles.listSection} aria-labelledby={historyTitleId}>
         <ListToolbar filters={filters} filterTitle="Filter rate history" />
         <ListHeading id={historyTitleId} title="Rate history" total={history.total} />
-        <Notice message={notice?.where === 'list' ? notice.message : null} />
         {history.error ? (
           <Notice
             message={{

@@ -18,7 +18,6 @@ interface PermissionDialogProps {
   readonly permission: PermissionDescriptor | null;
   readonly departments: readonly DepartmentPermissions[];
   readonly busy: boolean;
-  readonly error: string | null;
   /** Only the departments whose grant changes, with the versions that were read. */
   readonly onSave: (changes: readonly DepartmentChange[]) => void;
   readonly onClose: () => void;
@@ -199,12 +198,6 @@ export function PermissionDialog(props: PermissionDialogProps) {
                 </span>
               )}
             </div>
-
-            {props.error ? (
-              <div className={`${styles.notice} ${styles.noticeError}`} role="alert">
-                {props.error}
-              </div>
-            ) : null}
           </div>
           <div className={styles.dialogActions}>
             <button

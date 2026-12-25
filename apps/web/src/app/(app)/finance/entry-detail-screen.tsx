@@ -9,7 +9,6 @@ import {
   REVERSAL_REASON_LABELS,
 } from '@lcs/contracts';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 
 import {
   CheckCircleSolidIcon,
@@ -64,7 +63,6 @@ export function EntryDetailScreen({ entryId }: { readonly entryId: string }) {
 }
 
 function EntryDetail({ entry }: { readonly entry: LedgerEntryDetail }) {
-  const params = useSearchParams();
   const session = useSession();
   const canReverse = session.permissions.includes('finance.reverse');
   const canAudit = session.permissions.includes('audit.view');
@@ -113,18 +111,6 @@ function EntryDetail({ entry }: { readonly entry: LedgerEntryDetail }) {
           ) : null}
         </div>
       </header>
-
-      {params.get('posted') === '1' ? (
-        <Notice message={{ tone: 'success', text: `${entry.number} was posted to the ledger.` }} />
-      ) : null}
-      {params.get('reversed') === '1' && entry.reversal ? (
-        <Notice
-          message={{
-            tone: 'success',
-            text: `${entry.number} was reversed by ${entry.reversal.number}.`,
-          }}
-        />
-      ) : null}
 
       <p className={styles.banner}>
         <InfoIcon size={24} />

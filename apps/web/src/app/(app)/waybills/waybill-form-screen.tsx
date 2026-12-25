@@ -34,7 +34,12 @@ import {
   TruckIcon,
 } from '../../../components/icons';
 import { ConfirmDialog } from '../../../components/records/confirm-dialog';
-import { Notice, type NoticeMessage } from '../../../components/records/notice';
+import { Notice } from '../../../components/records/notice';
+import {
+  clearErrorToasts,
+  showInvalidFormToast,
+  showToast,
+} from '../../../components/toast/toast-store';
 import { OrderStatusBadge } from '../../../components/status-badge';
 import { apiRequest, queryString } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
@@ -176,7 +181,6 @@ export function WaybillFormScreen() {
   const [quantity, setQuantity] = useState('');
   const [allocationError, setAllocationError] = useState<string | null>(null);
   const [orderError, setOrderError] = useState<string | undefined>(undefined);
-  const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [review, setReview] = useState<CreateWaybillRequest | null>(null);
   const [committing, setCommitting] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -306,10 +310,10 @@ export function WaybillFormScreen() {
 
   const prepare = form.handleSubmit(
     (submitted) => {
-      setNotice(null);
+      clearErrorToasts();
       if (!order) {
         setOrderError('Select an order');
-        setNotice({ tone: 'error', text: 'Select the order this waybill ships.' });
+        showToast({ tone: 'error', text: 'Select the order this waybill ships.' });
         return;
       }
       const problem = checkAllocation();
@@ -319,7 +323,7 @@ export function WaybillFormScreen() {
         quantity: bulkQuantity ?? quantity,
       });
       if (problem !== null || !CreateWaybillRequestSchema.safeParse(body).success) {
-        setNotice({ tone: 'error', text: 'Check the highlighted fields.' });
+        showInvalidFormToast();
         return;
       }
       setReview(body);
@@ -327,7 +331,7 @@ export function WaybillFormScreen() {
     () => {
       if (!order) setOrderError('Select an order');
       setAllocationError(checkAllocation());
-      setNotice({ tone: 'error', text: 'Check the highlighted fields.' });
+      showInvalidFormToast();
     },
   );
 
@@ -349,7 +353,11 @@ export function WaybillFormScreen() {
         queryClient.invalidateQueries({ queryKey: ['/operations'] }),
       ]);
       leaving.current = true;
-      router.push(`/waybills/${created.id}?created=1`);
+      showToast({
+        tone: 'success',
+        text: `Waybill ${created.waybillNumber} committed. Print it to issue the original copy.`,
+      });
+      router.push(`/waybills/${created.id}`);
     } catch (error) {
       setReview(null);
       setCommitting(false);
@@ -371,7 +379,7 @@ export function WaybillFormScreen() {
         // The order may have moved on meanwhile: show its latest state.
         await queryClient.invalidateQueries({ queryKey: [WAYBILLS_PATH, 'allocation'] });
       }
-      setNotice({
+      showToast({
         tone: 'error',
         text: marked
           ? 'Check the highlighted fields.'
@@ -478,8 +486,6 @@ export function WaybillFormScreen() {
             </strong>
           </p>
         ) : null}
-
-        <Notice message={notice} />
 
         <form
           id={ids.form}

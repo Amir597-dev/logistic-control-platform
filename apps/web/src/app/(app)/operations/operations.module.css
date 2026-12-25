@@ -432,21 +432,13 @@
   background: var(--danger-bg);
 }
 
-.inlineError,
-.inlineSuccess {
+.inlineError {
   margin-top: var(--space-2);
   font-size: 14px;
   display: flex;
   align-items: center;
   gap: var(--space-2);
-}
-
-.inlineError {
   color: var(--danger-text);
-}
-
-.inlineSuccess {
-  color: var(--completed-text); /* #1f8a3c was 4.4:1 on white (Phase 9 A-003) */
 }
 
 /* ------------------------------------------------- status effect box */

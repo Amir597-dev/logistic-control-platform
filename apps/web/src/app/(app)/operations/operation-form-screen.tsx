@@ -39,7 +39,11 @@ import {
 } from '../../../components/icons';
 import { ConfirmDialog } from '../../../components/records/confirm-dialog';
 import { FieldFrame, TextAreaField, TextField } from '../../../components/records/fields';
-import { Notice, type NoticeMessage } from '../../../components/records/notice';
+import {
+  clearErrorToasts,
+  showInvalidFormToast,
+  showToast,
+} from '../../../components/toast/toast-store';
 import { OrderStatusBadge } from '../../../components/status-badge';
 import { apiRequest, queryString } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
@@ -171,7 +175,6 @@ export function OperationFormScreen() {
   const [paidByLabel, setPaidByLabel] = useState('');
   const [files, setFiles] = useState<DocumentFiles>({});
   const [fileErrors, setFileErrors] = useState<DocumentErrors>({});
-  const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const leaving = useRef(false);
   // One key per form: a retry after a lost response returns the operation already posted.
@@ -279,14 +282,14 @@ export function OperationFormScreen() {
 
   const onSubmit = form.handleSubmit(
     async (submittedValues) => {
-      setNotice(null);
+      clearErrorToasts();
       if (!files[REQUIRED_DOCUMENT_CATEGORY]) {
         setFileErrors((current) => ({
           ...current,
           [REQUIRED_DOCUMENT_CATEGORY]:
             'Attach the PDF invoice. It is required to post the operation',
         }));
-        setNotice({ tone: 'error', text: 'Attach the PDF Invoice Attachment.' });
+        showToast({ tone: 'error', text: 'Attach the PDF Invoice Attachment.' });
         return;
       }
       const body = new FormData();
@@ -313,7 +316,11 @@ export function OperationFormScreen() {
           queryClient.invalidateQueries({ queryKey: [OPERATIONS_PATH, 'order'] }),
         ]);
         leaving.current = true;
-        router.push(`/operations/${created.id}?created=1`);
+        showToast({
+          tone: 'success',
+          text: `Operation ${created.fileNumber} was posted with its documents.`,
+        });
+        router.push(`/operations/${created.id}`);
       } catch (error) {
         let marked = false;
         if (error instanceof ApiError) {
@@ -330,7 +337,7 @@ export function OperationFormScreen() {
           }
           setFileErrors(documentErrors);
         }
-        setNotice({
+        showToast({
           tone: 'error',
           text: marked
             ? 'Check the highlighted fields.'
@@ -346,7 +353,7 @@ export function OperationFormScreen() {
             'Attach the PDF invoice. It is required to post the operation',
         }));
       }
-      setNotice({ tone: 'error', text: 'Check the highlighted fields.' });
+      showInvalidFormToast();
     },
   );
 
@@ -437,8 +444,6 @@ export function OperationFormScreen() {
           when the operation is posted; it never changes afterwards.
         </span>
       </p>
-
-      <Notice message={notice} />
 
       <form
         id={ids.form}

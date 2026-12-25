@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 import { signOut } from '../../lib/session/sign-out';
 import { ChevronDownIcon, LogOutIcon, UserIcon } from '../icons';
+import { clearErrorToasts, showToast } from '../toast/toast-store';
 import styles from './shell.module.css';
 
 interface UserMenuProps {
@@ -24,7 +25,6 @@ export function UserMenu({ displayName, username, departmentName }: UserMenuProp
   const firstItemRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const [error, setError] = useState<string | undefined>();
 
   useEffect(() => {
     if (!open) return undefined;
@@ -49,12 +49,15 @@ export function UserMenu({ displayName, username, departmentName }: UserMenuProp
 
   const onSignOut = async () => {
     setSigningOut(true);
-    setError(undefined);
+    clearErrorToasts();
     try {
       await signOut();
     } catch {
       setSigningOut(false);
-      setError('Could not sign out. Check the connection and try again.');
+      showToast({
+        tone: 'error',
+        text: 'Could not sign out. Check the connection and try again.',
+      });
     }
   };
 
@@ -102,11 +105,6 @@ export function UserMenu({ displayName, username, departmentName }: UserMenuProp
             <LogOutIcon size={20} />
             {signingOut ? 'Signing out…' : 'Sign out'}
           </button>
-          {error ? (
-            <p className={styles.menuError} role="alert">
-              {error}
-            </p>
-          ) : null}
         </div>
       ) : null}
     </div>

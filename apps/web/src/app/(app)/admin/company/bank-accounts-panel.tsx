@@ -18,7 +18,12 @@ import { ConfirmDialog } from '../../../../components/records/confirm-dialog';
 import { ArchivedBadge, type Column, DataTable } from '../../../../components/records/data-table';
 import { CheckboxField, SelectField, TextField } from '../../../../components/records/fields';
 import { ListHeading } from '../../../../components/records/list-heading';
-import { Notice, type NoticeMessage } from '../../../../components/records/notice';
+import { Notice } from '../../../../components/records/notice';
+import {
+  clearErrorToasts,
+  showInvalidFormToast,
+  showToast,
+} from '../../../../components/toast/toast-store';
 import { DiscardDialog } from '../../../../components/records/record-workspace';
 import styles from '../../../../components/records/records.module.css';
 import type { RowAction } from '../../../../components/records/row-actions-menu';
@@ -103,8 +108,6 @@ const COLUMNS: readonly Column<BankAccount>[] = [
   },
 ];
 
-type Placed = { readonly where: 'form' | 'list'; readonly message: NoticeMessage } | null;
-
 /**
  * Company bank accounts (printed on invoices in later phases). One active
  * account may be primary. Without company.manage the numbers arrive masked
@@ -119,7 +122,6 @@ export function BankAccountsPanel({ canManage }: { readonly canManage: boolean }
   const listTitleId = useId();
   const filters = useFilters(FILTER_FIELDS);
   const status = filters.values.accounts ?? 'active';
-  const [notice, setNotice] = useState<Placed>(null);
   const [pending, setPending] = useState<{
     account: BankAccount;
     action: 'archive' | 'restore';
@@ -185,10 +187,7 @@ export function BankAccountsPanel({ canManage }: { readonly canManage: boolean }
   const { closeNow } = inline;
   useEffect(() => {
     if (missing) {
-      setNotice({
-        where: 'list',
-        message: { tone: 'error', text: 'This bank account no longer exists.' },
-      });
+      showToast({ tone: 'error', text: 'This bank account no longer exists.' });
       closeNow();
     }
   }, [missing, closeNow]);
@@ -198,14 +197,13 @@ export function BankAccountsPanel({ canManage }: { readonly canManage: boolean }
   };
 
   const openAccount = (account: BankAccount) => {
-    setNotice(null);
     setHighlightId(account.id);
     inline.open({ kind: 'edit', id: account.id });
   };
 
   const onFailure = (error: unknown, where: 'form' | 'list') => {
     if (where === 'form') applyFieldErrors(error, form.setError, FIELDS);
-    setNotice({ where, message: { tone: 'error', text: describeApiError(error) } });
+    showToast({ tone: 'error', text: describeApiError(error) });
     if (error instanceof ApiError && error.code === 'VERSION_CONFLICT') refresh();
   };
 
@@ -223,19 +221,13 @@ export function BankAccountsPanel({ canManage }: { readonly canManage: boolean }
       setHighlightId(account.id);
       if (selected) {
         reset(toFormValues(account));
-        setNotice({
-          where: 'list',
-          message: { tone: 'success', text: `Bank account ${describe(account)} updated.` },
-        });
+        showToast({ tone: 'success', text: `Bank account ${describe(account)} updated.` });
         inline.closeNow();
       } else {
         reset(EMPTY);
-        setNotice({
-          where: 'form',
-          message: {
-            tone: 'success',
-            text: `Bank account ${describe(account)} saved. You can add the next one.`,
-          },
+        showToast({
+          tone: 'success',
+          text: `Bank account ${describe(account)} saved. You can add the next one.`,
         });
       }
     },
@@ -255,12 +247,9 @@ export function BankAccountsPanel({ canManage }: { readonly canManage: boolean }
       setPending(null);
       refresh();
       setHighlightId(account.id);
-      setNotice({
-        where: editId === account.id ? 'form' : 'list',
-        message: {
-          tone: 'success',
-          text: `Bank account ${describe(account)} ${action === 'archive' ? 'archived' : 'restored'}.`,
-        },
+      showToast({
+        tone: 'success',
+        text: `Bank account ${describe(account)} ${action === 'archive' ? 'archived' : 'restored'}.`,
       });
     },
     onError: (error, { account }) => {
@@ -271,7 +260,6 @@ export function BankAccountsPanel({ canManage }: { readonly canManage: boolean }
 
   const requestArchive = (account: BankAccount, action: 'archive' | 'restore') => {
     const ask = () => {
-      setNotice(null);
       setPending({ account, action });
     };
     if (editId === account.id) inline.guard(ask);
@@ -320,7 +308,6 @@ export function BankAccountsPanel({ canManage }: { readonly canManage: boolean }
               id={ADD_BUTTON_ID}
               className={`button button-secondary ${styles.addButton}`}
               onClick={() => {
-                setNotice(null);
                 inline.open({ kind: 'new' });
               }}
             >
@@ -348,7 +335,6 @@ export function BankAccountsPanel({ canManage }: { readonly canManage: boolean }
               aria-label="Close the form"
               disabled={busy}
               onClick={() => {
-                setNotice(null);
                 inline.close();
               }}
             >
@@ -358,10 +344,10 @@ export function BankAccountsPanel({ canManage }: { readonly canManage: boolean }
           <form
             noValidate
             onSubmit={(event) => {
-              setNotice(null);
+              clearErrorToasts();
               void form.handleSubmit((values) => {
                 if (!loadingRecord) save.mutate(values);
-              })(event);
+              }, showInvalidFormToast)(event);
             }}
           >
             <div className={styles.formGrid}>
@@ -430,7 +416,6 @@ export function BankAccountsPanel({ canManage }: { readonly canManage: boolean }
                 className={`button ${styles.buttonQuiet}`}
                 disabled={busy}
                 onClick={() => {
-                  setNotice(null);
                   inline.close();
                 }}
               >
@@ -462,14 +447,10 @@ export function BankAccountsPanel({ canManage }: { readonly canManage: boolean }
               ) : null}
             </div>
           </form>
-          <div className={styles.formNotice}>
-            <Notice message={notice?.where === 'form' ? notice.message : null} />
-          </div>
         </div>
       ) : null}
 
       <div className={styles.listSection}>
-        <Notice message={notice?.where === 'list' ? notice.message : null} />
         {list.isError ? (
           <Notice
             message={{

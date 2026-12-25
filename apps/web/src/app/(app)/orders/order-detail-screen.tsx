@@ -7,7 +7,6 @@ import {
   SHIPMENT_TYPE_LABELS,
 } from '@lcs/contracts';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import { useId } from 'react';
 
 import { LockIcon } from '../../../components/icons';
@@ -25,7 +24,6 @@ import styles from './orders.module.css';
 /** Order detail page (approved "Order detail" templates). */
 export function OrderDetailScreen({ orderId }: { readonly orderId: string }) {
   const order = useOrder(orderId);
-  const params = useSearchParams();
 
   if (order.isPending) {
     return (
@@ -50,17 +48,10 @@ export function OrderDetailScreen({ orderId }: { readonly orderId: string }) {
     );
   }
 
-  const saved = params.get('created') ? 'created' : params.get('saved') ? 'saved' : null;
-  return <OrderDetailView order={order.data} saved={saved} />;
+  return <OrderDetailView order={order.data} />;
 }
 
-function OrderDetailView({
-  order,
-  saved,
-}: {
-  readonly order: OrderDetail;
-  readonly saved: 'created' | 'saved' | null;
-}) {
+function OrderDetailView({ order }: { readonly order: OrderDetail }) {
   const canManage = useHasPermission('orders.manage');
   const ids = {
     info: useId(),
@@ -88,19 +79,6 @@ function OrderDetailView({
         </div>
       </header>
 
-      <Notice
-        message={
-          saved
-            ? {
-                tone: 'success',
-                text:
-                  saved === 'created'
-                    ? `Order ${order.orderNumber} was created with its automatic charges.`
-                    : `Order ${order.orderNumber} was saved.`,
-              }
-            : null
-        }
-      />
       {completed ? (
         <p className={`${styles.banner} ${styles.bannerLocked}`}>
           <LockIcon size={28} />

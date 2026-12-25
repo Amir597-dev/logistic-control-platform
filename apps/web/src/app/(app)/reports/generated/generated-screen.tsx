@@ -26,6 +26,7 @@ import {
   LayersIcon,
   UndoIcon,
 } from '../../../../components/icons';
+import { clearErrorToasts, showToast } from '../../../../components/toast/toast-store';
 import { DateRangeButton } from '../../../../components/records/filters/date-range-button';
 import { Notice } from '../../../../components/records/notice';
 import { Pagination } from '../../../../components/records/pagination';
@@ -133,6 +134,13 @@ export function GeneratedReportsScreen() {
       const file = await fetchExportFile(item);
       downloadBlob(file.blob, file.fileName);
     },
+    onMutate: clearErrorToasts,
+    onSuccess: (_result, item) => {
+      showToast({ tone: 'success', text: `${item.number} was downloaded.` });
+    },
+    onError: (error) => {
+      showToast({ tone: 'error', text: reportError(error, 'The download failed') });
+    },
   });
   const retry = useMutation({
     mutationFn: (item: ReportExport) =>
@@ -140,6 +148,11 @@ export function GeneratedReportsScreen() {
     onSuccess: (updated) => {
       queryClient.setQueryData(exportKey(updated.id), updated);
       void queryClient.invalidateQueries({ queryKey: [EXPORTS_API] });
+      showToast({ tone: 'success', text: `${updated.number} was started again.` });
+    },
+    onMutate: clearErrorToasts,
+    onError: (error) => {
+      showToast({ tone: 'error', text: reportError(error, 'The export could not be retried') });
     },
   });
 
@@ -204,14 +217,7 @@ export function GeneratedReportsScreen() {
         message={
           exports.error
             ? { tone: 'error', text: reportError(exports.error, 'The exports could not be loaded') }
-            : download.error
-              ? { tone: 'error', text: reportError(download.error, 'The download failed') }
-              : retry.error
-                ? {
-                    tone: 'error',
-                    text: reportError(retry.error, 'The export could not be retried'),
-                  }
-                : null
+            : null
         }
       />
 

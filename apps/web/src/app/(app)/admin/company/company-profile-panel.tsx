@@ -7,12 +7,17 @@ import {
   SaveCompanyProfileRequestSchema,
 } from '@lcs/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 
 import { TextAreaField, TextField } from '../../../../components/records/fields';
-import { Notice, type NoticeMessage } from '../../../../components/records/notice';
+import { Notice } from '../../../../components/records/notice';
+import {
+  clearErrorToasts,
+  showInvalidFormToast,
+  showToast,
+} from '../../../../components/toast/toast-store';
 import styles from '../../../../components/records/records.module.css';
 import { apiRequest } from '../../../../lib/api/client';
 import { ApiError } from '../../../../lib/api/errors';
@@ -42,7 +47,6 @@ function toFormValues(profile: CompanyProfile | null): FormIn {
  */
 export function CompanyProfilePanel({ canManage }: { readonly canManage: boolean }) {
   const queryClient = useQueryClient();
-  const [notice, setNotice] = useState<NoticeMessage | null>(null);
 
   const profile = useQuery({
     queryKey: PROFILE_KEY,
@@ -73,11 +77,11 @@ export function CompanyProfilePanel({ canManage }: { readonly canManage: boolean
       }),
     onSuccess: (saved) => {
       queryClient.setQueryData(PROFILE_KEY, saved);
-      setNotice({ tone: 'success', text: 'Company details saved.' });
+      showToast({ tone: 'success', text: 'Company details saved.' });
     },
     onError: (error) => {
       applyFieldErrors(error, form.setError, FIELDS);
-      setNotice({ tone: 'error', text: describeApiError(error) });
+      showToast({ tone: 'error', text: describeApiError(error) });
       if (error instanceof ApiError && error.code === 'VERSION_CONFLICT') {
         void queryClient.invalidateQueries({ queryKey: PROFILE_KEY });
       }
@@ -121,10 +125,10 @@ export function CompanyProfilePanel({ canManage }: { readonly canManage: boolean
       <form
         noValidate
         onSubmit={(event) => {
-          setNotice(null);
+          clearErrorToasts();
           void form.handleSubmit((values) => {
             save.mutate(values);
-          })(event);
+          }, showInvalidFormToast)(event);
         }}
       >
         <div className={styles.formGrid}>
@@ -179,7 +183,6 @@ export function CompanyProfilePanel({ canManage }: { readonly canManage: boolean
               className={`button ${styles.buttonQuiet}`}
               disabled={save.isPending}
               onClick={() => {
-                setNotice(null);
                 form.reset(toFormValues(loaded ?? null));
               }}
             >
@@ -188,9 +191,6 @@ export function CompanyProfilePanel({ canManage }: { readonly canManage: boolean
           </div>
         ) : null}
       </form>
-      <div style={{ marginTop: 'var(--space-4)' }}>
-        <Notice message={notice} />
-      </div>
     </section>
   );
 }

@@ -25,7 +25,11 @@ import {
   CloseIcon,
   InfoIcon,
 } from '../../../components/icons';
-import { Notice, type NoticeMessage } from '../../../components/records/notice';
+import {
+  clearErrorToasts,
+  showInvalidFormToast,
+  showToast,
+} from '../../../components/toast/toast-store';
 import { OrderStatusBadge } from '../../../components/status-badge';
 import { apiRequest, queryString } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
@@ -104,7 +108,6 @@ export function CorrectionDialog({
   const [errors, setErrors] = useState<Errors>({});
   const [files, setFiles] = useState<Partial<Record<DocumentCategory, File>>>({});
   const [fileErrors, setFileErrors] = useState<Partial<Record<DocumentCategory, string>>>({});
-  const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const [fileTarget, setFileTarget] = useState<DocumentCategory | null>(null);
@@ -118,7 +121,6 @@ export function CorrectionDialog({
       setErrors({});
       setFiles({});
       setFileErrors({});
-      setNotice(null);
       dialog.showModal();
     }
     if (!open && dialog.open) dialog.close();
@@ -151,7 +153,7 @@ export function CorrectionDialog({
   };
 
   const submit = async () => {
-    setNotice(null);
+    clearErrorToasts();
     const freeTime = values.freeTimeDays.trim();
     const body = {
       version: operation.version,
@@ -178,7 +180,10 @@ export function CorrectionDialog({
       next.freeTimeDays = 'Enter the Free Time for a Delivery Order';
     if (!confirmed) next.confirmed = 'Confirm the reason and the adjustment';
     setErrors(next);
-    if (Object.keys(next).length > 0) return;
+    if (Object.keys(next).length > 0) {
+      showInvalidFormToast();
+      return;
+    }
 
     const form = new FormData();
     form.append(CORRECTION_FORM_FIELD, JSON.stringify(body));
@@ -199,7 +204,7 @@ export function CorrectionDialog({
     } catch (error) {
       if (error instanceof ApiError && error.code === 'VERSION_CONFLICT') {
         await queryClient.invalidateQueries({ queryKey: operationQueryKey(operation.id) });
-        setNotice({
+        showToast({
           tone: 'error',
           text: 'Someone corrected this operation after you opened it. The latest version is loaded: review it and correct again.',
         });
@@ -220,7 +225,7 @@ export function CorrectionDialog({
         setErrors(fieldErrors);
         setFileErrors(documentErrors);
       }
-      setNotice({
+      showToast({
         tone: 'error',
         text: marked
           ? 'Check the highlighted fields.'
@@ -275,7 +280,6 @@ export function CorrectionDialog({
           <AlertTriangleIcon size={22} />
           Original values, File Number and documents will remain available in history.
         </p>
-        <Notice message={notice} />
 
         <div className={orderStyles.formMain}>
           <label className="form-label" htmlFor="correction-reason">

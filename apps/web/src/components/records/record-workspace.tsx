@@ -16,7 +16,8 @@ import { type FilterField, type FilterValues, RECORD_STATUS_FIELD } from './filt
 import { useFilters } from './filters/use-filters';
 import { ListHeading } from './list-heading';
 import { ListToolbar } from './list-toolbar';
-import { Notice, type NoticeMessage } from './notice';
+import { Notice } from './notice';
+import { clearErrorToasts, showInvalidFormToast, showToast } from '../toast/toast-store';
 import { LoadMore, Pagination } from './pagination';
 import styles from './records.module.css';
 import type { RowAction } from './row-actions-menu';
@@ -78,12 +79,6 @@ interface PendingArchive<TRecord> {
   readonly action: 'archive' | 'restore';
 }
 
-interface PlacedNotice {
-  /** In the form, or above the list once the form has closed. */
-  readonly where: 'form' | 'list';
-  readonly message: NoticeMessage;
-}
-
 /**
  * The client's record screen ("New > Customer" and similar) in the approved
  * template layout: a searchable, sortable, paginated list (cards with "Load
@@ -104,7 +99,6 @@ export function RecordWorkspace<
   const titleId = useId();
   const rowIdPrefix = useId();
   const listTitleId = useId();
-  const [notice, setNotice] = useState<PlacedNotice | null>(null);
   const [pending, setPending] = useState<PendingArchive<TRecord> | null>(null);
   /** The row last opened, kept highlighted after its form closes. */
   const [highlightId, setHighlightId] = useState<string | null>(null);
@@ -182,21 +176,16 @@ export function RecordWorkspace<
   const { closeNow } = inline;
   useEffect(() => {
     if (recordError instanceof ApiError && recordError.code === 'NOT_FOUND') {
-      setNotice({
-        where: 'list',
-        message: { tone: 'error', text: `This ${noun} no longer exists.` },
-      });
+      showToast({ tone: 'error', text: `This ${noun} no longer exists.` });
       closeNow();
     }
   }, [recordError, noun, closeNow]);
 
   useSectionAddHandler(() => {
-    setNotice(null);
     inline.open({ kind: 'new' });
   });
 
   const openRecord = (record: TRecord) => {
-    setNotice(null);
     setHighlightId(record.id);
     inline.open({ kind: 'edit', id: record.id });
   };
@@ -205,9 +194,9 @@ export function RecordWorkspace<
     queryClient.setQueryData([path, 'item', record.id], record);
   };
 
-  const onFailure = (error: unknown, record: TRecord | null, where: PlacedNotice['where']) => {
+  const onFailure = (error: unknown, record: TRecord | null, where: 'form' | 'list') => {
     if (where === 'form') applyFieldErrors(error, form.setError, props.fieldNames, props.fieldMap);
-    setNotice({ where, message: { tone: 'error', text: describeApiError(error) } });
+    showToast({ tone: 'error', text: describeApiError(error) });
     if (error instanceof ApiError && error.code === 'VERSION_CONFLICT' && record) {
       void queryClient.invalidateQueries({ queryKey: [path] });
     }
@@ -231,24 +220,18 @@ export function RecordWorkspace<
       setHighlightId(record.id);
       if (selected) {
         showRecord(record);
-        setNotice({
-          where: 'list',
-          message: {
-            tone: 'success',
-            text: `${capitalize(noun)} ${props.describe(record)} updated.`,
-          },
+        showToast({
+          tone: 'success',
+          text: `${capitalize(noun)} ${props.describe(record)} updated.`,
         });
         reset(props.toFormValues(record));
         inline.closeNow();
       } else {
         // As in the client's form: the fields clear for the next record.
         reset(props.emptyValues());
-        setNotice({
-          where: 'form',
-          message: {
-            tone: 'success',
-            text: `${capitalize(noun)} ${props.describe(record)} saved. You can add the next one.`,
-          },
+        showToast({
+          tone: 'success',
+          text: `${capitalize(noun)} ${props.describe(record)} saved. You can add the next one.`,
         });
       }
     },
@@ -269,12 +252,9 @@ export function RecordWorkspace<
       void queryClient.invalidateQueries({ queryKey: [path] });
       showRecord(record);
       setHighlightId(record.id);
-      setNotice({
-        where: editId === record.id ? 'form' : 'list',
-        message: {
-          tone: 'success',
-          text: `${capitalize(noun)} ${props.describe(record)} ${action === 'archive' ? 'archived' : 'restored'}.`,
-        },
+      showToast({
+        tone: 'success',
+        text: `${capitalize(noun)} ${props.describe(record)} ${action === 'archive' ? 'archived' : 'restored'}.`,
       });
     },
     onError: (error, { record }) => {
@@ -285,7 +265,6 @@ export function RecordWorkspace<
 
   const requestArchive = (record: TRecord, action: PendingArchive<TRecord>['action']) => {
     const ask = () => {
-      setNotice(null);
       setPending({ record, action });
     };
     // Archiving the record open in the form would discard its unsaved changes.
@@ -352,7 +331,6 @@ export function RecordWorkspace<
               aria-label="Close the form"
               disabled={busy}
               onClick={() => {
-                setNotice(null);
                 inline.close();
               }}
             >
@@ -370,11 +348,11 @@ export function RecordWorkspace<
           <form
             noValidate
             onSubmit={(event) => {
-              setNotice(null);
+              clearErrorToasts();
               void form.handleSubmit((values) => {
                 // Never create a record while the one being edited is still loading.
                 if (!loadingRecord) save.mutate(values);
-              })(event);
+              }, showInvalidFormToast)(event);
             }}
           >
             <div className={styles.formGrid}>
@@ -395,7 +373,6 @@ export function RecordWorkspace<
                   className={`button ${styles.buttonQuiet}`}
                   disabled={busy}
                   onClick={() => {
-                    setNotice(null);
                     reset(props.emptyValues());
                   }}
                 >
@@ -407,7 +384,6 @@ export function RecordWorkspace<
                 className={`button ${styles.buttonQuiet}`}
                 disabled={busy}
                 onClick={() => {
-                  setNotice(null);
                   inline.close();
                 }}
               >
@@ -440,9 +416,6 @@ export function RecordWorkspace<
             </div>
             {blockedReason ? <p className={styles.hint}>{blockedReason}</p> : null}
           </form>
-          <div className={styles.formNotice}>
-            <Notice message={notice?.where === 'form' ? notice.message : null} />
-          </div>
         </section>
       ) : null}
 
@@ -455,7 +428,6 @@ export function RecordWorkspace<
           filterTitle={`Filter ${plural}`}
         />
         <ListHeading id={listTitleId} title={capitalize(plural)} total={records.total} />
-        <Notice message={notice?.where === 'list' ? notice.message : null} />
         {records.error ? (
           <Notice
             message={{

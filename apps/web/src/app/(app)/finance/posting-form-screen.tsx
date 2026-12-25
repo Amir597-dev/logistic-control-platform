@@ -44,7 +44,11 @@ import {
 } from '../../../components/icons';
 import { ConfirmDialog } from '../../../components/records/confirm-dialog';
 import { FieldFrame } from '../../../components/records/fields';
-import { Notice, type NoticeMessage } from '../../../components/records/notice';
+import {
+  clearErrorToasts,
+  showInvalidFormToast,
+  showToast,
+} from '../../../components/toast/toast-store';
 import { apiRequest } from '../../../lib/api/client';
 import { describeApiError } from '../../../lib/api/form-errors';
 import { businessToday } from '../../../lib/format';
@@ -169,7 +173,6 @@ export function PostingFormScreen({ mode }: { readonly mode: Mode }) {
   const [file, setFile] = useState<File | null>(null);
   const [reviewed, setReviewed] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -254,11 +257,11 @@ export function PostingFormScreen({ mode }: { readonly mode: Mode }) {
   };
 
   const submit = async () => {
-    setNotice(null);
+    clearErrorToasts();
     const fields = validate();
     setErrors(fields);
     if (Object.keys(fields).length > 0) {
-      setNotice({ tone: 'error', text: 'Check the highlighted fields.' });
+      showInvalidFormToast();
       return;
     }
     const body = new FormData();
@@ -285,11 +288,12 @@ export function PostingFormScreen({ mode }: { readonly mode: Mode }) {
         queryClient.invalidateQueries({ queryKey: ['/customers'] }),
         queryClient.invalidateQueries({ queryKey: ['/employees'] }),
       ]);
-      router.push(`${LEDGER_ROUTE}/${posted.id}?posted=1`);
+      showToast({ tone: 'success', text: `${posted.number} was posted to the ledger.` });
+      router.push(`${LEDGER_ROUTE}/${posted.id}`);
     } catch (error) {
       const serverFields = apiFields(error);
       setErrors(serverFields);
-      setNotice({
+      showToast({
         tone: 'error',
         text:
           Object.keys(serverFields).length > 0
@@ -336,8 +340,6 @@ export function PostingFormScreen({ mode }: { readonly mode: Mode }) {
         </div>
         <div className={`${styles.headerActions} ${styles.notMobile}`}>{actions}</div>
       </header>
-
-      <Notice message={notice} />
 
       <div className={styles.formLayout}>
         <div className={styles.formMain}>

@@ -16,6 +16,8 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { z } from 'zod';
 
 import { CloseIcon, FileIcon, InfoIcon, LockIcon, PlusIcon } from '../../../components/icons';
+import { describeApiError } from '../../../lib/api/form-errors';
+import { clearErrorToasts, showToast } from '../../../components/toast/toast-store';
 import { FINANCE_TABS } from '../../../components/records/section-tab-model';
 import { SectionTabs } from '../../../components/records/section-tabs';
 import { apiRequest, apiRequestFile, queryString } from '../../../lib/api/client';
@@ -511,6 +513,15 @@ export function useInvoicePdf(invoice: { readonly id: string; readonly number: s
       const file = await apiRequestFile(`${INVOICES_PATH}/${invoice.id}/pdf`, { method: 'GET' });
       if (mode === 'print') printBlob(file.blob);
       else downloadBlob(file.blob, file.fileName ?? `${invoice.number}.pdf`);
+    },
+    onMutate: clearErrorToasts,
+    onSuccess: (_result, mode) => {
+      if (mode === 'download') {
+        showToast({ tone: 'success', text: `The PDF of ${invoice.number} was downloaded.` });
+      }
+    },
+    onError: (error) => {
+      showToast({ tone: 'error', text: describeApiError(error, 'The PDF was not created') });
     },
   });
 }

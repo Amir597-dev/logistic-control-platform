@@ -534,11 +534,6 @@ function InvoicePreviewBody({
           </p>
         </section>
       </div>
-      {pdf.isError ? (
-        <Notice
-          message={{ tone: 'error', text: describeApiError(pdf.error, 'The PDF was not created') }}
-        />
-      ) : null}
       <div className={styles.previewActions}>
         <Link href={`${INVOICES_ROUTE}/${invoice.id}`} className="button button-secondary">
           <ExternalLinkIcon size={22} />

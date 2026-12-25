@@ -31,7 +31,11 @@ import {
 } from '../../../components/icons';
 import { ConfirmDialog } from '../../../components/records/confirm-dialog';
 import { FieldFrame } from '../../../components/records/fields';
-import { Notice, type NoticeMessage } from '../../../components/records/notice';
+import {
+  clearErrorToasts,
+  showInvalidFormToast,
+  showToast,
+} from '../../../components/toast/toast-store';
 import { apiRequest } from '../../../lib/api/client';
 import { describeApiError } from '../../../lib/api/form-errors';
 import { businessToday, formatDate, formatDecimal } from '../../../lib/format';
@@ -117,7 +121,6 @@ export function InvoiceEditorScreen() {
   const [lines, setLines] = useState<LineState[]>(() => [newLine({}, 'line-0')]);
   const [existing, setExisting] = useState<InvoiceDraft['existingInvoices']>([]);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [loadingLines, setLoadingLines] = useState(false);
   const [confirmIssue, setConfirmIssue] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -163,7 +166,7 @@ export function InvoiceEditorScreen() {
         return next.length > 0 ? next : [newLine()];
       });
     } catch (error) {
-      setNotice({
+      showToast({
         tone: 'error',
         text: describeApiError(error, "The order's lines could not be loaded"),
       });
@@ -213,7 +216,7 @@ export function InvoiceEditorScreen() {
     if (issueDate > today) fields.issueDate = 'The issue date cannot be in the future';
     setErrors(fields);
     if (Object.keys(fields).length > 0) {
-      setNotice({ tone: 'error', text: 'Check the highlighted fields.' });
+      showInvalidFormToast();
       return false;
     }
     return true;
@@ -222,7 +225,7 @@ export function InvoiceEditorScreen() {
   const issue = async () => {
     setConfirmIssue(false);
     setSubmitting(true);
-    setNotice(null);
+    clearErrorToasts();
     try {
       const created = await apiRequest(INVOICES_PATH, {
         method: 'POST',
@@ -232,11 +235,12 @@ export function InvoiceEditorScreen() {
       });
       queryClient.setQueryData(invoiceKey(created.id), created);
       await queryClient.invalidateQueries({ queryKey: [INVOICES_PATH] });
-      router.push(`${INVOICES_ROUTE}/${created.id}?issued=1`);
+      showToast({ tone: 'success', text: `${created.number} was issued.` });
+      router.push(`${INVOICES_ROUTE}/${created.id}`);
     } catch (error) {
       const fields = apiFields(error);
       setErrors(fields);
-      setNotice({
+      showToast({
         tone: 'error',
         text:
           Object.keys(fields).length > 0
@@ -270,7 +274,7 @@ export function InvoiceEditorScreen() {
         disabled={submitting || loadingLines}
         aria-busy={submitting}
         onClick={() => {
-          setNotice(null);
+          clearErrorToasts();
           if (validate()) setConfirmIssue(true);
         }}
       >
@@ -295,7 +299,6 @@ export function InvoiceEditorScreen() {
         </div>
         <div className={`${styles.headerActions} ${styles.notMobile}`}>{actions}</div>
       </header>
-      <Notice message={notice} />
 
       <div className={styles.formLayout}>
         <div className={styles.formMain}>
