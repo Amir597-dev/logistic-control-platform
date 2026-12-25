@@ -142,9 +142,7 @@ export function GeneratedReportsScreen() {
       <ReportsHeader
         title="Generated reports"
         subtitle="Track long-running PDF exports and download authorized results."
-        actions={
-          <NewExportMenu />
-        }
+        actions={<NewExportMenu />}
       />
 
       <section className={`panel ${styles.filterBar} ${styles.spaced}`} aria-label="Export filters">

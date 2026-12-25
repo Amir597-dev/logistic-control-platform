@@ -144,7 +144,9 @@ export function NewExportMenu() {
       </button>
       {open ? (
         <div id={menuId} className={styles.exportMenuList} role="menu" aria-label="Choose a report">
-          <p className={styles.exportMenuHint}>Choose a report, set its filters, then Export PDF.</p>
+          <p className={styles.exportMenuHint}>
+            Choose a report, set its filters, then Export PDF.
+          </p>
           {items.map((item) => (
             <Link
               key={item.type}
