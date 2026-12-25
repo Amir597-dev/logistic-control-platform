@@ -35,6 +35,7 @@ import { ListToolbar } from '../../../components/records/list-toolbar';
 import { Notice } from '../../../components/records/notice';
 import { Pagination } from '../../../components/records/pagination';
 import { useParamWriter } from '../../../components/records/url-state';
+import { useDetailReveal } from '../../../components/records/use-detail-reveal';
 import { useIsMobile } from '../../../components/records/use-is-mobile';
 import { useListState } from '../../../components/records/use-list-state';
 import { useRecordList } from '../../../components/records/use-record-list';
@@ -84,6 +85,7 @@ export function WaybillsScreen() {
 
   const list = useListState({ sort: 'waybillDate', order: 'desc', sortFields: SORT_FIELDS });
   const selectedId = params.get('selected');
+  const detail = useDetailReveal(selectedId);
   const orderId = params.get('orderId');
   const range = parseDayRange(params.get('from'), params.get('to'));
 
@@ -131,7 +133,10 @@ export function WaybillsScreen() {
 
   const select = (waybill: WaybillSummary) => {
     if (mobile) router.push(`/waybills/${waybill.id}`);
-    else write({ selected: waybill.id });
+    else {
+      detail.reveal(waybill.id);
+      write({ selected: waybill.id });
+    }
   };
   const sortOption =
     SORT_OPTIONS.find((option) => option.value === `${list.state.sort}:${list.state.order}`) ??
@@ -386,12 +391,14 @@ export function WaybillsScreen() {
       </section>
 
       {selectedId && !mobile ? (
-        <WaybillPreview
-          waybillId={selectedId}
-          onClose={() => {
-            write({ selected: null });
-          }}
-        />
+        <div ref={detail.ref}>
+          <WaybillPreview
+            waybillId={selectedId}
+            onClose={() => {
+              write({ selected: null });
+            }}
+          />
+        </div>
       ) : null}
     </div>
   );

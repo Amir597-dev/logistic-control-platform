@@ -33,6 +33,7 @@ import { ListToolbar } from '../../../components/records/list-toolbar';
 import { Notice } from '../../../components/records/notice';
 import { Pagination } from '../../../components/records/pagination';
 import { useParamWriter } from '../../../components/records/url-state';
+import { useDetailReveal } from '../../../components/records/use-detail-reveal';
 import { useIsMobile } from '../../../components/records/use-is-mobile';
 import { useListState } from '../../../components/records/use-list-state';
 import { useRecordList } from '../../../components/records/use-record-list';
@@ -89,6 +90,7 @@ export function OperationsScreen() {
   const list = useListState({ sort: 'operationDate', order: 'desc', sortFields: SORT_FIELDS });
   const orderId = params.get('orderId');
   const selectedId = params.get('selected');
+  const detail = useDetailReveal(selectedId);
   const range = parseDayRange(params.get('from'), params.get('to'));
   const order = useOperationOrder(orderId);
 
@@ -150,7 +152,10 @@ export function OperationsScreen() {
 
   const select = (operation: OperationSummary) => {
     if (mobile) router.push(`/operations/${operation.id}`);
-    else write({ selected: operation.id });
+    else {
+      detail.reveal(operation.id);
+      write({ selected: operation.id });
+    }
   };
   const sortOption =
     SORT_OPTIONS.find((option) => option.value === `${list.state.sort}:${list.state.order}`) ??
@@ -546,12 +551,14 @@ export function OperationsScreen() {
         </section>
 
         {selectedId && !mobile ? (
-          <OperationPreview
-            operationId={selectedId}
-            onClose={() => {
-              write({ selected: null });
-            }}
-          />
+          <div ref={detail.ref}>
+            <OperationPreview
+              operationId={selectedId}
+              onClose={() => {
+                write({ selected: null });
+              }}
+            />
+          </div>
         ) : null}
       </div>
     </div>

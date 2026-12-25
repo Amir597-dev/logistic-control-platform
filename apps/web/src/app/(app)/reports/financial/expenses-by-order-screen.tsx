@@ -23,6 +23,7 @@ import { DateRangeButton } from '../../../../components/records/filters/date-ran
 import { Notice } from '../../../../components/records/notice';
 import { Pagination } from '../../../../components/records/pagination';
 import { useParamWriter } from '../../../../components/records/url-state';
+import { useDetailReveal } from '../../../../components/records/use-detail-reveal';
 import { useListState } from '../../../../components/records/use-list-state';
 import { OrderStatusBadge } from '../../../../components/status-badge';
 import { formatDate } from '../../../../lib/format';
@@ -79,6 +80,7 @@ export function ExpensesByOrderScreen() {
   const [shipmentType, setShipmentType] = useParamValue('shipmentType');
   const [search, setSearch] = useParamValue('search');
   const selectedId = params.get('selected');
+  const detail = useDetailReveal(selectedId);
 
   const filters = compact({
     ...period.api,
@@ -246,6 +248,7 @@ export function ExpensesByOrderScreen() {
                   rows.map((row) => {
                     const selected = row.order.id === selectedId;
                     const select = () => {
+                      detail.reveal(row.order.id);
                       write({ selected: row.order.id });
                     };
                     return (
@@ -341,7 +344,11 @@ export function ExpensesByOrderScreen() {
         </section>
       </div>
 
-      {selectedId ? <SelectedOrder orderId={selectedId} period={period.api} /> : null}
+      {selectedId ? (
+        <div ref={detail.ref}>
+          <SelectedOrder orderId={selectedId} period={period.api} />
+        </div>
+      ) : null}
 
       <ReportFooter>
         {data

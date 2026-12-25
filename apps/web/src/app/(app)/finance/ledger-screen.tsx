@@ -44,6 +44,7 @@ import { ListToolbar } from '../../../components/records/list-toolbar';
 import { Notice } from '../../../components/records/notice';
 import { Pagination } from '../../../components/records/pagination';
 import { useParamWriter } from '../../../components/records/url-state';
+import { useDetailReveal } from '../../../components/records/use-detail-reveal';
 import { useIsMobile } from '../../../components/records/use-is-mobile';
 import { useListState } from '../../../components/records/use-list-state';
 import { useRecordList } from '../../../components/records/use-record-list';
@@ -92,6 +93,7 @@ export function LedgerScreen() {
 
   const list = useListState({ sort: 'transactionDate', order: 'desc', sortFields: SORT_FIELDS });
   const selectedId = params.get('selected');
+  const detail = useDetailReveal(selectedId);
   const customerId = params.get('customerId');
   const employeeId = params.get('employeeId');
   const range = parseDayRange(params.get('from'), params.get('to'));
@@ -173,7 +175,10 @@ export function LedgerScreen() {
 
   const select = (entry: LedgerEntrySummary) => {
     if (mobile) router.push(`${LEDGER_ROUTE}/${entry.id}`);
-    else write({ selected: entry.id });
+    else {
+      detail.reveal(entry.id);
+      write({ selected: entry.id });
+    }
   };
   const sortOption =
     SORT_OPTIONS.find((option) => option.value === `${list.state.sort}:${list.state.order}`) ??
@@ -455,12 +460,14 @@ export function LedgerScreen() {
       </section>
 
       {selectedId && !mobile ? (
-        <EntryPreview
-          entryId={selectedId}
-          onClose={() => {
-            write({ selected: null });
-          }}
-        />
+        <div ref={detail.ref}>
+          <EntryPreview
+            entryId={selectedId}
+            onClose={() => {
+              write({ selected: null });
+            }}
+          />
+        </div>
       ) : null}
     </div>
   );

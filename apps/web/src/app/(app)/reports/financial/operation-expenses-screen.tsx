@@ -23,6 +23,7 @@ import { DateRangeButton } from '../../../../components/records/filters/date-ran
 import { Notice } from '../../../../components/records/notice';
 import { Pagination } from '../../../../components/records/pagination';
 import { useParamWriter } from '../../../../components/records/url-state';
+import { useDetailReveal } from '../../../../components/records/use-detail-reveal';
 import { useListState } from '../../../../components/records/use-list-state';
 import { formatDate } from '../../../../lib/format';
 import { useHasPermission } from '../../../../lib/session/session-provider';
@@ -78,6 +79,7 @@ export function OperationExpensesScreen() {
   const [operationType, setOperationType] = useParamValue('operationType');
   const [search, setSearch] = useParamValue('search');
   const selectedOrderId = params.get('selected');
+  const detail = useDetailReveal(selectedOrderId);
 
   const filters = compact({
     ...period.api,
@@ -260,6 +262,7 @@ export function OperationExpensesScreen() {
                       row={row}
                       selected={row.order.id === selectedOrderId}
                       onSelect={() => {
+                        detail.reveal(row.order.id);
                         write({ selected: row.order.id });
                       }}
                     />
@@ -280,7 +283,9 @@ export function OperationExpensesScreen() {
           ) : null}
         </section>
 
-        <SelectedOrderPanel orderId={selectedOrderId} filters={filters} />
+        <div ref={detail.ref}>
+          <SelectedOrderPanel orderId={selectedOrderId} filters={filters} />
+        </div>
       </div>
 
       <ReportFooter>

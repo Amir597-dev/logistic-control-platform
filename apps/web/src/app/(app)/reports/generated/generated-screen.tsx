@@ -30,6 +30,7 @@ import { DateRangeButton } from '../../../../components/records/filters/date-ran
 import { Notice } from '../../../../components/records/notice';
 import { Pagination } from '../../../../components/records/pagination';
 import { useParamWriter } from '../../../../components/records/url-state';
+import { useDetailReveal } from '../../../../components/records/use-detail-reveal';
 import { useListState } from '../../../../components/records/use-list-state';
 import { useRecordList } from '../../../../components/records/use-record-list';
 import { apiRequest, queryString } from '../../../../lib/api/client';
@@ -83,6 +84,11 @@ export function GeneratedReportsScreen() {
   const [creatorParam, setCreator] = useParamValue('createdBy');
   const createdBy = creatorParam === 'all' ? 'all' : 'me';
   const selectedId = params.get('selected');
+  const detail = useDetailReveal(selectedId);
+  const select = (id: string) => {
+    detail.reveal(id);
+    write({ selected: id });
+  };
   const permitted = permittedReportTypes(session.permissions);
 
   const filters = {
@@ -268,7 +274,7 @@ export function GeneratedReportsScreen() {
                       className={`${orderStyles.clickableRow}${item.id === selectedId ? ' is-selected' : ''}`}
                       onClick={(event) => {
                         if ((event.target as Element).closest('a, button')) return;
-                        write({ selected: item.id });
+                        select(item.id);
                       }}
                     >
                       <td>
@@ -277,7 +283,7 @@ export function GeneratedReportsScreen() {
                           className={styles.numberButton}
                           aria-current={item.id === selectedId ? 'true' : undefined}
                           onClick={() => {
-                            write({ selected: item.id });
+                            select(item.id);
                           }}
                         >
                           {item.number}
@@ -332,22 +338,24 @@ export function GeneratedReportsScreen() {
           ) : null}
         </section>
 
-        {selectedId ? (
-          <ExportDetails
-            id={selectedId}
-            mine={(job) => job.requestedBy.id === session.user.id}
-            onClose={() => {
-              write({ selected: null });
-            }}
-            onRetry={(job) => {
-              retry.mutate(job);
-            }}
-          />
-        ) : (
-          <section className={`panel ${styles.section}`} aria-label="Export details">
-            <p className={styles.empty}>Select an export to see its timeline.</p>
-          </section>
-        )}
+        <div ref={detail.ref}>
+          {selectedId ? (
+            <ExportDetails
+              id={selectedId}
+              mine={(job) => job.requestedBy.id === session.user.id}
+              onClose={() => {
+                write({ selected: null });
+              }}
+              onRetry={(job) => {
+                retry.mutate(job);
+              }}
+            />
+          ) : (
+            <section className={`panel ${styles.section}`} aria-label="Export details">
+              <p className={styles.empty}>Select an export to see its timeline.</p>
+            </section>
+          )}
+        </div>
       </div>
 
       <ReportFooter>

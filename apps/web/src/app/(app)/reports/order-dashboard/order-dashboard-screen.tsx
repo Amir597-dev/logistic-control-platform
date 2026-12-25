@@ -24,6 +24,7 @@ import { DateRangeButton } from '../../../../components/records/filters/date-ran
 import { Notice } from '../../../../components/records/notice';
 import { Pagination } from '../../../../components/records/pagination';
 import { useParamWriter } from '../../../../components/records/url-state';
+import { useDetailReveal } from '../../../../components/records/use-detail-reveal';
 import { useListState } from '../../../../components/records/use-list-state';
 import { OrderStatusBadge } from '../../../../components/status-badge';
 import { describeApiError } from '../../../../lib/api/form-errors';
@@ -77,6 +78,7 @@ export function OrderDashboardScreen() {
   const classification: OrderClassification =
     params.get('view') === 'completed' ? 'COMPLETED' : 'INCOMPLETE';
   const selectedId = params.get('selected');
+  const detail = useDetailReveal(selectedId);
 
   const filters = compact({
     ...period.api,
@@ -98,6 +100,10 @@ export function OrderDashboardScreen() {
   const data = report.data;
   const totals = data?.totals;
   const rows = data?.rows.items ?? [];
+  const select = (id: string) => {
+    detail.reveal(id);
+    write({ selected: id });
+  };
   const selected = rows.find((row) => row.id === selectedId) ?? null;
 
   return (
@@ -310,7 +316,7 @@ export function OrderDashboardScreen() {
                       key={row.id}
                       className={`${orderStyles.clickableRow}${row.id === selectedId ? ' is-selected' : ''}`}
                       onClick={() => {
-                        write({ selected: row.id });
+                        select(row.id);
                       }}
                     >
                       <td>
@@ -319,7 +325,7 @@ export function OrderDashboardScreen() {
                           className={styles.numberButton}
                           aria-current={row.id === selectedId ? 'true' : undefined}
                           onClick={() => {
-                            write({ selected: row.id });
+                            select(row.id);
                           }}
                         >
                           {row.orderNumber}
@@ -354,11 +360,13 @@ export function OrderDashboardScreen() {
           ) : null}
         </section>
 
-        <SelectedOrder
-          order={selected}
-          canViewOrders={canViewOrders}
-          canCreateWaybill={canCreateWaybill}
-        />
+        <div ref={detail.ref}>
+          <SelectedOrder
+            order={selected}
+            canViewOrders={canViewOrders}
+            canCreateWaybill={canCreateWaybill}
+          />
+        </div>
       </div>
 
       <ReportFooter>

@@ -37,6 +37,7 @@ import { ListToolbar } from '../../../components/records/list-toolbar';
 import { Notice } from '../../../components/records/notice';
 import { Pagination } from '../../../components/records/pagination';
 import { useParamWriter } from '../../../components/records/url-state';
+import { useDetailReveal } from '../../../components/records/use-detail-reveal';
 import { useIsMobile } from '../../../components/records/use-is-mobile';
 import { useListState } from '../../../components/records/use-list-state';
 import { useRecordList } from '../../../components/records/use-record-list';
@@ -84,6 +85,7 @@ export function OrdersScreen() {
   const list = useListState({ sort: 'orderDate', order: 'desc', sortFields: SORT_FIELDS });
   const status = parseStatus(params.get('status'));
   const selectedId = params.get('selected');
+  const detail = useDetailReveal(selectedId);
   const range = parseDayRange(params.get('from'), params.get('to'));
 
   // Agents for the filter, archived ones included so older orders can be found.
@@ -143,7 +145,10 @@ export function OrdersScreen() {
   };
   const select = (order: OrderSummary) => {
     if (mobile) openDetail(order);
-    else write({ selected: order.id });
+    else {
+      detail.reveal(order.id);
+      write({ selected: order.id });
+    }
   };
   const sortOption =
     SORT_OPTIONS.find((option) => option.value === `${list.state.sort}:${list.state.order}`) ??
@@ -400,12 +405,14 @@ export function OrdersScreen() {
         </section>
 
         {selectedId && !mobile ? (
-          <OrderPreview
-            orderId={selectedId}
-            onClose={() => {
-              write({ selected: null });
-            }}
-          />
+          <div ref={detail.ref}>
+            <OrderPreview
+              orderId={selectedId}
+              onClose={() => {
+                write({ selected: null });
+              }}
+            />
+          </div>
         ) : null}
       </div>
     </div>

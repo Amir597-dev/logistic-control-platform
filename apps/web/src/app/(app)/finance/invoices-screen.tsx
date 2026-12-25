@@ -35,6 +35,7 @@ import { ListToolbar } from '../../../components/records/list-toolbar';
 import { Notice } from '../../../components/records/notice';
 import { Pagination } from '../../../components/records/pagination';
 import { useParamWriter } from '../../../components/records/url-state';
+import { useDetailReveal } from '../../../components/records/use-detail-reveal';
 import { useIsMobile } from '../../../components/records/use-is-mobile';
 import { useListState } from '../../../components/records/use-list-state';
 import { useRecordList } from '../../../components/records/use-record-list';
@@ -78,6 +79,7 @@ export function InvoicesScreen() {
   const ids = { heading: useId(), sort: useId() };
   const list = useListState({ sort: 'issueDate', order: 'desc', sortFields: SORT_FIELDS });
   const selectedId = params.get('selected');
+  const detail = useDetailReveal(selectedId);
   const customerId = params.get('customerId');
   const range = parseDayRange(params.get('from'), params.get('to'));
 
@@ -123,7 +125,10 @@ export function InvoicesScreen() {
 
   const select = (invoice: InvoiceSummary) => {
     if (mobile) router.push(`${INVOICES_ROUTE}/${invoice.id}`);
-    else write({ selected: invoice.id });
+    else {
+      detail.reveal(invoice.id);
+      write({ selected: invoice.id });
+    }
   };
   const sortOption =
     SORT_OPTIONS.find((option) => option.value === `${list.state.sort}:${list.state.order}`) ??
@@ -362,12 +367,14 @@ export function InvoicesScreen() {
       </section>
 
       {selectedId && !mobile ? (
-        <InvoicePreview
-          invoiceId={selectedId}
-          onClose={() => {
-            write({ selected: null });
-          }}
-        />
+        <div ref={detail.ref}>
+          <InvoicePreview
+            invoiceId={selectedId}
+            onClose={() => {
+              write({ selected: null });
+            }}
+          />
+        </div>
       ) : null}
     </div>
   );

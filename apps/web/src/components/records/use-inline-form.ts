@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { rowButtonId } from './data-table';
+import { prefersReducedMotion } from './motion';
 import { SECTION_ADD_BUTTON_ID } from './section-frame';
 import { useParamWriter } from './url-state';
 
@@ -24,10 +25,6 @@ export function parseFormTarget(value: string | null): FormTarget | null {
 function targetKey(target: FormTarget | null): string | null {
   if (!target) return null;
   return target.kind === 'new' ? 'new' : target.id;
-}
-
-function prefersReducedMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 export interface InlineFormOptions {
