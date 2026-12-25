@@ -43,7 +43,7 @@ visible under "Archived" and can be restored.
   clear for the next record; after an update the form closes and the row stays highlighted.
 - The toolbar has the search box and a **Filters** button whose badge counts the filter
   values in use. Filters open in a panel (full screen on phones) and apply with **Apply filters**;
-  **Clear** empties the panel. Each applied value has its own chip under the toolbar, whose x
+  **Clear** returns the panel to its defaults and shows only when a choice differs from them. Each applied value has its own chip under the toolbar, whose x
   removes only that value; **Clear all** removes them all. Record status (active by default) is in every master-data panel; Users
   filter by several account statuses and departments at once (2026-12-05).
 - The audit log has a date-range button in the top-left corner that opens a calendar (first

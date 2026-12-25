@@ -170,6 +170,11 @@ export function filterParamChanges(
   return changes;
 }
 
+/** Whether anything is chosen beyond the defaults, i.e. there is something to clear. */
+export function hasSelection(fields: readonly FilterField[], values: FilterValues): boolean {
+  return Object.values(filterParamChanges(fields, values)).some((value) => value !== null);
+}
+
 /** Validation errors of the text fields, by name. */
 export function filterErrors(
   fields: readonly FilterField[],

@@ -9,6 +9,7 @@ import {
   type FilterField,
   filterErrors,
   type FilterValues,
+  hasSelection,
   joinList,
   splitList,
 } from './filter-model';
@@ -26,13 +27,14 @@ interface FilterDialogProps {
 
 /**
  * The Filters panel: a modal dialog on wider screens, full screen on phones.
- * Choices are a draft until "Apply filters"; "Clear" empties the draft and
- * closing discards it. Built on <dialog>, which keeps focus inside and closes
+ * Choices are a draft until "Apply filters"; "Clear" returns the draft to
+ * the defaults and shows only when it differs from them; closing discards it. Built on <dialog>, which keeps focus inside and closes
  * on Escape.
  */
 export function FilterDialog(props: FilterDialogProps) {
   const { open, fields, values, onClose } = props;
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const applyRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const [draft, setDraft] = useState<FilterValues>(values);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
@@ -114,17 +116,21 @@ export function FilterDialog(props: FilterDialogProps) {
           ))}
         </div>
         <div className={styles.filterFooter}>
-          <button
-            type="button"
-            className={`button ${styles.buttonQuiet}`}
-            onClick={() => {
-              setDraft(clearedFilters(fields));
-              setErrors({});
-            }}
-          >
-            Clear
-          </button>
-          <button type="submit" className="button button-primary">
+          {hasSelection(fields, draft) ? (
+            <button
+              type="button"
+              className={`button ${styles.buttonQuiet}`}
+              onClick={() => {
+                setDraft(clearedFilters(fields));
+                setErrors({});
+                // This button disappears; keep keyboard focus in the footer.
+                applyRef.current?.focus();
+              }}
+            >
+              Clear
+            </button>
+          ) : null}
+          <button ref={applyRef} type="submit" className="button button-primary">
             Apply filters
           </button>
         </div>

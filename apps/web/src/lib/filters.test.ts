@@ -14,6 +14,7 @@ import {
   filterChips,
   filterErrors,
   filterParamChanges,
+  hasSelection,
   readFilters,
   RECORD_STATUS_FIELD,
   withoutChip,
@@ -129,6 +130,17 @@ describe('chips, count and URL changes', () => {
       account: '',
       department: '',
     });
+  });
+
+  it('has something to clear only when a value differs from the default', () => {
+    const fields = [RECORD_STATUS_FIELD, ...USER_FIELDS, ...AUDIT_FIELDS];
+    const cleared = clearedFilters(fields);
+    expect(hasSelection(fields, cleared)).toBe(false);
+    expect(hasSelection(fields, { ...cleared, actor: '  ' })).toBe(false);
+    expect(hasSelection(fields, { ...cleared, status: 'archived' })).toBe(true);
+    expect(hasSelection(fields, { ...cleared, status: 'all' })).toBe(true);
+    expect(hasSelection(fields, { ...cleared, account: 'ACTIVE' })).toBe(true);
+    expect(hasSelection(fields, { ...cleared, actor: 'admin' })).toBe(true);
   });
 
   it('validates text filters', () => {

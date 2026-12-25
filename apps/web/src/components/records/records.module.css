@@ -455,6 +455,11 @@
   gap: var(--space-3);
 }
 
+/* "Apply filters" keeps its place while "Clear" is hidden. */
+.filterFooter > :last-child {
+  grid-column: 2;
+}
+
 /* Date range */
 .dateRange {
   position: relative;
