@@ -27,9 +27,18 @@ async function expectShown(page: Page, title: Locator): Promise<void> {
   expect(covered, 'the title is not behind the header').toBe(false);
 }
 
+/**
+ * Back to the top, as a user who scrolls there. The wheel moves only one pixel,
+ * to tell the page that the user has taken over; the rest is a jump. Edge keeps
+ * animating a long wheel scroll after the top is reached, which would pull the
+ * page away from the row clicked next.
+ */
 async function toTop(page: Page): Promise<void> {
   await page.mouse.move(640, 300);
-  await page.mouse.wheel(0, -20_000);
+  await page.mouse.wheel(0, -1);
+  await page.evaluate(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  });
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 }
 
