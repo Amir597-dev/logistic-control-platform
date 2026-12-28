@@ -4,6 +4,7 @@ import { PaginationQuerySchema } from './common.js';
 import {
   collapseWhitespace,
   commaSeparatedFilter,
+  CURRENCIES,
   CurrencySchema,
   DateOnlySchema,
   optionalText,
@@ -470,7 +471,7 @@ export const LedgerListQuerySchema = PaginationQuerySchema.extend({
   employeeId: z.uuid().optional(),
   orderId: z.uuid().optional(),
   kind: commaSeparatedFilter(LedgerEntryKindSchema, LEDGER_ENTRY_KINDS.length),
-  currency: CurrencySchema.optional(),
+  currency: commaSeparatedFilter(CurrencySchema, CURRENCIES.length),
   status: LedgerEntryStatusSchema.optional(),
   from: DateOnlySchema.optional(),
   to: DateOnlySchema.optional(),

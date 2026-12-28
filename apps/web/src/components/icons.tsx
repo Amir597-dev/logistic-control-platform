@@ -332,6 +332,12 @@ export const PencilIcon = (props: IconProps) => (
   </Icon>
 );
 
+export const HashIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M5 9h15M4 15h15M10 4 8 20M16 4l-2 16" />
+  </Icon>
+);
+
 export const UndoIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M4 5v5h5" />

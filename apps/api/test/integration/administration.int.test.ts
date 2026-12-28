@@ -524,6 +524,58 @@ describe('audit search (AUD 02)', () => {
     await outsider.get('/api/v1/audit-events').expect(403);
   });
 
+  it('filters by one or more usernames and actions', async () => {
+    const department = await createDepartment();
+    await admin
+      .post(`/api/v1/departments/${department.id}/archive`, { version: department.version })
+      .expect(200);
+    const actions = async (query: string) =>
+      (
+        (await admin.get(`/api/v1/audit-events?entityId=${department.id}&${query}`).expect(200))
+          .body as Envelope<{ action: string }[]>
+      ).data.map((event) => event.action);
+    const both = ['department.archived', 'department.created'];
+    expect(await actions('action=department.created')).toEqual(['department.created']);
+    expect(await actions('action=department.created,department.archived')).toEqual(both);
+    expect(await actions(`actor=${adminUser.username.toUpperCase()}`)).toEqual(both);
+    expect(await actions(`actor=nobody,${adminUser.username}`)).toEqual(both);
+    expect(await actions('actor=nobody')).toEqual([]);
+    expect(await actions('search=department&action=department.created')).toEqual([
+      'department.created',
+    ]);
+    await admin.get('/api/v1/audit-events?action=Not%20Valid').expect(422);
+  });
+
+  it('lists the usernames in the audit log to users with audit.view only', async () => {
+    const silent = await createUser(container);
+    const names = (
+      (await admin.get('/api/v1/audit-events/usernames').expect(200)).body as Envelope<string[]>
+    ).data;
+    expect(names).toContain(adminUser.username);
+    expect(names).not.toContain(silent.username);
+
+    const outsider = await apiAs(
+      app,
+      await createUser(container, { departmentCode: await createDepartmentWith(container, []) }),
+    );
+    await outsider.get('/api/v1/audit-events/usernames').expect(403);
+  });
+
+  it('filters by one or more record types', async () => {
+    const department = await createDepartment();
+    const count = async (types: string) =>
+      (
+        (
+          await admin
+            .get(`/api/v1/audit-events?entityId=${department.id}&entityType=${types}`)
+            .expect(200)
+        ).body as Envelope<unknown[]>
+      ).data.length;
+    expect(await count('department')).toBeGreaterThan(0);
+    expect(await count('customer')).toBe(0);
+    expect(await count('customer,department')).toBe(await count('department'));
+  });
+
   it('searches the username, action, record type and record id, literally', async () => {
     const department = await createDepartment();
     const byId = (

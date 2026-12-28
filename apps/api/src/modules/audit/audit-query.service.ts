@@ -21,6 +21,15 @@ export class AuditQueryService {
     if (query.from) occurredAt.gte = businessDayStart(query.from);
     if (query.to) occurredAt.lt = businessDayStart(query.to);
 
+    // Usernames never change and users are never deleted: match on the indexed user id.
+    const actors =
+      query.actor.length > 0
+        ? await this.prisma.user.findMany({
+            where: { usernameNormalized: { in: query.actor } },
+            select: { id: true },
+          })
+        : null;
+
     const where: Prisma.AuditEventWhereInput = {
       ...(query.search
         ? {
@@ -32,10 +41,12 @@ export class AuditQueryService {
             ],
           }
         : {}),
-      ...(query.actor ? { actorUsername: { equals: query.actor, mode: 'insensitive' } } : {}),
+      ...(actors ? { actorUserId: { in: actors.map((user) => user.id) } } : {}),
       // A prefix such as `user.` finds every user action.
-      ...(query.action ? { action: { startsWith: query.action } } : {}),
-      ...(query.entityType ? { entityType: query.entityType } : {}),
+      ...(query.action.length > 0
+        ? { AND: { OR: query.action.map((action) => ({ action: { startsWith: action } })) } }
+        : {}),
+      ...(query.entityType.length > 0 ? { entityType: { in: query.entityType } } : {}),
       ...(query.entityId ? { entityId: query.entityId } : {}),
       ...(query.from || query.to ? { occurredAt } : {}),
     };
@@ -67,5 +78,15 @@ export class AuditQueryService {
       pageSize: query.pageSize,
       total,
     };
+  }
+
+  /** The usernames that appear in the audit log, for its filter. */
+  async usernames(): Promise<string[]> {
+    const rows = await this.prisma.$queryRaw<{ username: string }[]>`
+      SELECT u."username"
+      FROM "users" u
+      WHERE EXISTS (SELECT 1 FROM "audit_events" e WHERE e."actor_user_id" = u."id")
+      ORDER BY u."username_normalized"`;
+    return rows.map((row) => row.username);
   }
 }

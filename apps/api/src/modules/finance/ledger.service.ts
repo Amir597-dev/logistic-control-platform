@@ -92,7 +92,7 @@ export class LedgerService {
       ...(query.employeeId ? { employeeId: query.employeeId } : {}),
       ...(query.orderId ? { orderId: query.orderId } : {}),
       ...(query.kind.length > 0 ? { kind: { in: query.kind } } : {}),
-      ...(query.currency ? { currency: query.currency } : {}),
+      ...(query.currency.length > 0 ? { currency: { in: query.currency } } : {}),
       ...(query.status === 'POSTED' ? { reversedBy: { is: null } } : {}),
       ...(query.status === 'REVERSED' ? { reversedBy: { isNot: null } } : {}),
       ...(query.from || query.to

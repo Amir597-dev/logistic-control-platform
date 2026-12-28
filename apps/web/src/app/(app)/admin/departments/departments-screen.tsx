@@ -381,7 +381,6 @@ export function DepartmentsScreen() {
           onSearch={listState.setSearch}
           searchLabel="Search by code or name"
           filters={filters}
-          filterTitle="Filter departments"
         />
         <ListHeading id={listTitleId} title="Departments" total={list.data ? rows.length : null} />
         {list.isError ? (

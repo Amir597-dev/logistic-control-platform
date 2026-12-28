@@ -105,7 +105,7 @@ export class OperationService {
     const where: Prisma.OperationWhereInput = {
       ...(query.orderId ? { orderId: query.orderId } : {}),
       ...(query.operationType ? { operationType: query.operationType } : {}),
-      ...(query.expenseTypeId ? { expenseTypeId: query.expenseTypeId } : {}),
+      ...(query.expenseTypeId.length > 0 ? { expenseTypeId: { in: query.expenseTypeId } } : {}),
       ...(query.from || query.to
         ? {
             operationDate: {

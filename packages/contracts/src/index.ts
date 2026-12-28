@@ -1,4 +1,5 @@
 export * from './administration.js';
+export * from './audit-actions.js';
 export * from './auth.js';
 export * from './common.js';
 export * from './dashboards.js';

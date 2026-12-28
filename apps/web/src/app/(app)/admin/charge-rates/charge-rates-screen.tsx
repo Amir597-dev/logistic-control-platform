@@ -55,11 +55,11 @@ const KIND_OPTIONS = ORDER_CHARGE_KINDS.map((kind) => ({
 
 const FILTER_FIELDS: readonly FilterField[] = [
   {
-    kind: 'choice',
+    kind: 'multi',
     name: 'kind',
     label: 'Charge',
-    options: [{ value: '', label: 'All charges' }, ...KIND_OPTIONS],
-    defaultValue: '',
+    icon: 'currency',
+    options: KIND_OPTIONS,
   },
 ];
 
@@ -327,7 +327,7 @@ export function ChargeRatesScreen() {
       </section>
 
       <section className={styles.listSection} aria-labelledby={historyTitleId}>
-        <ListToolbar filters={filters} filterTitle="Filter rate history" />
+        <ListToolbar filters={filters} />
         <ListHeading id={historyTitleId} title="Rate history" total={history.total} />
         {history.error ? (
           <Notice

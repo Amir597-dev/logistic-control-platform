@@ -42,13 +42,19 @@ visible under "Archived" and can be restored.
   row's ⋯ menu (Edit, Archive / Restore; Disable / Enable for users). After a save the fields
   clear for the next record; after an update the form closes and the row stays highlighted.
 - The toolbar has the search box and a **Filters** button whose badge counts the filter
-  values in use. Filters open in a panel (full screen on phones) and apply with **Apply filters**;
-  **Clear** returns the panel to its defaults and shows only when a choice differs from them. Each applied value has its own chip under the toolbar, whose x
+  values in use. Filters open in a centred panel (full screen on phones) with one collapsible row
+  per filter, which shows its chosen values and its own **Clear**; a lone filter starts open, and
+  lists of more than 8 options have a search box and **Show all**. They apply with **Apply filters**
+  (User roles counts the result: "Show 12 permissions"); **Clear all** returns the panel to its
+  defaults and shows only when a choice differs from them. Each applied value has its own chip under the toolbar, whose x
   removes only that value; **Clear all** removes them all. Record status (active by default) is in every master-data panel; Users
-  filter by several account statuses and departments at once (2026-12-05).
+  filter by several account statuses and departments at once (2026-12-05); so do employees
+  (department), charge rates (charge) and the audit log (record type) (2026-12-29).
 - The audit log has a date-range button in the top-left corner that opens a calendar (first
   and last day, both included; "All dates" by default), a search over username, action,
   record type and record id, and a panel for username, action, record type and record ID.
+  Usernames and actions are searchable lists with several choices (2026-12-29); actions have
+  readable names from `packages/contracts/src/audit-actions.ts`, which a new action must be added to.
 - Search, filters, page, page size and the open form (`?form=new` or `?form=<id>`) live in
   the URL, so a reload keeps them. Switching record or closing the form asks before discarding
   unsaved changes, and the browser asks before a reload or tab close. Moving to another section

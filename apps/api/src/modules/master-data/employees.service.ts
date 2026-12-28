@@ -71,7 +71,7 @@ export class EmployeeService {
     const { prisma } = this.deps;
     const where: Prisma.EmployeeWhereInput = {
       ...archiveStatusWhere(query.status),
-      ...(query.departmentId ? { departmentId: query.departmentId } : {}),
+      ...(query.departmentId.length > 0 ? { departmentId: { in: query.departmentId } } : {}),
       ...(query.withoutUser === true ? { user: { is: null } } : {}),
       ...(query.withoutUser === false ? { user: { isNot: null } } : {}),
       ...(query.search

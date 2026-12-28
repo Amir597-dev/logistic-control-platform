@@ -48,7 +48,8 @@ export class OrderChargeRateService {
 
   async list(query: OrderChargeRateListQuery): Promise<Page<OrderChargeRate>> {
     const { prisma } = this.deps;
-    const where: Prisma.OrderChargeRateWhereInput = query.kind ? { kind: query.kind } : {};
+    const where: Prisma.OrderChargeRateWhereInput =
+      query.kind.length > 0 ? { kind: { in: query.kind } } : {};
     const [rows, total] = await Promise.all([
       prisma.orderChargeRate.findMany({
         where,

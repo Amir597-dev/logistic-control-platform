@@ -291,6 +291,34 @@ describe('employees', () => {
     return (await container.prisma.department.findFirstOrThrow({ where: { code } })).id;
   }
 
+  it('filters by one or more departments', async () => {
+    const name = unique('Filtered');
+    const departments = [
+      await departmentId('OPERATION'),
+      await departmentId('FINANCE'),
+      await departmentId('ADMIN'),
+    ] as const;
+    for (const id of departments) {
+      await admin
+        .post('/api/v1/employees', { fullName: name, hiredDate: today, departmentId: id })
+        .expect(201);
+    }
+    const count = async (ids: readonly string[]) =>
+      (
+        (
+          await admin
+            .get(
+              `/api/v1/employees?search=${encodeURIComponent(name)}&departmentId=${ids.join(',')}`,
+            )
+            .expect(200)
+        ).body as Envelope<RecordDto[]>
+      ).data.length;
+    expect(await count([])).toBe(3);
+    expect(await count(departments.slice(0, 1))).toBe(1);
+    expect(await count(departments.slice(0, 2))).toBe(2);
+    await admin.get('/api/v1/employees?departmentId=not-a-uuid').expect(422);
+  });
+
   it('shows and accepts the salary only with employees.salary, and redacts it in the audit trail', async () => {
     const created = (
       (
@@ -525,6 +553,25 @@ describe('order charge rates (client decisions 2026-12-08)', () => {
         .body as Envelope<ChargeRateDto[]>
     ).data;
     expect(history.map((rate) => rate.amountUsd)).toEqual(['300.0000', '275.5000', '250.0000']);
+
+    await admin
+      .post('/api/v1/order-charge-rates', {
+        kind: 'SERVICE_CHARGE_40FT',
+        amountUsd: '410',
+        effectiveDate: today,
+      })
+      .expect(201);
+    const both = (
+      (
+        await admin
+          .get('/api/v1/order-charge-rates?kind=SERVICE_CHARGE_20FT,SERVICE_CHARGE_40FT')
+          .expect(200)
+      ).body as Envelope<{ kind: string }[]>
+    ).data;
+    expect(new Set(both.map((rate) => rate.kind))).toEqual(
+      new Set(['SERVICE_CHARGE_20FT', 'SERVICE_CHARGE_40FT']),
+    );
+    await admin.get('/api/v1/order-charge-rates?kind=STORAGE').expect(422);
 
     const event = await container.prisma.auditEvent.findFirst({
       where: { action: 'order-charge-rate.recorded', entityId: changed.id },

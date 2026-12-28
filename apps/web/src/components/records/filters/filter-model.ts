@@ -9,7 +9,26 @@
 export interface FilterOption {
   readonly value: string;
   readonly label: string;
+  /** Extra text the panel's search finds, e.g. the code behind a name. */
+  readonly keywords?: string;
 }
+
+/** What a filter is about; the panel shows the matching icon. */
+export type FilterIcon =
+  | 'action'
+  | 'agent'
+  | 'currency'
+  | 'department'
+  | 'expense'
+  | 'id'
+  | 'module'
+  | 'operation'
+  | 'party'
+  | 'record'
+  | 'shipment'
+  | 'status'
+  | 'transaction'
+  | 'user';
 
 interface FieldBase {
   /** Query parameter name. */
@@ -18,6 +37,7 @@ interface FieldBase {
   readonly label: string;
   /** Shorter chip prefix when it differs, e.g. "Account". */
   readonly chipLabel?: string;
+  readonly icon: FilterIcon;
   readonly hint?: string;
 }
 
@@ -32,26 +52,25 @@ export interface ChoiceField extends FieldBase {
 export interface MultiField extends FieldBase {
   readonly kind: 'multi';
   readonly options: readonly FilterOption[];
-  /** Label of the "no restriction" checkbox, e.g. "All departments". */
-  readonly allLabel: string;
+  /** Keeps values from a link that are not among the options, e.g. an action prefix. */
+  readonly openEnded?: boolean;
 }
 
-/** A drop-down with an "any" entry (empty value). */
+/** At most one option (radio buttons); none selected means "any". */
 export interface SelectField extends FieldBase {
   readonly kind: 'select';
   readonly options: readonly FilterOption[];
-  readonly anyLabel: string;
 }
 
-/** Free text; `validate` returns an error message or undefined. */
+/** Free text. */
 export interface TextField extends FieldBase {
   readonly kind: 'text';
   readonly placeholder?: string;
   readonly maxLength: number;
-  readonly validate?: (value: string) => string | undefined;
 }
 
-export type FilterField = ChoiceField | MultiField | SelectField | TextField;
+export type OptionField = ChoiceField | MultiField | SelectField;
+export type FilterField = OptionField | TextField;
 
 /** Current value of every field, by parameter name. */
 export type FilterValues = Readonly<Record<string, string>>;
@@ -98,7 +117,9 @@ export function readFilters(
         // Options that load later (departments) cannot be checked yet; keep the values meanwhile.
         const known = field.options.map((option) => option.value);
         values[field.name] = joinList(
-          splitList(raw).filter((item) => known.length === 0 || known.includes(item)),
+          splitList(raw).filter(
+            (item) => field.openEnded === true || known.length === 0 || known.includes(item),
+          ),
         );
         break;
       }
@@ -122,6 +143,38 @@ function isActive(field: FilterField, value: string): boolean {
 
 function optionLabel(options: readonly FilterOption[], value: string): string {
   return options.find((option) => option.value === value)?.label ?? value;
+}
+
+/** The chosen values under a filter's name in the panel, e.g. "Admin, Finance"; nothing for the default. */
+export function filterSummary(field: FilterField, value: string): string | undefined {
+  const text = value.trim();
+  if (text === '' || !isActive(field, text)) return undefined;
+  if (field.kind === 'text') return text;
+  return (field.kind === 'multi' ? splitList(text) : [text])
+    .map((item) => optionLabel(field.options, item))
+    .join(', ');
+}
+
+/** How many options a long list shows before "Show all". */
+export const OPTION_LIMIT = 8;
+
+export function isLongList(options: readonly FilterOption[]): boolean {
+  return options.length > OPTION_LIMIT;
+}
+
+/** The options to list: every match while searching, otherwise the first ones or all. */
+export function visibleOptions(
+  options: readonly FilterOption[],
+  search: string,
+  showAll: boolean,
+): readonly FilterOption[] {
+  const needle = search.trim().toLowerCase();
+  if (needle !== '') {
+    return options.filter((option) =>
+      `${option.label}\n${option.keywords ?? ''}`.toLowerCase().includes(needle),
+    );
+  }
+  return showAll ? options : options.slice(0, OPTION_LIMIT);
 }
 
 /** One chip per selected value, e.g. "Department: Admin" and "Department: Finance". */
@@ -175,26 +228,13 @@ export function hasSelection(fields: readonly FilterField[], values: FilterValue
   return Object.values(filterParamChanges(fields, values)).some((value) => value !== null);
 }
 
-/** Validation errors of the text fields, by name. */
-export function filterErrors(
-  fields: readonly FilterField[],
-  values: FilterValues,
-): Readonly<Record<string, string>> {
-  const errors: Record<string, string> = {};
-  for (const field of fields) {
-    if (field.kind !== 'text' || !field.validate) continue;
-    const message = field.validate((values[field.name] ?? '').trim());
-    if (message) errors[field.name] = message;
-  }
-  return errors;
-}
-
 /** The record-status filter of master-data lists: active by default. */
 export const RECORD_STATUS_FIELD: ChoiceField = {
   kind: 'choice',
   name: 'status',
   label: 'Record status',
   chipLabel: 'Status',
+  icon: 'status',
   options: [
     { value: 'active', label: 'Active' },
     { value: 'archived', label: 'Archived' },

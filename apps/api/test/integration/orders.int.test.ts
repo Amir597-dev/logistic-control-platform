@@ -810,6 +810,10 @@ describe('listing orders (ORD 07)', () => {
       }),
     );
     await advance(recent.id, ['PROCESSING']);
+    const otherAgent = await createAgent();
+    const other = await create(
+      bulkOrder({ agentId: otherAgent.id, goodsDescription: 'Maize', orderDate: '2025-02-10' }),
+    );
 
     const list = async (query: string) =>
       (await admin.get(`/api/v1/orders?${query}`).expect(200)).body as Envelope<OrderDto[]>;
@@ -825,6 +829,10 @@ describe('listing orders (ORD 07)', () => {
     expect(
       (await list(`agentId=${listAgent.id}&shipmentType=BULK`)).data.map((row) => row.id),
     ).toEqual([old.id]);
+    expect(
+      (await list(`agentId=${listAgent.id},${otherAgent.id}`)).data.map((row) => row.id),
+    ).toEqual([recent.id, other.id, old.id]);
+    await admin.get(`/api/v1/orders?agentId=${listAgent.id},not-a-uuid`).expect(422);
     expect(
       (await list(`agentId=${listAgent.id}&from=2025-01-01&to=2025-03-10`)).data.map(
         (row) => row.id,

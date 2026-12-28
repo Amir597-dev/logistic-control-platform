@@ -177,9 +177,8 @@ export function UsersScreen() {
         kind: 'multi',
         name: 'account',
         label: 'Account status',
+        icon: 'user',
         chipLabel: 'Account',
-        hint: 'Select one or more statuses',
-        allLabel: 'All accounts',
         options: [
           { value: 'ACTIVE', label: 'Active' },
           { value: 'DISABLED', label: 'Disabled' },
@@ -191,8 +190,7 @@ export function UsersScreen() {
               kind: 'multi' as const,
               name: 'department',
               label: 'Department',
-              hint: 'Select one or more departments',
-              allLabel: 'All departments',
+              icon: 'department' as const,
               options: (departments.data ?? []).map((department: Department) => ({
                 value: department.id,
                 label: department.archivedAt ? `${department.name} (archived)` : department.name,
@@ -387,7 +385,6 @@ export function UsersScreen() {
           onSearch={list.setSearch}
           searchLabel="Search by username or name"
           filters={filters}
-          filterTitle="Filter users"
         />
         <ListHeading id={listTitleId} title="Users" total={users.total} />
         {users.error ? (

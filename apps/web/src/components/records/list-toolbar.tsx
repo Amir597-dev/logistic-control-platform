@@ -5,6 +5,7 @@ import { type ReactNode, useId, useRef, useState } from 'react';
 import { SearchIcon, SlidersIcon } from '../icons';
 import { FilterChips } from './filters/filter-chips';
 import { FilterDialog } from './filters/filter-dialog';
+import type { FilterValues } from './filters/filter-model';
 import type { FiltersState } from './filters/use-filters';
 import styles from './records.module.css';
 import { useSearchText } from './use-search-text';
@@ -20,8 +21,8 @@ interface ListToolbarProps {
   readonly trailing?: ReactNode;
   /** The list's filters: a Filters button with a count, its panel and the applied chips. */
   readonly filters?: FiltersState;
-  /** Title of the Filters panel, e.g. "Filter users". */
-  readonly filterTitle?: string;
+  /** Main button of the Filters panel for the choices made so far, e.g. "Show 12 permissions". */
+  readonly filterApplyLabel?: (draft: FilterValues) => string;
 }
 
 const SEARCH_DELAY_MS = 300;
@@ -93,9 +94,9 @@ export function ListToolbar(props: ListToolbarProps) {
           />
           <FilterDialog
             open={filtersOpen}
-            title={props.filterTitle ?? 'Filters'}
             fields={filters.fields}
             values={filters.values}
+            applyLabel={props.filterApplyLabel}
             onApply={filters.apply}
             onClose={() => {
               setFiltersOpen(false);

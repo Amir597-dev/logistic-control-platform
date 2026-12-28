@@ -1,3 +1,5 @@
+import type { AuditAction } from '@lcs/contracts';
+
 import type { RequestMeta } from '../../http/auth-context.js';
 import type { DbClient, PrismaClient } from '../../lib/prisma.js';
 import type { FieldChanges, JsonValue } from './diff.js';
@@ -8,8 +10,8 @@ export interface AuditActor {
 }
 
 export interface AuditEntry {
-  /** Dotted lowercase action, e.g. `auth.login.succeeded` (checked by the database). */
-  readonly action: string;
+  /** One of the catalogue, so the audit log can offer it as a filter. */
+  readonly action: AuditAction;
   readonly entityType: string;
   readonly entityId?: string | null;
   /** Null for system or anonymous actions. */

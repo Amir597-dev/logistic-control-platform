@@ -39,6 +39,7 @@ describe('buildOpenApiDocument', () => {
         '/users/linkable-employees',
         '/users/{id}/reset-password',
         '/audit-events',
+        '/audit-events/usernames',
         '/company',
         '/company/bank-accounts/{id}/archive',
         '/customers',

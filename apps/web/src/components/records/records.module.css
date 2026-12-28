@@ -385,7 +385,7 @@
 
 /* Filters panel */
 .filterDialog {
-  width: min(560px, calc(100vw - 32px));
+  width: min(480px, calc(100vw - 32px));
   max-height: min(720px, calc(100dvh - 48px));
   padding: 0;
   border: 1px solid var(--border-color);
@@ -393,12 +393,20 @@
   box-shadow: var(--shadow-md);
 }
 
+/* Only the list of filters scrolls: the form shrinks to fit inside the borders. */
+.filterDialog[open] {
+  overflow: hidden;
+  display: flex;
+}
+
 .filterDialog::backdrop {
   background: rgba(7, 21, 47, 0.45);
 }
 
 .filterForm {
-  max-height: inherit;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
   display: flex;
   flex-direction: column;
 }
@@ -413,51 +421,190 @@
 }
 
 .filterBody {
-  padding: var(--space-5);
+  padding: var(--space-3) var(--space-5) var(--space-5);
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
 }
 
-.filterGroup {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
+.filterIntro {
+  padding-bottom: var(--space-3);
+  color: var(--gray-600);
+  font-size: 14px;
 }
 
-.filterGroup + .filterGroup {
-  padding-top: var(--space-5);
+.filterSection {
+  border-bottom: 1px solid var(--gray-200);
+}
+
+.filterIntro + .filterSection {
   border-top: 1px solid var(--gray-200);
 }
 
-.filterLegend {
-  margin-bottom: var(--space-2);
-  padding: 0;
-  color: var(--navy-950);
-  font-size: 15px;
-  font-weight: 700;
-  display: block;
+.filterSectionHeader {
+  position: relative;
 }
 
-.filterOptions {
-  margin-top: var(--space-2);
+.filterSectionTitle {
+  margin: 0;
+  font: inherit;
+}
+
+/* Tall enough for the chosen values, so choosing one does not move the panel. */
+.filterToggle {
+  width: 100%;
+  min-height: 60px;
+  padding: var(--space-2) var(--space-3);
+  color: var(--navy-950);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.filterToggle:hover {
+  background: var(--gray-50);
+}
+
+.filterToggle > svg {
+  color: var(--gray-600);
+  flex: none;
+}
+
+.filterToggleText {
+  min-width: 0;
+  flex: 1;
   display: flex;
   flex-direction: column;
+}
+
+.filterSummary {
+  /* Room for "Clear", which sits over the row. */
+  margin-right: 56px;
+  color: var(--primary-600);
+  font-size: 14px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filterToggle > .filterChevron {
+  transition: transform var(--transition-fast);
+}
+
+.filterToggle[aria-expanded='true'] > .filterChevron {
+  transform: rotate(180deg);
+}
+
+.filterClear,
+.filterShowAll {
+  min-height: 36px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.filterClear {
+  position: absolute;
+  top: calc(50% - 18px);
+  right: 38px;
+  padding: 0 var(--space-2);
+  color: var(--gray-600);
+}
+
+.filterClear:hover {
+  color: var(--navy-950);
+  background: var(--gray-100);
+}
+
+.filterShowAll {
+  padding: 0;
+  color: var(--primary-600);
+  font-weight: 600;
+}
+
+.filterShowAll:hover {
+  text-decoration: underline;
+}
+
+/* Lines up with the filter names, after the icon. */
+.filterContent {
+  padding: var(--space-1) var(--space-3) var(--space-4) 44px;
+}
+
+.filterContent[hidden] {
+  display: none;
+}
+
+.filterContent :global(.form-control) {
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 15px;
+}
+
+.filterSearch {
+  position: relative;
+  margin-bottom: var(--space-1);
+}
+
+.filterSearch > svg {
+  position: absolute;
+  top: calc(50% - 9px);
+  left: 12px;
+  color: var(--gray-500);
+  pointer-events: none;
+}
+
+.filterSearch > :global(.form-control) {
+  padding-left: 38px;
+}
+
+.filterOption {
+  min-height: 36px;
+  color: var(--navy-800);
+  font-size: 15px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.filterOption input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--primary-500);
+  flex: none;
+}
+
+.filterHint {
+  padding: var(--space-1) 0;
+  color: var(--gray-600);
+  font-size: 13px;
 }
 
 .filterFooter {
   padding: var(--space-4) var(--space-5);
   border-top: 1px solid var(--gray-200);
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
 }
 
-/* "Apply filters" keeps its place while "Clear" is hidden. */
+/* The main button keeps its place while "Clear all" is hidden. */
 .filterFooter > :last-child {
-  grid-column: 2;
+  margin-left: auto;
 }
 
 /* Date range */
@@ -869,12 +1016,18 @@
     border-radius: 0;
   }
 
-  .filterForm {
-    height: 100%;
-  }
-
   .filterBody {
     flex: 1;
+  }
+
+  .filterOption,
+  .filterClear,
+  .filterShowAll {
+    min-height: 44px;
+  }
+
+  .filterClear {
+    top: calc(50% - 22px);
   }
 
   .dateRange {

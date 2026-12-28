@@ -64,42 +64,43 @@ All require a session; writes also require the CSRF token. List endpoints return
 
 ### Identity administration (always on)
 
-| Method | Path                             | Permission                                                 | Purpose                                                        |
-| ------ | -------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------- |
-| GET    | `/departments?status=`           | `departments.view`, `employees.view` or `employees.manage` | Department list with active user and employee counts           |
-| GET    | `/departments/:id`               | `departments.view`                                         | One department                                                 |
-| POST   | `/departments`                   | `departments.manage`                                       | Create (code derived from the name)                            |
-| PATCH  | `/departments/:id`               | `departments.manage`                                       | Rename (code never changes)                                    |
-| POST   | `/departments/:id/archive`       | `departments.manage`                                       | Archive; refused for seeded departments or while in use        |
-| POST   | `/departments/:id/restore`       | `departments.manage`                                       | Restore                                                        |
-| GET    | `/department-permissions`        | `department-permissions.manage` or `departments.view`      | User Role matrix (catalogue + grants per department)           |
-| PUT    | `/departments/:id/permissions`   | `department-permissions.manage`                            | Replace one department's grants (lock-out protected)           |
-| PUT    | `/permissions/:code/departments` | `department-permissions.manage`                            | Grant/withdraw one permission for several departments at once  |
-| GET    | `/users`                         | `users.view`                                               | Search; `status` and `departmentId` take comma-separated lists |
-| GET    | `/users/linkable-employees`      | `users.manage`                                             | Active employees without an account (max 50, search)           |
-| GET    | `/users/:id`                     | `users.view`                                               | One account                                                    |
-| POST   | `/users`                         | `users.manage`                                             | Create for an employee, with a temporary password              |
-| PATCH  | `/users/:id`                     | `users.manage`                                             | Display name; link or move to an employee                      |
-| POST   | `/users/:id/status`              | `users.manage`                                             | Enable / disable (disable ends sessions; not yourself)         |
-| POST   | `/users/:id/reset-password`      | `users.manage`                                             | Temporary password, ends sessions, clears lockout              |
-| POST   | `/users/:id/sign-out`            | `users.manage`                                             | End every session of the user                                  |
-| GET    | `/audit-events`                  | `audit.view`                                               | Text `search`; actor, action prefix, record, date range        |
+| Method | Path                             | Permission                                                 | Purpose                                                                                                   |
+| ------ | -------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| GET    | `/departments?status=`           | `departments.view`, `employees.view` or `employees.manage` | Department list with active user and employee counts                                                      |
+| GET    | `/departments/:id`               | `departments.view`                                         | One department                                                                                            |
+| POST   | `/departments`                   | `departments.manage`                                       | Create (code derived from the name)                                                                       |
+| PATCH  | `/departments/:id`               | `departments.manage`                                       | Rename (code never changes)                                                                               |
+| POST   | `/departments/:id/archive`       | `departments.manage`                                       | Archive; refused for seeded departments or while in use                                                   |
+| POST   | `/departments/:id/restore`       | `departments.manage`                                       | Restore                                                                                                   |
+| GET    | `/department-permissions`        | `department-permissions.manage` or `departments.view`      | User Role matrix (catalogue + grants per department)                                                      |
+| PUT    | `/departments/:id/permissions`   | `department-permissions.manage`                            | Replace one department's grants (lock-out protected)                                                      |
+| PUT    | `/permissions/:code/departments` | `department-permissions.manage`                            | Grant/withdraw one permission for several departments at once                                             |
+| GET    | `/users`                         | `users.view`                                               | Search; `status` and `departmentId` take comma-separated lists                                            |
+| GET    | `/users/linkable-employees`      | `users.manage`                                             | Active employees without an account (max 50, search)                                                      |
+| GET    | `/users/:id`                     | `users.view`                                               | One account                                                                                               |
+| POST   | `/users`                         | `users.manage`                                             | Create for an employee, with a temporary password                                                         |
+| PATCH  | `/users/:id`                     | `users.manage`                                             | Display name; link or move to an employee                                                                 |
+| POST   | `/users/:id/status`              | `users.manage`                                             | Enable / disable (disable ends sessions; not yourself)                                                    |
+| POST   | `/users/:id/reset-password`      | `users.manage`                                             | Temporary password, ends sessions, clears lockout                                                         |
+| POST   | `/users/:id/sign-out`            | `users.manage`                                             | End every session of the user                                                                             |
+| GET    | `/audit-events`                  | `audit.view`                                               | Text `search`; `actor`, `action` (or its beginning) and `entityType` (comma lists), record id, date range |
+| GET    | `/audit-events/usernames`        | `audit.view`                                               | Usernames that appear in the audit trail, for its filter                                                  |
 
 ### Master data (`ENABLED_MODULES` must include `master-data`; otherwise 404)
 
-| Method      | Path                                                    | Permission (view / manage)                      | Purpose                                                         |
-| ----------- | ------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------- |
-| GET / PUT   | `/company`                                              | `company.view` / `company.manage`               | System owner's profile; `version: null` creates it              |
-| GET / POST  | `/company/bank-accounts`                                | `company.view` / `company.manage`               | Accounts (numbers masked without `company.manage`)              |
-| PATCH       | `/company/bank-accounts/:id`                            | `company.manage`                                | Update; one active primary account                              |
-| POST        | `/company/bank-accounts/:id/archive`, `/restore`        | `company.manage`                                |                                                                 |
-| GET / POST  | `/customers`, `/employees`, `/agents`, `/expense-types` | `<resource>.view` / `<resource>.manage`         | Paged list with search, status, sort / create                   |
-| GET / PATCH | `/<resource>/:id`                                       | `<resource>.view` / `<resource>.manage`         | One record / update                                             |
-| POST        | `/<resource>/:id/archive`, `/restore`                   | `<resource>.manage`                             | Archive and restore (history kept)                              |
-| GET         | `/exchange-rates/current`                               | `exchange-rates.view`                           | ETB and DJF rates in force today (Addis Ababa)                  |
-| GET / POST  | `/exchange-rates`                                       | `exchange-rates.view` / `exchange-rates.manage` | History (filter by currency) / record a new rate (append-only)  |
-| GET         | `/order-charge-rates/current`                           | `charge-rates.view`                             | File Cost and Service Charge rates in force, next scheduled     |
-| GET / POST  | `/order-charge-rates`                                   | `charge-rates.view` / `charge-rates.manage`     | History (filter by charge) / record a rate, future date allowed |
+| Method      | Path                                                    | Permission (view / manage)                      | Purpose                                                                                  |
+| ----------- | ------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| GET / PUT   | `/company`                                              | `company.view` / `company.manage`               | System owner's profile; `version: null` creates it                                       |
+| GET / POST  | `/company/bank-accounts`                                | `company.view` / `company.manage`               | Accounts (numbers masked without `company.manage`)                                       |
+| PATCH       | `/company/bank-accounts/:id`                            | `company.manage`                                | Update; one active primary account                                                       |
+| POST        | `/company/bank-accounts/:id/archive`, `/restore`        | `company.manage`                                |                                                                                          |
+| GET / POST  | `/customers`, `/employees`, `/agents`, `/expense-types` | `<resource>.view` / `<resource>.manage`         | Paged list with search, status, sort (`/employees`: `departmentId`, comma list) / create |
+| GET / PATCH | `/<resource>/:id`                                       | `<resource>.view` / `<resource>.manage`         | One record / update                                                                      |
+| POST        | `/<resource>/:id/archive`, `/restore`                   | `<resource>.manage`                             | Archive and restore (history kept)                                                       |
+| GET         | `/exchange-rates/current`                               | `exchange-rates.view`                           | ETB and DJF rates in force today (Addis Ababa)                                           |
+| GET / POST  | `/exchange-rates`                                       | `exchange-rates.view` / `exchange-rates.manage` | History (filter by currency) / record a new rate (append-only)                           |
+| GET         | `/order-charge-rates/current`                           | `charge-rates.view`                             | File Cost and Service Charge rates in force, next scheduled                              |
+| GET / POST  | `/order-charge-rates`                                   | `charge-rates.view` / `charge-rates.manage`     | History (`kind`, comma list) / record a rate, future date allowed                        |
 
 Employee salaries additionally need `employees.salary`: without it the salary is returned as
 `null` with `salaryHidden: true`, and sending one answers 403.
@@ -108,16 +109,16 @@ Search uses case-insensitive "contains" matching; `%`, `_` and `\` are matched l
 
 ## Phase 4 endpoints (`ENABLED_MODULES` must include `orders`; otherwise 404)
 
-| Method | Path                          | Permission                       | Purpose                                                                                     |
-| ------ | ----------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------- |
-| GET    | `/orders`                     | `orders.view`                    | Search; `status` (comma list), `shipmentType`, `customerId`, `agentId`, `from` / `to`, sort |
-| GET    | `/orders/:id`                 | `orders.view`                    | Order with active containers, charges in force, status history, `editable`                  |
-| POST   | `/orders`                     | `orders.manage`                  | Create (Pending) with containers and automatic charges                                      |
-| PUT    | `/orders/:id`                 | `orders.manage`                  | Save the whole order with `version`; containers reconciled; charges recalculated            |
-| GET    | `/orders/number-availability` | `orders.manage`                  | Whether a (normalised) order number is free; `exceptId` for an edit                         |
-| GET    | `/orders/charge-preview`      | `orders.manage`                  | Charges for `orderDate`, `shipmentType`, `planned20ft`, `planned40ft`, `weightTons`         |
-| GET    | `/orders/customer-options`    | `orders.view` or `orders.manage` | Up to 50 customers (`search`; `status` active or all)                                       |
-| GET    | `/orders/agent-options`       | `orders.view` or `orders.manage` | Up to 50 agents (`search`; `status` active or all)                                          |
+| Method | Path                          | Permission                       | Purpose                                                                                                  |
+| ------ | ----------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| GET    | `/orders`                     | `orders.view`                    | Search; `status` (comma list), `shipmentType`, `customerId`, `agentId` (comma list), `from` / `to`, sort |
+| GET    | `/orders/:id`                 | `orders.view`                    | Order with active containers, charges in force, status history, `editable`                               |
+| POST   | `/orders`                     | `orders.manage`                  | Create (Pending) with containers and automatic charges                                                   |
+| PUT    | `/orders/:id`                 | `orders.manage`                  | Save the whole order with `version`; containers reconciled; charges recalculated                         |
+| GET    | `/orders/number-availability` | `orders.manage`                  | Whether a (normalised) order number is free; `exceptId` for an edit                                      |
+| GET    | `/orders/charge-preview`      | `orders.manage`                  | Charges for `orderDate`, `shipmentType`, `planned20ft`, `planned40ft`, `weightTons`                      |
+| GET    | `/orders/customer-options`    | `orders.view` or `orders.manage` | Up to 50 customers (`search`; `status` active or all)                                                    |
+| GET    | `/orders/agent-options`       | `orders.view` or `orders.manage` | Up to 50 agents (`search`; `status` active or all)                                                       |
 
 The request body's `shipmentType` selects the detail structure: `bulk: { quantity, quantityUnit,
 weightTons }` or `containerPlan: { planned20ft, planned40ft }` with `containers: [{ id?,
@@ -131,7 +132,7 @@ each status.
 
 | Method | Path                                            | Permission                                  | Purpose                                                                                           |
 | ------ | ----------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| GET    | `/operations`                                   | `operations.view`                           | List; `orderId`, `operationType`, `expenseTypeId`, `from` / `to`, `search`, sort                  |
+| GET    | `/operations`                                   | `operations.view`                           | List; `orderId`, `operationType`, `expenseTypeId` (comma list), `from` / `to`, `search`, sort     |
 | GET    | `/operations/:id`                               | `operations.view`                           | Operation with its order, versions, documents in force, replaced documents and status effect      |
 | POST   | `/operations`                                   | `operations.manage`                         | **Multipart**: create and post with the PDF Invoice Attachment; optional `Idempotency-Key` header |
 | POST   | `/operations/:id/documents`                     | `operations.manage`                         | **Multipart**: upload documents still missing (409 when the category is already present)          |
@@ -184,28 +185,28 @@ or a container on a committed waybill, answers 409 with the field named.
 
 ## Phase 7 endpoints (`ENABLED_MODULES` must include `finance`; otherwise 404)
 
-| Method | Path                                    | Permission                                          | Purpose                                                                                                  |
-| ------ | --------------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| GET    | `/finance/overview`                     | `finance.view`                                      | Customer and employee balance totals, posted this month                                                  |
-| GET    | `/finance/ledger`                       | `finance.view`                                      | List; `accountType`, `customerId`, `employeeId`, `orderId`, `kind`, `currency`, `status`, `from` / `to`  |
-| GET    | `/finance/ledger/:id`                   | `finance.view`                                      | Entry with rate snapshot, balance before / after, links, reversal and whether it may be reversed         |
-| GET    | `/finance/ledger/:id/document/content`  | `finance.view`                                      | The entry's attachment (`disposition` inline or attachment)                                              |
-| POST   | `/finance/deposits`                     | `finance.post`                                      | Multipart: `deposit` JSON + optional `attachment` (PDF/JPEG/PNG); `Idempotency-Key`                      |
-| POST   | `/finance/expenses`                     | `finance.post`                                      | Multipart: `expense` JSON + required PDF `attachment`; `Idempotency-Key`                                 |
-| POST   | `/finance/ledger/:id/reversal`          | `finance.reverse`                                   | Multipart: `reversal` JSON (reason, explanation, date, number typed as `confirmation`) + optional file   |
-| GET    | `/finance/accounts`                     | `finance.view`, `finance.post` or `invoices.manage` | Up to 20 active customers or employees (`accountType`, `search`) with balances                           |
-| GET    | `/finance/accounts/:accountType/:id`    | `finance.view`, `finance.post` or `invoices.manage` | One account with its balance                                                                             |
-| GET    | `/finance/conversion`                   | `finance.post` or `invoices.pay`                    | Rate in force on `date` for `currency` and the USD value of `amount`                                     |
-| GET    | `/finance/expense-type-options`         | `finance.post`                                      | Active expense types                                                                                     |
-| GET    | `/finance/order-options[/:id]`          | `finance.post` or `invoices.manage`                 | Orders (optionally of `customerId`) for expenses and invoices                                            |
-| GET    | `/finance/order-options/:id/operations` | `finance.post`                                      | The operations of an order                                                                               |
-| GET    | `/invoices/overview`                    | `invoices.view`                                     | Issued, outstanding, paid this month                                                                     |
-| GET    | `/invoices`, `/invoices/:id`            | `invoices.view`                                     | List (`status`, `customerId`, `orderId`, dates, search) and detail with lines, cost summary and payments |
-| GET    | `/invoices/draft`                       | `invoices.manage`                                   | Lines suggested from `orderId` (charges in force, operations) and the order's invoices not cancelled     |
-| POST   | `/invoices`                             | `invoices.manage`                                   | Issue (no drafts); USD lines; `Idempotency-Key`                                                          |
-| POST   | `/invoices/:id/cancellation`            | `invoices.manage`                                   | Cancel with `version`, `reason` and the number typed as `confirmation`; only without posted payments     |
-| POST   | `/invoices/:id/payments`                | `invoices.pay`                                      | Multipart: `payment` JSON + optional receipt; credits the customer; `Idempotency-Key`                    |
-| GET    | `/invoices/:id/pdf`                     | `invoices.view`                                     | The invoice as a **PDF** (rendered on request; audited)                                                  |
+| Method | Path                                    | Permission                                          | Purpose                                                                                                                  |
+| ------ | --------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| GET    | `/finance/overview`                     | `finance.view`                                      | Customer and employee balance totals, posted this month                                                                  |
+| GET    | `/finance/ledger`                       | `finance.view`                                      | List; `accountType`, `customerId`, `employeeId`, `orderId`, `kind` and `currency` (comma lists), `status`, `from` / `to` |
+| GET    | `/finance/ledger/:id`                   | `finance.view`                                      | Entry with rate snapshot, balance before / after, links, reversal and whether it may be reversed                         |
+| GET    | `/finance/ledger/:id/document/content`  | `finance.view`                                      | The entry's attachment (`disposition` inline or attachment)                                                              |
+| POST   | `/finance/deposits`                     | `finance.post`                                      | Multipart: `deposit` JSON + optional `attachment` (PDF/JPEG/PNG); `Idempotency-Key`                                      |
+| POST   | `/finance/expenses`                     | `finance.post`                                      | Multipart: `expense` JSON + required PDF `attachment`; `Idempotency-Key`                                                 |
+| POST   | `/finance/ledger/:id/reversal`          | `finance.reverse`                                   | Multipart: `reversal` JSON (reason, explanation, date, number typed as `confirmation`) + optional file                   |
+| GET    | `/finance/accounts`                     | `finance.view`, `finance.post` or `invoices.manage` | Up to 20 active customers or employees (`accountType`, `search`) with balances                                           |
+| GET    | `/finance/accounts/:accountType/:id`    | `finance.view`, `finance.post` or `invoices.manage` | One account with its balance                                                                                             |
+| GET    | `/finance/conversion`                   | `finance.post` or `invoices.pay`                    | Rate in force on `date` for `currency` and the USD value of `amount`                                                     |
+| GET    | `/finance/expense-type-options`         | `finance.post`                                      | Active expense types                                                                                                     |
+| GET    | `/finance/order-options[/:id]`          | `finance.post` or `invoices.manage`                 | Orders (optionally of `customerId`) for expenses and invoices                                                            |
+| GET    | `/finance/order-options/:id/operations` | `finance.post`                                      | The operations of an order                                                                                               |
+| GET    | `/invoices/overview`                    | `invoices.view`                                     | Issued, outstanding, paid this month                                                                                     |
+| GET    | `/invoices`, `/invoices/:id`            | `invoices.view`                                     | List (`status`, `customerId`, `orderId`, dates, search) and detail with lines, cost summary and payments                 |
+| GET    | `/invoices/draft`                       | `invoices.manage`                                   | Lines suggested from `orderId` (charges in force, operations) and the order's invoices not cancelled                     |
+| POST   | `/invoices`                             | `invoices.manage`                                   | Issue (no drafts); USD lines; `Idempotency-Key`                                                                          |
+| POST   | `/invoices/:id/cancellation`            | `invoices.manage`                                   | Cancel with `version`, `reason` and the number typed as `confirmation`; only without posted payments                     |
+| POST   | `/invoices/:id/payments`                | `invoices.pay`                                      | Multipart: `payment` JSON + optional receipt; credits the customer; `Idempotency-Key`                                    |
+| GET    | `/invoices/:id/pdf`                     | `invoices.view`                                     | The invoice as a **PDF** (rendered on request; audited)                                                                  |
 
 Ledger entries have no update or delete route. Order charges and operations post automatically
 (their reversal answers 409 with the source to correct). A second reversal of the same entry

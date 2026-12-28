@@ -101,10 +101,10 @@ export function OrdersScreen() {
   const filterFields = useMemo<readonly FilterField[]>(
     () => [
       {
-        kind: 'select',
+        kind: 'multi',
         name: 'agentId',
         label: 'Agent',
-        anyLabel: 'All agents',
+        icon: 'agent',
         options: (agents.data ?? []).map((agent: OrderAgentOption) => ({
           value: agent.id,
           label: agent.archived ? `${agent.name} (archived)` : agent.name,
@@ -114,7 +114,7 @@ export function OrdersScreen() {
         kind: 'select',
         name: 'shipmentType',
         label: 'Shipment type',
-        anyLabel: 'Bulk and container',
+        icon: 'shipment',
         options: SHIPMENT_TYPES.map((type) => ({ value: type, label: SHIPMENT_TYPE_LABELS[type] })),
       },
     ],
@@ -194,7 +194,6 @@ export function OrdersScreen() {
           onSearch={list.setSearch}
           searchLabel="Search B/L, customer, agent or container"
           filters={filters}
-          filterTitle="Filter orders"
           trailing={
             <div className={styles.toolbarTrailing}>
               <DateRangeButton

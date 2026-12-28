@@ -95,14 +95,14 @@ export function WaybillsScreen() {
         kind: 'select',
         name: 'shipmentType',
         label: 'Shipment type',
-        anyLabel: 'Bulk and container',
+        icon: 'shipment',
         options: SHIPMENT_TYPES.map((type) => ({ value: type, label: SHIPMENT_TYPE_LABELS[type] })),
       },
       {
         kind: 'select',
         name: 'status',
         label: 'Status',
-        anyLabel: 'Committed and reversed',
+        icon: 'status',
         options: WAYBILL_STATUSES.map((status) => ({
           value: status,
           label: WAYBILL_STATUS_LABELS[status],
@@ -184,7 +184,6 @@ export function WaybillsScreen() {
           onSearch={list.setSearch}
           searchLabel="Search waybill, B/L, driver or vehicle"
           filters={filters}
-          filterTitle="Filter waybills"
           trailing={
             <div className={orderStyles.toolbarTrailing}>
               <DateRangeButton

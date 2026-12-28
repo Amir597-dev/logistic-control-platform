@@ -126,10 +126,10 @@ export function EmployeesScreen() {
   const filterFields = useMemo<FilterField[]>(
     () => [
       {
-        kind: 'select',
+        kind: 'multi',
         name: 'department',
         label: 'Department',
-        anyLabel: 'All departments',
+        icon: 'department',
         options: departmentOptions,
       },
     ],

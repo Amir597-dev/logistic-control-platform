@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { PaginationQuerySchema } from './common.js';
 import {
+  commaSeparatedFilter,
   DateOnlySchema,
   optionalText,
   requiredText,
@@ -336,7 +337,7 @@ export const OperationListQuerySchema = PaginationQuerySchema.extend({
   orderId: z.uuid().optional(),
   search: SearchSchema,
   operationType: OperationTypeSchema.optional(),
-  expenseTypeId: z.uuid().optional(),
+  expenseTypeId: commaSeparatedFilter(z.uuid(), 50),
   from: DateOnlySchema.optional(),
   to: DateOnlySchema.optional(),
   sort: z.enum(OPERATION_SORT_FIELDS).default('operationDate'),

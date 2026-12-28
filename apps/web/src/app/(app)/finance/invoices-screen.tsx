@@ -89,7 +89,7 @@ export function InvoicesScreen() {
         kind: 'multi',
         name: 'status',
         label: 'Status',
-        allLabel: 'All statuses',
+        icon: 'status',
         options: INVOICE_STATUSES.map((status) => ({
           value: status,
           label: INVOICE_STATUS_LABELS[status],
@@ -192,7 +192,6 @@ export function InvoicesScreen() {
           onSearch={list.setSearch}
           searchLabel="Search invoice, customer or B/L"
           filters={filters}
-          filterTitle="Filter invoices"
           trailing={
             <div className={orderStyles.toolbarTrailing}>
               <DateRangeButton

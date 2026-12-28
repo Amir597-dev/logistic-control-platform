@@ -124,6 +124,7 @@ describe('OperationListQuerySchema', () => {
       sort: 'operationDate',
       order: 'desc',
       page: 1,
+      expenseTypeId: [],
     });
     expect(
       OperationListQuerySchema.safeParse({ from: '2026-12-10', to: '2026-12-01' }).success,

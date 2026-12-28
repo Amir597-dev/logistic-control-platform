@@ -1,8 +1,15 @@
 'use client';
 
-import { type AuditEvent, AuditEventSchema } from '@lcs/contracts';
+import {
+  AUDIT_ACTION_LABELS,
+  AUDIT_ACTIONS,
+  type AuditEvent,
+  AuditEventSchema,
+} from '@lcs/contracts';
+import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
+import { z } from 'zod';
 
 import { ClockIcon, UserIcon } from '../../../../components/icons';
 import { type Column, DataTable } from '../../../../components/records/data-table';
@@ -19,6 +26,7 @@ import { useParamWriter } from '../../../../components/records/url-state';
 import { useIsMobile } from '../../../../components/records/use-is-mobile';
 import { useListState } from '../../../../components/records/use-list-state';
 import { useRecordList } from '../../../../components/records/use-record-list';
+import { apiRequest } from '../../../../lib/api/client';
 import { describeApiError } from '../../../../lib/api/form-errors';
 import { formatDateTime } from '../../../../lib/format';
 import auditStyles from './audit.module.css';
@@ -113,7 +121,10 @@ const COLUMNS: readonly Column<AuditEvent>[] = [
   { key: 'details', header: 'Details', render: (row) => <Details event={row} /> },
 ];
 
-/** Record types the system audits (the `entityType` of its events). */
+/**
+ * Record types the system audits (the `entityType` of its events). Keep it
+ * complete: "View audit" links filter by these, and unknown values are ignored.
+ */
 const RECORD_TYPES = [
   { value: 'agent', label: 'Agent' },
   { value: 'bank-account', label: 'Bank account' },
@@ -123,45 +134,66 @@ const RECORD_TYPES = [
   { value: 'employee', label: 'Employee' },
   { value: 'exchange-rate', label: 'Exchange rate' },
   { value: 'expense-type', label: 'Expense type' },
+  { value: 'invoice', label: 'Invoice' },
+  { value: 'ledger-transaction', label: 'Ledger transaction' },
   { value: 'operation', label: 'Operation' },
   { value: 'order', label: 'Order' },
   { value: 'order-charge-rate', label: 'Charge rate' },
+  { value: 'report', label: 'Report' },
+  { value: 'report-export', label: 'Report export' },
   { value: 'system', label: 'System' },
   { value: 'user', label: 'User' },
+  { value: 'waybill', label: 'Waybill' },
 ] as const;
 
-const ACTION_PATTERN = /^[a-z0-9._-]*$/;
+/** Found by name ("Customer created") or by the code shown in the table. */
+const ACTION_OPTIONS = AUDIT_ACTIONS.map((action) => ({
+  value: action,
+  label: AUDIT_ACTION_LABELS[action],
+  keywords: action,
+})).sort((a, b) => a.label.localeCompare(b.label));
+
+const UsernamesSchema = z.array(z.string());
 
 /** The Filters panel; the dates are the range button. Mirrors AuditEventListQuerySchema. */
-const FILTER_FIELDS: readonly FilterField[] = [
-  { kind: 'text', name: 'actor', label: 'Username', placeholder: 'Enter username', maxLength: 64 },
-  {
-    kind: 'text',
-    name: 'action',
-    label: 'Action',
-    placeholder: 'e.g. customer.created',
-    hint: 'Starts with, e.g. customer or user.password',
-    maxLength: 100,
-    validate: (value) =>
-      ACTION_PATTERN.test(value) ? undefined : 'Use lowercase letters, digits, dots and dashes',
-  },
-  {
-    kind: 'select',
-    name: 'entityType',
-    label: 'Record type',
-    chipLabel: 'Record type',
-    anyLabel: 'All record types',
-    options: RECORD_TYPES,
-  },
-  {
-    kind: 'text',
-    name: 'entityId',
-    label: 'Record ID',
-    chipLabel: 'Record',
-    placeholder: 'Enter record ID',
-    maxLength: 100,
-  },
-];
+function filterFields(usernames: readonly string[]): readonly FilterField[] {
+  return [
+    {
+      kind: 'multi',
+      name: 'actor',
+      label: 'Username',
+      icon: 'user',
+      options: usernames.map((username) => ({ value: username, label: username })),
+      openEnded: true,
+    },
+    {
+      kind: 'multi',
+      name: 'action',
+      label: 'Action',
+      icon: 'action',
+      options: ACTION_OPTIONS,
+      // Links may hold the beginning of an action, e.g. `user.`.
+      openEnded: true,
+    },
+    {
+      kind: 'multi',
+      name: 'entityType',
+      label: 'Record type',
+      icon: 'record',
+      options: RECORD_TYPES,
+    },
+    {
+      kind: 'text',
+      name: 'entityId',
+      label: 'Record ID',
+      icon: 'id',
+      chipLabel: 'Record',
+      placeholder: 'Enter record ID',
+      hint: 'Paste the full ID',
+      maxLength: 100,
+    },
+  ];
+}
 
 /**
  * Audit log search (spec AUD 02): who did what and when, newest first. The
@@ -171,7 +203,14 @@ const FILTER_FIELDS: readonly FilterField[] = [
  */
 export function AuditScreen() {
   const list = useListState({ sort: 'occurredAt', order: 'desc', sortFields: ['occurredAt'] });
-  const filters = useFilters(FILTER_FIELDS);
+  const usernames = useQuery({
+    queryKey: ['/audit-events/usernames'],
+    queryFn: ({ signal }) =>
+      apiRequest('/audit-events/usernames', { schema: UsernamesSchema, signal }),
+    staleTime: 60_000,
+  });
+  const fields = useMemo(() => filterFields(usernames.data ?? []), [usernames.data]);
+  const filters = useFilters(fields);
   const params = useSearchParams();
   const write = useParamWriter();
   const range = parseDayRange(params.get('from'), params.get('to'));
@@ -215,7 +254,6 @@ export function AuditScreen() {
           onSearch={list.setSearch}
           searchLabel="Search audit events"
           filters={filters}
-          filterTitle="Filter audit events"
         />
         <ListHeading id={listTitleId} title="Audit events" total={events.total} />
         {events.error ? (

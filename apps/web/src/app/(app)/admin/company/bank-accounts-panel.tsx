@@ -301,7 +301,7 @@ export function BankAccountsPanel({ canManage }: { readonly canManage: boolean }
       <div className={styles.formHeader}>
         <ListHeading id={listTitleId} title="Bank accounts" total={list.data?.length ?? null} />
         <div className={styles.toolbar}>
-          <ListToolbar filters={filters} filterTitle="Filter bank accounts" />
+          <ListToolbar filters={filters} />
           {canManage ? (
             <button
               type="button"

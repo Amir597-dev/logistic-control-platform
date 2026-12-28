@@ -12,11 +12,13 @@ import {
   clearedFilters,
   type FilterField,
   filterChips,
-  filterErrors,
   filterParamChanges,
+  filterSummary,
   hasSelection,
+  isLongList,
   readFilters,
   RECORD_STATUS_FIELD,
+  visibleOptions,
   withoutChip,
 } from '../components/records/filters/filter-model';
 
@@ -29,7 +31,7 @@ const USER_FIELDS: readonly FilterField[] = [
     name: 'account',
     label: 'Account status',
     chipLabel: 'Account',
-    allLabel: 'All accounts',
+    icon: 'user',
     options: [
       { value: 'ACTIVE', label: 'Active' },
       { value: 'DISABLED', label: 'Disabled' },
@@ -39,7 +41,7 @@ const USER_FIELDS: readonly FilterField[] = [
     kind: 'multi',
     name: 'department',
     label: 'Department',
-    allLabel: 'All departments',
+    icon: 'department',
     options: [
       { value: ADMIN, label: 'Admin' },
       { value: FINANCE, label: 'Finance' },
@@ -48,19 +50,19 @@ const USER_FIELDS: readonly FilterField[] = [
 ];
 
 const AUDIT_FIELDS: readonly FilterField[] = [
-  { kind: 'text', name: 'actor', label: 'Username', maxLength: 64 },
+  { kind: 'text', name: 'actor', label: 'Username', icon: 'user', maxLength: 64 },
   {
     kind: 'text',
     name: 'action',
     label: 'Action',
+    icon: 'action',
     maxLength: 100,
-    validate: (value) => (/^[a-z0-9._-]*$/.test(value) ? undefined : 'Lowercase only'),
   },
   {
     kind: 'select',
     name: 'entityType',
     label: 'Record type',
-    anyLabel: 'All record types',
+    icon: 'record',
     options: [{ value: 'customer', label: 'Customer' }],
   },
 ];
@@ -82,6 +84,13 @@ describe('filters read from the URL', () => {
     expect(
       readFilters(USER_FIELDS, query(`account=DISABLED,LOCKED,DISABLED&department=${ADMIN}`)),
     ).toEqual({ account: 'DISABLED', department: ADMIN });
+  });
+
+  it('keeps unknown values of an open-ended filter', () => {
+    const openEnded: FilterField = { ...USER_FIELDS[0]!, openEnded: true } as FilterField;
+    expect(readFilters([openEnded], query('account=ACTIVE,user.'))).toEqual({
+      account: 'ACTIVE,user.',
+    });
   });
 
   it('keeps multi-choice values whose options have not loaded yet', () => {
@@ -142,12 +151,34 @@ describe('chips, count and URL changes', () => {
     expect(hasSelection(fields, { ...cleared, account: 'ACTIVE' })).toBe(true);
     expect(hasSelection(fields, { ...cleared, actor: 'admin' })).toBe(true);
   });
+});
 
-  it('validates text filters', () => {
-    expect(filterErrors(AUDIT_FIELDS, { action: 'customer.created' })).toEqual({});
-    expect(filterErrors(AUDIT_FIELDS, { action: 'Customer Created' })).toEqual({
-      action: 'Lowercase only',
-    });
+describe('the filter panel', () => {
+  it('sums up the chosen values of a filter, and nothing for its default', () => {
+    const [account] = USER_FIELDS;
+    const [actor, , recordType] = AUDIT_FIELDS;
+    expect(filterSummary(account!, '')).toBeUndefined();
+    expect(filterSummary(account!, 'ACTIVE,DISABLED')).toBe('Active, Disabled');
+    expect(filterSummary(actor!, '  ')).toBeUndefined();
+    expect(filterSummary(actor!, ' admin ')).toBe('admin');
+    expect(filterSummary(recordType!, 'customer')).toBe('Customer');
+    expect(filterSummary(RECORD_STATUS_FIELD, 'active')).toBeUndefined();
+    expect(filterSummary(RECORD_STATUS_FIELD, 'all')).toBe('All');
+  });
+
+  it('shortens long option lists, but searches all of them', () => {
+    const options = Array.from({ length: 11 }, (_, index) => ({
+      value: String(index + 1),
+      label: `Agent ${String(index + 1)}`,
+    }));
+    expect(isLongList(options)).toBe(true);
+    expect(isLongList(options.slice(0, 8))).toBe(false);
+    expect(visibleOptions(options, '', false)).toHaveLength(8);
+    expect(visibleOptions(options, '  ', true)).toHaveLength(11);
+    expect(visibleOptions(options, ' AGENT 11 ', false)).toEqual([options[10]]);
+    expect(visibleOptions(options, 'nobody', true)).toEqual([]);
+    const coded = [{ value: 'x', label: 'Customer created', keywords: 'customer.created' }];
+    expect(visibleOptions(coded, 'customer.c', false)).toEqual(coded);
   });
 });
 

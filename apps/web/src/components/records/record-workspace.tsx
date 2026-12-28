@@ -425,7 +425,6 @@ export function RecordWorkspace<
           onSearch={list.setSearch}
           searchLabel={props.searchLabel}
           filters={filters}
-          filterTitle={`Filter ${plural}`}
         />
         <ListHeading id={listTitleId} title={capitalize(plural)} total={records.total} />
         {records.error ? (

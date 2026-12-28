@@ -52,6 +52,7 @@ const FILTER_FIELDS: readonly FilterField[] = [
     kind: 'choice',
     name: 'currency',
     label: 'Currency',
+    icon: 'currency',
     options: [
       { value: '', label: 'All currencies' },
       ...RATE_CURRENCIES.map((code) => ({
@@ -309,7 +310,7 @@ export function ExchangeRatesScreen() {
       </section>
 
       <section className={styles.listSection} aria-labelledby={historyTitleId}>
-        <ListToolbar filters={filters} filterTitle="Filter rate history" />
+        <ListToolbar filters={filters} />
         <ListHeading id={historyTitleId} title="Rate history" total={history.total} />
         {history.error ? (
           <Notice

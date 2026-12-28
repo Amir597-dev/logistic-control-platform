@@ -486,7 +486,7 @@ export const OrderListQuerySchema = PaginationQuerySchema.extend({
   status: commaSeparatedFilter(OrderStatusSchema, ORDER_STATUSES.length),
   shipmentType: ShipmentTypeSchema.optional(),
   customerId: z.uuid().optional(),
-  agentId: z.uuid().optional(),
+  agentId: commaSeparatedFilter(z.uuid(), 50),
   from: DateOnlySchema.optional(),
   to: DateOnlySchema.optional(),
   sort: z.enum(ORDER_SORT_FIELDS).default('orderDate'),

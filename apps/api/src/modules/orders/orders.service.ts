@@ -99,7 +99,7 @@ export class OrderService {
       ...(query.status.length > 0 ? { status: { in: query.status } } : {}),
       ...(query.shipmentType ? { shipmentType: query.shipmentType } : {}),
       ...(query.customerId ? { customerId: query.customerId } : {}),
-      ...(query.agentId ? { agentId: query.agentId } : {}),
+      ...(query.agentId.length > 0 ? { agentId: { in: query.agentId } } : {}),
       ...(query.from || query.to
         ? {
             orderDate: {

@@ -13,7 +13,11 @@ import { useId, useMemo, useState } from 'react';
 import { z } from 'zod';
 
 import { ChevronDownIcon } from '../../../../components/icons';
-import { type FilterField, splitList } from '../../../../components/records/filters/filter-model';
+import {
+  type FilterField,
+  type FilterValues,
+  splitList,
+} from '../../../../components/records/filters/filter-model';
 import { useFilters } from '../../../../components/records/filters/use-filters';
 import { ListToolbar } from '../../../../components/records/list-toolbar';
 import { Notice } from '../../../../components/records/notice';
@@ -98,7 +102,7 @@ export function UserRolesScreen() {
         kind: 'multi',
         name: 'module',
         label: 'Module',
-        allLabel: 'All modules',
+        icon: 'module',
         options: (Object.keys(MODULE_LABELS) as ModuleId[]).map((module) => ({
           value: module,
           label: MODULE_LABELS[module],
@@ -108,8 +112,8 @@ export function UserRolesScreen() {
         kind: 'multi',
         name: 'department',
         label: 'Department',
+        icon: 'department',
         hint: 'Permissions held by any of the chosen departments',
-        allLabel: 'All departments',
         options: departments.map((department) => ({
           value: department.id,
           label: department.name,
@@ -119,8 +123,6 @@ export function UserRolesScreen() {
     [departments],
   );
   const filters = useFilters(filterFields);
-  const moduleFilter = splitList(filters.values.module ?? '');
-  const departmentFilter = splitList(filters.values.department ?? '');
   const filtering = search !== '' || filters.count > 0;
 
   const holders = (code: string): DepartmentPermissions[] =>
@@ -129,16 +131,24 @@ export function UserRolesScreen() {
     );
 
   const needle = search.toLowerCase();
-  const visible = (data?.permissions ?? []).filter(
-    (permission) =>
-      (moduleFilter.length === 0 || moduleFilter.includes(permission.module)) &&
-      (departmentFilter.length === 0 ||
-        holders(permission.code).some((department) => departmentFilter.includes(department.id))) &&
-      (needle === '' ||
-        permission.label.toLowerCase().includes(needle) ||
-        permission.description.toLowerCase().includes(needle) ||
-        permission.code.includes(needle)),
-  );
+  /** The permissions for the search and the given filters: the applied ones, or the panel's draft. */
+  const matching = (values: FilterValues): PermissionDescriptor[] => {
+    const moduleFilter = splitList(values.module ?? '');
+    const departmentFilter = splitList(values.department ?? '');
+    return (data?.permissions ?? []).filter(
+      (permission) =>
+        (moduleFilter.length === 0 || moduleFilter.includes(permission.module)) &&
+        (departmentFilter.length === 0 ||
+          holders(permission.code).some((department) =>
+            departmentFilter.includes(department.id),
+          )) &&
+        (needle === '' ||
+          permission.label.toLowerCase().includes(needle) ||
+          permission.description.toLowerCase().includes(needle) ||
+          permission.code.includes(needle)),
+    );
+  };
+  const visible = matching(filters.values);
   const groups = groupByModule(visible);
 
   const save = useMutation({
@@ -200,7 +210,7 @@ export function UserRolesScreen() {
           onSearch={listState.setSearch}
           searchLabel="Search permissions"
           filters={filters}
-          filterTitle="Filter permissions"
+          filterApplyLabel={(draft) => `Show ${plural(matching(draft).length, 'permission')}`}
         />
         {canManage ? null : (
           <p className="helper-text">Read only: you may view but not change permissions.</p>

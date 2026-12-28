@@ -731,6 +731,26 @@ describe('listing and lookups', () => {
     ).body as Envelope<OperationDto[]>;
     expect(freeZone.meta.total).toBe(1);
 
+    await createOperation(operationBody(orderId, { expenseTypeId: no9ApprovedId }));
+    await createOperation(
+      operationBody(orderId, { expenseTypeId: deliveryOrderId, freeTimeDays: 7 }),
+    );
+    const expenseTypesOf = async (ids: readonly string[]) =>
+      (
+        (
+          await admin
+            .get(
+              `/api/v1/operations?orderId=${orderId}&expenseTypeId=${ids.join(',')}&sort=fileNumber&order=asc`,
+            )
+            .expect(200)
+        ).body as Envelope<OperationDto[]>
+      ).data.map((operation) => operation.expenseType.id);
+    expect(await expenseTypesOf([deliveryOrderId])).toEqual([deliveryOrderId]);
+    expect(await expenseTypesOf([no9ApprovedId, deliveryOrderId])).toEqual([
+      no9ApprovedId,
+      deliveryOrderId,
+    ]);
+
     const search = (
       await admin.get(`/api/v1/operations?search=${customer.initials}-000002`).expect(200)
     ).body as Envelope<OperationDto[]>;

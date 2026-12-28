@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { PaginationQuerySchema } from './common.js';
 import {
+  commaSeparatedFilter,
   CurrencySchema,
   DateOnlySchema,
   MoneySchema,
@@ -296,7 +297,7 @@ export type UpdateEmployeeRequest = z.input<typeof UpdateEmployeeRequestSchema>;
 
 export const EMPLOYEE_SORT_FIELDS = ['code', 'fullName', 'hiredDate'] as const;
 export const EmployeeListQuerySchema = listQuery(EMPLOYEE_SORT_FIELDS, 'code').extend({
-  departmentId: z.uuid().optional(),
+  departmentId: commaSeparatedFilter(z.uuid(), 50),
   /** Only employees without a user account (user creation combo box). */
   withoutUser: z.stringbool().optional(),
 });
@@ -507,6 +508,6 @@ export const CreateOrderChargeRateRequestSchema = z.strictObject({
 export type CreateOrderChargeRateRequest = z.input<typeof CreateOrderChargeRateRequestSchema>;
 
 export const OrderChargeRateListQuerySchema = PaginationQuerySchema.extend({
-  kind: OrderChargeKindSchema.optional(),
+  kind: commaSeparatedFilter(OrderChargeKindSchema, ORDER_CHARGE_KINDS.length),
 }).strict();
 export type OrderChargeRateListQuery = z.infer<typeof OrderChargeRateListQuerySchema>;

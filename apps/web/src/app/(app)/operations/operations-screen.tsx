@@ -110,7 +110,7 @@ export function OperationsScreen() {
         kind: 'select',
         name: 'operationType',
         label: 'Operation type',
-        anyLabel: 'Direct and Free Zone',
+        icon: 'operation',
         options: OPERATION_TYPES.map((type) => ({
           value: type,
           label: OPERATION_TYPE_LABELS[type],
@@ -119,10 +119,10 @@ export function OperationsScreen() {
       ...(expenseTypes.data
         ? [
             {
-              kind: 'select' as const,
+              kind: 'multi' as const,
               name: 'expenseTypeId',
               label: 'Expense type',
-              anyLabel: 'All expense types',
+              icon: 'expense' as const,
               options: expenseTypes.data.map((type) => ({ value: type.id, label: type.name })),
             },
           ]
@@ -268,7 +268,6 @@ export function OperationsScreen() {
               : 'Search file number or expense type'
           }
           filters={filters}
-          filterTitle="Filter operations"
           trailing={
             <div className={orderStyles.toolbarTrailing}>
               <DateRangeButton

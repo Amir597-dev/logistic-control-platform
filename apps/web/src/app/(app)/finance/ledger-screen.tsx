@@ -104,7 +104,7 @@ export function LedgerScreen() {
         kind: 'select',
         name: 'accountType',
         label: 'Account type',
-        anyLabel: 'Customers and employees',
+        icon: 'party',
         options: LEDGER_ACCOUNT_TYPES.map((type) => ({
           value: type,
           label: LEDGER_ACCOUNT_TYPE_LABELS[type],
@@ -114,17 +114,17 @@ export function LedgerScreen() {
         kind: 'multi',
         name: 'kind',
         label: 'Transaction type',
-        allLabel: 'All transaction types',
+        icon: 'transaction',
         options: LEDGER_ENTRY_KINDS.map((kind) => ({
           value: kind,
           label: LEDGER_ENTRY_KIND_LABELS[kind],
         })),
       },
       {
-        kind: 'select',
+        kind: 'multi',
         name: 'currency',
         label: 'Currency',
-        anyLabel: 'All currencies',
+        icon: 'currency',
         options: CURRENCIES.map((code) => ({
           value: code,
           label: `${code} — ${CURRENCY_LABELS[code]}`,
@@ -134,7 +134,7 @@ export function LedgerScreen() {
         kind: 'select',
         name: 'status',
         label: 'Status',
-        anyLabel: 'Posted and reversed',
+        icon: 'status',
         options: LEDGER_ENTRY_STATUSES.map((status) => ({
           value: status,
           label: status === 'POSTED' ? 'Posted' : 'Reversed',
@@ -260,7 +260,6 @@ export function LedgerScreen() {
           onSearch={list.setSearch}
           searchLabel="Search transaction, customer or employee"
           filters={filters}
-          filterTitle="Filter transactions"
           trailing={
             <div className={orderStyles.toolbarTrailing}>
               <DateRangeButton

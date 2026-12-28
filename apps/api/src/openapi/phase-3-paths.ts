@@ -351,13 +351,22 @@ export function administrationPaths(): Record<string, JsonSchema> {
         summary: 'Search the audit trail, newest first',
         description:
           '`search` finds text in the username, action, record type or record id. ' +
-          '`action` matches a prefix (for example `user.`). `from` is inclusive and `to` ' +
+          '`actor`, `action` and `entityType` take comma-separated lists; an action matches ' +
+          'as a prefix (for example `user.`). `from` is inclusive and `to` ' +
           'exclusive, as whole days in Africa/Addis_Ababa.',
         permissions: ['audit.view'],
         query: AuditEventListQuerySchema,
         response: AuditEventSchema,
         page: true,
         errors: VALIDATION,
+      }),
+    },
+    '/audit-events/usernames': {
+      get: operation({
+        tag: 'Audit',
+        summary: 'Usernames that appear in the audit trail, to filter by',
+        permissions: ['audit.view'],
+        response: z.array(z.string()),
       }),
     },
   };

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { AUDIT_ACTIONS } from './audit-actions.js';
 import { PASSWORD_POLICY, USERNAME_POLICY } from './auth.js';
 import { PaginationQuerySchema } from './common.js';
 import {
@@ -242,14 +243,17 @@ export type AuditEvent = z.infer<typeof AuditEventSchema>;
 export const AuditEventListQuerySchema = PaginationQuerySchema.extend({
   /** Text found in the username, action, record type or record id (literal, case-insensitive). */
   search: SearchSchema,
-  actor: z.string().trim().max(64).optional(),
-  action: z
-    .string()
-    .trim()
-    .max(100)
-    .regex(/^[a-z0-9._-]*$/, 'Use lowercase letters, digits, dots and dashes')
-    .optional(),
-  entityType: z.string().trim().max(64).optional(),
+  /** Usernames, ignoring case. */
+  actor: commaSeparatedFilter(z.string().max(USERNAME_POLICY.maxLength).toLowerCase(), 50),
+  /** Actions, or the beginning of one: `user.` finds every user action. */
+  action: commaSeparatedFilter(
+    z
+      .string()
+      .max(100)
+      .regex(/^[a-z0-9._-]*$/, 'Use lowercase letters, digits, dots and dashes'),
+    AUDIT_ACTIONS.length,
+  ),
+  entityType: commaSeparatedFilter(z.string().max(64), 50),
   entityId: z.string().trim().max(100).optional(),
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),

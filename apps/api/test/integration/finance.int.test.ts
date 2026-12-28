@@ -495,6 +495,24 @@ describe('expenses (client "Customer / Employee Expense")', () => {
   });
 });
 
+describe('ledger filters', () => {
+  it('lists the entries in any of the chosen currencies', async () => {
+    const idOf = async (request: ReturnType<typeof deposit>) =>
+      ((await request.expect(201)).body as Envelope<EntryDto>).data.id;
+    const etb = await idOf(deposit({ currency: 'ETB', amount: '1000' }));
+    const djf = await idOf(expense({ currency: 'DJF', amount: '1000' }));
+    const usd = await idOf(deposit({ currency: 'USD', amount: '10' }));
+    const created = async (currency: string) =>
+      (await ledger(`customerId=${customerId}&currency=${currency}`))
+        .map((item) => item.id)
+        .filter((id) => [etb, djf, usd].includes(id))
+        .sort();
+    expect(await created('ETB')).toEqual([etb]);
+    expect(await created('ETB,DJF')).toEqual([etb, djf].sort());
+    await admin.get('/api/v1/finance/ledger?currency=ETB,EUR').expect(422);
+  });
+});
+
 describe('automatic postings (ADR 0009)', () => {
   it('posts the order charges to the customer and moves them when the customer changes', async () => {
     const order = await createOrder(customerId, 2);
