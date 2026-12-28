@@ -61,6 +61,17 @@ function OrderDetailView({ order }: { readonly order: OrderDetail }) {
     history: useId(),
   };
   const completed = order.status === 'COMPLETED';
+  // Shown in the header on desktop and after the last section on narrower screens.
+  const editAction = !canManage ? null : completed || !order.editable.order ? (
+    <button type="button" className={`button ${styles.editLocked}`} disabled>
+      <LockIcon size={20} />
+      Edit
+    </button>
+  ) : (
+    <Link href={`/orders/${order.id}/edit`} className="button button-primary">
+      Edit order
+    </Link>
+  );
 
   return (
     <div className="page-container">
@@ -72,11 +83,12 @@ function OrderDetailView({ order }: { readonly order: OrderDetail }) {
           <li aria-current="page">{order.orderNumber}</li>
         </ol>
       </nav>
-      <header className={styles.formPageHeader}>
+      <header className={`${styles.formPageHeader} ${styles.detailHeader}`}>
         <div className={styles.titleRow}>
           <h1>Order {order.orderNumber}</h1>
           <OrderStatusBadge status={order.status} />
         </div>
+        {editAction ? <div className={styles.editTop}>{editAction}</div> : null}
       </header>
 
       {completed ? (
@@ -88,118 +100,116 @@ function OrderDetailView({ order }: { readonly order: OrderDetail }) {
       ) : null}
 
       <div className={styles.detailLayout}>
-        <section className={styles.detailSection} aria-labelledby={ids.info}>
-          <h2 id={ids.info} className={styles.sectionTitle}>
-            Order information
-          </h2>
-          <dl className={styles.infoList}>
-            <InfoRow label="Order Date" value={formatDate(order.orderDate)} />
-            <InfoRow label="Customer" value={customerLabel(order.customer)} />
-            <InfoRow label="Agent" value={agentLabel(order.agent)} />
-            <InfoRow label="Shipment type" value={SHIPMENT_TYPE_LABELS[order.shipmentType]} />
-            <InfoRow label="Goods description" value={order.goodsDescription} />
-            {order.bulk ? (
-              <>
-                <InfoRow
-                  label="Quantity"
-                  value={`${formatDecimal(order.bulk.quantity, 0)} ${BULK_QUANTITY_UNIT_LABELS[order.bulk.quantityUnit]}`}
-                />
-                <InfoRow label="Weight" value={`${formatDecimal(order.bulk.weightTons, 0)} tons`} />
-              </>
-            ) : null}
-            <InfoRow label="Remarks" value={order.remarks ?? '—'} />
-            <InfoRow
-              label="Created"
-              value={`${formatDateTime(order.createdAt)} by ${order.createdBy.displayName}`}
-            />
-            {order.version > 1 ? (
-              <InfoRow
-                label="Last changed"
-                value={`${formatDateTime(order.updatedAt)} by ${order.updatedBy.displayName}`}
-              />
-            ) : null}
-          </dl>
-        </section>
-
-        <section className={styles.detailSection} aria-labelledby={ids.progress}>
-          <h2 id={ids.progress} className={styles.sectionTitle}>
-            Shipment progress
-          </h2>
-          <ShipmentProgressSummary progress={order.progress} status={order.status} />
-          <p className={styles.mutedText}>Shipped amounts are those of committed waybills.</p>
-        </section>
-
-        {order.shipmentType === 'CONTAINER' ? (
-          <section className={styles.detailSection} aria-labelledby={ids.containers}>
-            <h2 id={ids.containers} className={styles.sectionTitle}>
-              Container details ({order.containers.length} of{' '}
-              {(order.containerPlan?.planned20ft ?? 0) + (order.containerPlan?.planned40ft ?? 0)})
+        <div className={styles.detailMain}>
+          <section className={styles.detailSection} aria-labelledby={ids.info}>
+            <h2 id={ids.info} className={styles.sectionTitle}>
+              Order information
             </h2>
-            <ContainersTable
-              containers={order.containers}
-              caption={`Containers of order ${order.orderNumber}`}
-            />
+            <dl className={styles.infoList}>
+              <InfoRow label="Order Date" value={formatDate(order.orderDate)} />
+              <InfoRow label="Customer" value={customerLabel(order.customer)} />
+              <InfoRow label="Agent" value={agentLabel(order.agent)} />
+              <InfoRow label="Shipment type" value={SHIPMENT_TYPE_LABELS[order.shipmentType]} />
+              <InfoRow label="Goods description" value={order.goodsDescription} />
+              {order.bulk ? (
+                <>
+                  <InfoRow
+                    label="Quantity"
+                    value={`${formatDecimal(order.bulk.quantity, 0)} ${BULK_QUANTITY_UNIT_LABELS[order.bulk.quantityUnit]}`}
+                  />
+                  <InfoRow
+                    label="Weight"
+                    value={`${formatDecimal(order.bulk.weightTons, 0)} tons`}
+                  />
+                </>
+              ) : null}
+              <InfoRow label="Remarks" value={order.remarks ?? '—'} />
+              <InfoRow
+                label="Created"
+                value={`${formatDateTime(order.createdAt)} by ${order.createdBy.displayName}`}
+              />
+              {order.version > 1 ? (
+                <InfoRow
+                  label="Last changed"
+                  value={`${formatDateTime(order.updatedAt)} by ${order.updatedBy.displayName}`}
+                />
+              ) : null}
+            </dl>
           </section>
-        ) : null}
 
-        <div className={styles.detailSection}>
-          <ChargesPanel charges={order.charges} headingId={ids.charges} />
+          <section className={styles.detailSection} aria-labelledby={ids.progress}>
+            <h2 id={ids.progress} className={styles.sectionTitle}>
+              Shipment progress
+            </h2>
+            <ShipmentProgressSummary progress={order.progress} status={order.status} />
+            <p className={styles.mutedText}>Shipped amounts are those of committed waybills.</p>
+          </section>
+
+          {order.shipmentType === 'CONTAINER' ? (
+            <section className={styles.detailSection} aria-labelledby={ids.containers}>
+              <h2 id={ids.containers} className={styles.sectionTitle}>
+                Container details ({order.containers.length} of{' '}
+                {(order.containerPlan?.planned20ft ?? 0) + (order.containerPlan?.planned40ft ?? 0)})
+              </h2>
+              <ContainersTable
+                containers={order.containers}
+                caption={`Containers of order ${order.orderNumber}`}
+              />
+            </section>
+          ) : null}
+
+          <div className={`${styles.detailSection} ${styles.detailRecords}`}>
+            <OrderOperationsSection
+              orderId={order.id}
+              orderNumber={order.orderNumber}
+              status={order.status}
+            />
+          </div>
+
+          <div className={`${styles.detailSection} ${styles.detailRecords}`}>
+            <OrderWaybillsSection
+              orderId={order.id}
+              orderNumber={order.orderNumber}
+              status={order.status}
+            />
+          </div>
         </div>
 
-        <div className={styles.detailSection}>
-          <OrderOperationsSection
-            orderId={order.id}
-            orderNumber={order.orderNumber}
-            status={order.status}
-          />
+        <div className={styles.detailSide}>
+          <div className={`${styles.detailSection} ${styles.detailCharges}`}>
+            <ChargesPanel charges={order.charges} headingId={ids.charges} />
+          </div>
+
+          <section
+            className={`${styles.detailSection} ${styles.detailHistory}`}
+            aria-labelledby={ids.history}
+          >
+            <h2 id={ids.history} className={styles.sectionTitle}>
+              Status history
+            </h2>
+            <ol className={styles.timeline}>
+              {order.statusHistory.map((change, index) => (
+                <li
+                  key={`${change.toStatus}-${change.changedAt}`}
+                  className={
+                    index === order.statusHistory.length - 1 ? styles.timelineCurrent : undefined
+                  }
+                >
+                  <span className={styles.timelineLabel}>
+                    {ORDER_STATUS_LABELS[change.toStatus]}
+                  </span>
+                  <span className={styles.timelineMeta}>
+                    {formatDateTime(change.changedAt)}
+                    {change.changedBy ? ` · ${change.changedBy.displayName}` : ''}
+                    {change.reason ? ` · ${change.reason}` : ''}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </section>
         </div>
 
-        <div className={styles.detailSection}>
-          <OrderWaybillsSection
-            orderId={order.id}
-            orderNumber={order.orderNumber}
-            status={order.status}
-          />
-        </div>
-
-        <section className={styles.detailSection} aria-labelledby={ids.history}>
-          <h2 id={ids.history} className={styles.sectionTitle}>
-            Status history
-          </h2>
-          <ol className={styles.timeline}>
-            {order.statusHistory.map((change, index) => (
-              <li
-                key={`${change.toStatus}-${change.changedAt}`}
-                className={
-                  index === order.statusHistory.length - 1 ? styles.timelineCurrent : undefined
-                }
-              >
-                <span className={styles.timelineLabel}>{ORDER_STATUS_LABELS[change.toStatus]}</span>
-                <span className={styles.timelineMeta}>
-                  {formatDateTime(change.changedAt)}
-                  {change.changedBy ? ` · ${change.changedBy.displayName}` : ''}
-                  {change.reason ? ` · ${change.reason}` : ''}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        {canManage ? (
-          completed || !order.editable.order ? (
-            <button type="button" className={`button ${styles.editLocked}`} disabled>
-              <LockIcon size={20} />
-              Edit
-            </button>
-          ) : (
-            <Link
-              href={`/orders/${order.id}/edit`}
-              className={`button button-primary ${styles.editButton}`}
-            >
-              Edit order
-            </Link>
-          )
-        ) : null}
+        {editAction ? <div className={styles.editBottom}>{editAction}</div> : null}
       </div>
     </div>
   );

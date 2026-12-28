@@ -1082,10 +1082,35 @@
 
 /* ----------------------------------------------------------- detail */
 
-.detailLayout {
-  max-width: 980px;
+.detailHeader {
   display: flex;
-  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.detailHeader > .titleRow {
+  min-width: 0;
+}
+
+.editTop {
+  flex-shrink: 0;
+}
+
+.detailLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: var(--space-6);
+}
+
+.detailMain {
+  min-width: 0;
+}
+
+.detailSide {
+  min-width: 0;
+  padding-left: var(--space-6);
+  border-left: 1px solid var(--border-color);
 }
 
 .detailSection {
@@ -1142,12 +1167,13 @@
   content: '';
 }
 
-.timeline li + li::after {
+/* Joins each marker to the next one, also when the entry wraps to several lines. */
+.timeline li:not(:last-child)::after {
   position: absolute;
-  top: -12px;
+  top: 19px;
+  bottom: -5px;
   left: 12px;
   width: 2px;
-  height: 18px;
   background: #1f8a3c;
   content: '';
 }
@@ -1170,10 +1196,8 @@
   box-sizing: border-box;
 }
 
-.editButton,
-.editLocked {
-  margin-top: var(--space-4);
-  width: 100%;
+.editBottom {
+  display: none;
 }
 
 .editLocked {
@@ -1184,6 +1208,46 @@
 /* ------------------------------------------------------- responsive */
 
 @media (max-width: 1199px) {
+  /* Order detail: one column. The two columns dissolve and their sections
+     interleave: charges before the operations, history last. */
+  .detailLayout {
+    max-width: 980px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .detailMain,
+  .detailSide {
+    display: contents;
+  }
+
+  .detailCharges {
+    order: 1;
+  }
+
+  .detailRecords {
+    order: 2;
+  }
+
+  .detailHistory {
+    order: 3;
+  }
+
+  .editTop {
+    display: none;
+  }
+
+  .editBottom {
+    order: 4;
+    margin-top: var(--space-4);
+    display: block;
+  }
+
+  .editBottom :global(.button) {
+    width: 100%;
+  }
+
   .desktopOnly {
     display: none;
   }
