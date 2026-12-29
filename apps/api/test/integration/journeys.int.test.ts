@@ -262,21 +262,17 @@ beforeAll(async () => {
   }
 
   // Operations registers the customer and agent.
-  customerInitials = `J${randomUUID()
-    .replace(/[^a-f]/g, '')
-    .slice(0, 3)
-    .toUpperCase()
-    .padEnd(3, 'Q')}`;
-  customerId = dataOf<{ id: string }>(
+  const customer = dataOf<{ id: string; initials: string }>(
     await operations
       .post('/api/v1/customers', {
         customerName: 'Selam Girma',
         companyName: `Journey Trading ${suffix}`,
-        initials: customerInitials,
         registrationDate: '2010-01-01',
       })
       .expect(201),
-  ).id;
+  );
+  customerId = customer.id;
+  customerInitials = customer.initials;
   agentId = dataOf<{ id: string }>(
     await operations.post('/api/v1/agents', { name: `Journey Agent ${suffix}` }).expect(201),
   ).id;

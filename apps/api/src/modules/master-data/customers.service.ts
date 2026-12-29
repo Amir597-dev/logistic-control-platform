@@ -1,9 +1,10 @@
-import type {
-  CreateCustomerRequest,
-  Customer,
-  CustomerListQuery,
-  Page,
-  UpdateCustomerRequest,
+import {
+  type CreateCustomerRequest,
+  type Customer,
+  type CustomerListQuery,
+  initialsCandidates,
+  type Page,
+  type UpdateCustomerRequest,
 } from '@lcs/contracts';
 
 import type { CommandContext } from '../../http/auth-context.js';
@@ -15,8 +16,8 @@ import {
   containsText,
   assertVersion,
   findActiveByNormalizedName,
-  isUniqueViolation,
   lockRow,
+  mapUniqueViolation,
   updateVersioned,
 } from '../../lib/persistence.js';
 import type { DbClient, Prisma, PrismaClient } from '../../lib/prisma.js';
@@ -54,10 +55,16 @@ const FIELDS = [
 const COMPANY_TAKEN = {
   companyName: 'An active customer with this company name already exists',
 } as const;
-const INITIALS_TAKEN = 'These initials are already used by another customer';
-const INITIALS_LOCKED = {
-  initials: 'The initials are used in issued File Numbers and can no longer change',
-} as const;
+const NO_INITIALS =
+  'The company name needs at least two English letters, because File Numbers start with its initials';
+const INITIALS_EXHAUSTED =
+  'All File Number initials for this company name are in use. Add another word to the name';
+/**
+ * Arbitrary constant identifying the advisory lock that customers' initials
+ * are chosen under, so two customers saved at the same time never pick the
+ * same ones.
+ */
+const INITIALS_LOCK_KEY = 5_120_442_317;
 const FUTURE_DATE = 'The registration date cannot be in the future';
 const OPEN_ORDERS =
   'This customer has open orders. It can be archived once all of its orders are Completed';
@@ -66,7 +73,9 @@ const OPEN_ORDERS =
  * Customers (client "New > Customer"; spec MDM 02). A customer's initials
  * prefix its operation File Numbers (client decision 2026-12-04): unique
  * across all customers, archived ones included, and locked once the first
- * File Number is issued (Phase 5 sets `initialsLockedAt`).
+ * File Number is issued (Phase 5 sets `initialsLockedAt`). The system
+ * generates them from the company name, and again when the name changes
+ * before that lock (client decision 2026-12-29).
  */
 export class CustomerService {
   constructor(private readonly deps: CustomerServiceDeps) {}
@@ -111,16 +120,16 @@ export class CustomerService {
   async create(input: CreateCustomerRequest, context: CommandContext): Promise<Customer> {
     const { prisma, audit, clock } = this.deps;
     assertNotInFuture(clock, input.registrationDate, 'registrationDate', FUTURE_DATE);
-    const created = await this.mapDuplicate(
+    const created = await mapUniqueViolation(
       () =>
         prisma.$transaction(async (tx) => {
           await assertCompanyNameAvailable(tx, input.companyName, undefined);
-          await assertInitialsAvailable(tx, input.initials, undefined);
+          const initials = await chooseInitials(tx, input.companyName, undefined);
           const row = await tx.customer.create({
             data: {
               customerName: input.customerName,
               companyName: input.companyName,
-              initials: input.initials,
+              initials,
               telephone: input.telephone ?? null,
               tin: input.tin ?? null,
               address: input.address ?? null,
@@ -144,8 +153,8 @@ export class CustomerService {
           );
           return row;
         }),
-      input.initials,
-      undefined,
+      COMPANY_TAKEN.companyName,
+      COMPANY_TAKEN,
     );
     return this.withBalance(created);
   }
@@ -157,7 +166,7 @@ export class CustomerService {
   ): Promise<Customer> {
     const { prisma, audit, clock } = this.deps;
     assertNotInFuture(clock, input.registrationDate, 'registrationDate', FUTURE_DATE);
-    const updated = await this.mapDuplicate(
+    const updated = await mapUniqueViolation(
       () =>
         prisma.$transaction(async (tx) => {
           const current = await load(tx, id);
@@ -168,22 +177,19 @@ export class CustomerService {
           if (input.companyName !== undefined) {
             await assertCompanyNameAvailable(tx, input.companyName, id);
           }
-          const initialsChange =
-            input.initials !== undefined && input.initials !== current.initials
-              ? input.initials
+          // Issued File Numbers keep their prefix (also enforced by a database trigger).
+          const renamed =
+            input.companyName !== undefined &&
+            normalizeName(input.companyName) !== normalizeName(current.companyName);
+          const initials =
+            input.companyName !== undefined && renamed && current.initialsLockedAt === null
+              ? await chooseInitials(tx, input.companyName, id)
               : undefined;
-          if (initialsChange !== undefined) {
-            // The database trigger enforces the same rule.
-            if (current.initialsLockedAt !== null) {
-              throw errors.conflict(INITIALS_LOCKED.initials, INITIALS_LOCKED);
-            }
-            await assertInitialsAvailable(tx, initialsChange, id);
-          }
 
           const data: Prisma.CustomerUpdateInput = { version: { increment: 1 } };
           if (input.customerName !== undefined) data.customerName = input.customerName;
           if (input.companyName !== undefined) data.companyName = input.companyName;
-          if (initialsChange !== undefined) data.initials = initialsChange;
+          if (initials !== undefined) data.initials = initials;
           if (input.telephone !== undefined) data.telephone = input.telephone;
           if (input.tin !== undefined) data.tin = input.tin;
           if (input.address !== undefined) data.address = input.address;
@@ -211,8 +217,8 @@ export class CustomerService {
           }
           return row;
         }),
-      input.initials,
-      id,
+      COMPANY_TAKEN.companyName,
+      COMPANY_TAKEN,
     );
     return this.withBalance(updated);
   }
@@ -259,7 +265,7 @@ export class CustomerService {
     const { prisma, audit } = this.deps;
     // Initials are unique across archived customers too, so only the company
     // name can clash on restore.
-    const restored = await this.mapDuplicate(
+    const restored = await mapUniqueViolation(
       () =>
         prisma.$transaction(async (tx) => {
           const current = await load(tx, id);
@@ -285,31 +291,10 @@ export class CustomerService {
           );
           return row;
         }),
-      undefined,
-      id,
+      COMPANY_TAKEN.companyName,
+      COMPANY_TAKEN,
     );
     return this.withBalance(restored);
-  }
-
-  /**
-   * Runs a write; a unique violation (a concurrent request won the race past
-   * the duplicate checks) becomes the same field-level conflict the checks
-   * would have produced. Which rule was broken is read back from the
-   * database rather than from driver-specific error details.
-   */
-  private async mapDuplicate<T>(
-    operation: () => Promise<T>,
-    initials: string | undefined,
-    exceptId: string | undefined,
-  ): Promise<T> {
-    try {
-      return await operation();
-    } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
-      if (initials !== undefined)
-        await assertInitialsAvailable(this.deps.prisma, initials, exceptId);
-      throw errors.conflict(COMPANY_TAKEN.companyName, COMPANY_TAKEN);
-    }
   }
 
   private async withBalance(row: CustomerRow): Promise<Customer> {
@@ -335,19 +320,35 @@ async function assertCompanyNameAvailable(
   }
 }
 
-/** Initials are unique across all customers, archived ones included. */
-async function assertInitialsAvailable(
+/** Company names are compared ignoring case and repeated spaces, like their unique index. */
+function normalizeName(name: string): string {
+  return name.replace(/\s+/g, ' ').toLowerCase();
+}
+
+/**
+ * The first initials of the company name that no other customer holds,
+ * archived ones included. Choices are made one at a time until the
+ * transaction ends, so the initials are still free when the row is written.
+ */
+async function chooseInitials(
   tx: DbClient,
-  initials: string,
+  companyName: string,
   exceptId: string | undefined,
-): Promise<void> {
-  const holder = await tx.customer.findUnique({
-    where: { initials },
-    select: { id: true, code: true },
+): Promise<string> {
+  const candidates = initialsCandidates(companyName);
+  if (candidates.length === 0) throw errors.validation({ companyName: NO_INITIALS });
+
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(${INITIALS_LOCK_KEY}::bigint)`;
+  const holders = await tx.customer.findMany({
+    where: { initials: { in: candidates }, ...(exceptId ? { id: { not: exceptId } } : {}) },
+    select: { initials: true },
   });
-  if (holder && holder.id !== exceptId) {
-    throw errors.conflict(`${INITIALS_TAKEN} (${holder.code})`, { initials: INITIALS_TAKEN });
+  const taken = new Set(holders.map((holder) => holder.initials));
+  const free = candidates.find((candidate) => !taken.has(candidate));
+  if (free === undefined) {
+    throw errors.conflict(INITIALS_EXHAUSTED, { companyName: INITIALS_EXHAUSTED });
   }
+  return free;
 }
 
 /** Audit view of a customer: dates as `YYYY-MM-DD`, not timestamps. */

@@ -5,6 +5,7 @@ import {
   type Department,
   DepartmentSchema,
   ForceSignOutResultSchema,
+  type LinkableEmployee,
   requiredText,
   TemporaryPasswordSchema,
   USER_SORT_FIELDS,
@@ -13,7 +14,7 @@ import {
   UsernameSchema,
 } from '@lcs/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   type FieldValues,
   type Path,
@@ -26,7 +27,7 @@ import { z } from 'zod';
 import { ClockIcon, CloseIcon, LayersIcon, UserIcon } from '../../../../components/icons';
 import { ConfirmDialog } from '../../../../components/records/confirm-dialog';
 import { type Column, DataTable } from '../../../../components/records/data-table';
-import { TextField } from '../../../../components/records/fields';
+import { FieldFrame, TextField } from '../../../../components/records/fields';
 import { countText, ListToolbar } from '../../../../components/records/list-toolbar';
 import { Notice } from '../../../../components/records/notice';
 import {
@@ -53,6 +54,7 @@ import { formatDateTime } from '../../../../lib/format';
 import { generateTemporaryPassword } from '../../../../lib/password';
 import { useHasPermission, useSession } from '../../../../lib/session/session-provider';
 import { EmployeePicker, LINKABLE_EMPLOYEES_KEY } from './employee-picker';
+import userStyles from './users.module.css';
 
 const USERS_KEY = '/users';
 
@@ -157,8 +159,6 @@ export function UsersScreen() {
   const list = useListState({ sort: 'username', order: 'asc', sortFields: USER_SORT_FIELDS });
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [confirmDisable, setConfirmDisable] = useState<UserAccount | null>(null);
-  /** Bumped after a user is created so the New User form (and its employee search) starts empty. */
-  const [newUserForm, setNewUserForm] = useState(0);
   /** Set by the open panel: whether its form has unsaved changes. */
   const dirtyRef = useRef(false);
 
@@ -254,14 +254,9 @@ export function UsersScreen() {
     inline.open({ kind: 'edit', id: user.id });
   };
 
-  /** A change made in the open form: `close` after an update of the account details. */
-  const onChanged = (user: UserAccount | null, message: string, close = false) => {
+  /** A change made in the open form: `close` after creating or updating the account. */
+  const onChanged = (user: UserAccount, message: string, close = false) => {
     refresh();
-    if (user === null) {
-      setNewUserForm((current) => current + 1);
-      showToast({ tone: 'success', text: message });
-      return;
-    }
     queryClient.setQueryData([USERS_KEY, 'item', user.id], user);
     setHighlightId(user.id);
     showToast({ tone: 'success', text: message });
@@ -346,9 +341,12 @@ export function UsersScreen() {
       {target ? (
         <section className={`panel ${styles.formPanel}`} aria-labelledby={titleId}>
           <div className={styles.formHeader}>
-            <h2 id={titleId} className={styles.formTitle} tabIndex={-1}>
-              {formTitle}
-            </h2>
+            <div className={userStyles.titleGroup}>
+              <h2 id={titleId} className={styles.formTitle} tabIndex={-1}>
+                {formTitle}
+              </h2>
+              {selected ? <StatusBadge status={selected.status} /> : null}
+            </div>
             <button
               type="button"
               className={styles.closeButton}
@@ -362,7 +360,6 @@ export function UsersScreen() {
           </div>
           {target.kind === 'new' ? (
             <NewUserPanel
-              key={newUserForm}
               dirtyRef={dirtyRef}
               onChanged={onChanged}
               onFailure={onFailure}
@@ -377,6 +374,7 @@ export function UsersScreen() {
               onChanged={onChanged}
               onFailure={onFailure}
               onCancel={inline.close}
+              guard={inline.guard}
             />
           ) : null}
         </section>
@@ -488,7 +486,7 @@ export function UsersScreen() {
 }
 
 interface PanelCallbacks {
-  readonly onChanged: (user: UserAccount | null, message: string, close?: boolean) => void;
+  readonly onChanged: (user: UserAccount, message: string, close?: boolean) => void;
   readonly onFailure: (error: unknown) => void;
   readonly onCancel: () => void;
   /** The panel reports whether its form has unsaved changes. */
@@ -511,6 +509,7 @@ function NewUserPanel({ onChanged, onFailure, onCancel, dirtyRef }: PanelCallbac
     defaultValues: { employeeId: '', username: '', displayName: '', temporaryPassword: '' },
   });
   useReportDirty(form.formState.isDirty, dirtyRef);
+  const [employee, setEmployee] = useState<LinkableEmployee | null>(null);
 
   const create = useMutation({
     mutationFn: (values: NewUserOut) =>
@@ -525,10 +524,10 @@ function NewUserPanel({ onChanged, onFailure, onCancel, dirtyRef }: PanelCallbac
         schema: UserAccountSchema,
       }),
     onSuccess: (user) => {
-      form.reset();
       onChanged(
-        null,
+        user,
         `User ${user.username} created in ${user.department.name}. Give them the temporary password; they must change it at the first sign-in.`,
+        true,
       );
     },
     onError: (error) => {
@@ -556,12 +555,13 @@ function NewUserPanel({ onChanged, onFailure, onCancel, dirtyRef }: PanelCallbac
           }, showInvalidFormToast)(event);
         }}
       >
-        <div className={styles.formGrid}>
+        <div className={userStyles.fields}>
           <EmployeePicker
             form={form}
-            label="Employee"
-            placeholder="Select an employee"
+            chosen={employee}
+            onChoose={setEmployee}
             required
+            hint="Only active employees without an account are listed"
             disabled={create.isPending}
           />
           <TextField
@@ -590,6 +590,7 @@ function NewUserPanel({ onChanged, onFailure, onCancel, dirtyRef }: PanelCallbac
             disabled={create.isPending}
             onClick={() => {
               form.reset();
+              setEmployee(null);
             }}
           >
             Clear
@@ -625,47 +626,98 @@ function TemporaryPasswordField<T extends FieldValues & { temporaryPassword: str
   readonly disabled: boolean;
 }) {
   const name = 'temporaryPassword' as Path<T>;
+  const id = `field-${name}`;
+  const error = form.getFieldState(name, form.formState).error?.message;
   return (
-    <div>
-      <TextField
-        form={form}
-        name={name}
-        label="Temporary password"
-        required
-        maxLength={128}
-        hint="At least 12 characters. The user must change it at the first sign-in"
-        disabled={disabled}
-      />
-      <button
-        type="button"
-        className={`button ${styles.buttonQuiet} ${styles.buttonSmall}`}
-        style={{ marginTop: 'var(--space-2)' }}
-        disabled={disabled}
-        onClick={() => {
-          form.setValue(name, generateTemporaryPassword() as PathValue<T, Path<T>>, {
-            shouldValidate: true,
-            shouldDirty: true,
-          });
-        }}
-      >
-        Generate password
-      </button>
-    </div>
+    <FieldFrame
+      id={id}
+      label="Temporary password"
+      required
+      hint="At least 12 characters. The user must change it when they sign in"
+      error={error}
+    >
+      <div className={userStyles.passwordRow}>
+        <input
+          id={id}
+          className="form-control"
+          type="text"
+          autoComplete="off"
+          maxLength={128}
+          aria-invalid={error ? true : undefined}
+          aria-required
+          aria-describedby={error ? `${id}-error` : `${id}-hint`}
+          disabled={disabled}
+          {...form.register(name)}
+        />
+        <button
+          type="button"
+          className={`button ${styles.buttonQuiet}`}
+          aria-label="Generate password"
+          disabled={disabled}
+          onClick={() => {
+            form.setValue(name, generateTemporaryPassword() as PathValue<T, Path<T>>, {
+              shouldValidate: true,
+              shouldDirty: true,
+            });
+          }}
+        >
+          Generate
+        </button>
+      </div>
+    </FieldFrame>
   );
 }
 
 type PendingAction = 'disable' | 'sign-out' | null;
 
+/** One account action: what it is, its current state, and the button that changes it. */
+function SecurityRow({
+  title,
+  description,
+  action,
+  children,
+}: {
+  readonly title: string;
+  readonly description: string;
+  readonly action: ReactNode;
+  readonly children?: ReactNode;
+}) {
+  return (
+    <li className={userStyles.securityRow}>
+      <div className={userStyles.securityLine}>
+        <div className={userStyles.securityText}>
+          <h4 className={userStyles.securityTitle}>{title}</h4>
+          <p className={userStyles.securityDescription}>{description}</p>
+        </div>
+        {action}
+      </div>
+      {children}
+    </li>
+  );
+}
+
+/**
+ * Account details with their own Update button, beside the actions that take
+ * effect at once (password, sessions, account status). Those that change the
+ * account's version reload the form, so they ask before discarding edits.
+ */
 function EditUserPanel({
   user,
   onChanged,
   onFailure,
   onCancel,
   dirtyRef,
-}: PanelCallbacks & { readonly user: UserAccount }) {
+  guard,
+}: PanelCallbacks & {
+  readonly user: UserAccount;
+  /** Runs an action that would lose unsaved changes, asking first. */
+  readonly guard: (action: () => void) => void;
+}) {
   const session = useSession();
   const self = session.user.id === user.id;
   const [pending, setPending] = useState<PendingAction>(null);
+  const [employee, setEmployee] = useState<LinkableEmployee | null>(null);
+  const [resetting, setResetting] = useState(false);
 
   const form = useForm<EditUserIn, unknown, EditUserOut>({
     resolver: zodResolver(EditUserFormSchema),
@@ -675,7 +727,8 @@ function EditUserPanel({
     resolver: zodResolver(ResetFormSchema),
     defaultValues: { temporaryPassword: '' },
   });
-  useReportDirty(form.formState.isDirty || resetForm.formState.isDirty, dirtyRef);
+  const detailsDirty = form.formState.isDirty;
+  useReportDirty(detailsDirty || resetForm.formState.isDirty, dirtyRef);
 
   const update = useMutation({
     mutationFn: (values: EditUserOut) =>
@@ -763,143 +816,239 @@ function EditUserPanel({
   const busy =
     update.isPending || setStatus.isPending || resetPassword.isPending || signOut.isPending;
 
+  const linked = user.employee ? `${user.employee.code} ${user.employee.fullName}` : '';
+
   return (
     <>
-      <p className={`${styles.formMeta} ${styles.formLead}`}>
-        <StatusBadge status={user.status} /> {user.department.name}
-        {user.employee ? ` · ${user.employee.code} ${user.employee.fullName}` : ''}
-      </p>
-
-      <form
-        noValidate
-        onSubmit={(event) => {
-          clearErrorToasts();
-          void form.handleSubmit((values) => {
-            update.mutate(values);
-          }, showInvalidFormToast)(event);
-        }}
-      >
-        <div className={styles.formGrid}>
-          <div className={styles.field}>
-            <span className="form-label">Username</span>
-            <p>{user.username}</p>
-          </div>
-          <TextField
-            form={form}
-            name="displayName"
-            label="Display name"
-            required
-            maxLength={100}
-            disabled={busy}
-          />
-          <EmployeePicker
-            form={form}
-            label={user.employee ? 'Move to another employee' : 'Link to employee'}
-            placeholder={
-              user.employee ? `Keep ${user.employee.code} ${user.employee.fullName}` : 'Not linked'
-            }
-            hint="The account takes the employee's department and its permissions"
-            disabled={busy}
-          />
-        </div>
-        <div className={styles.actions}>
-          <div className={styles.actionsStart}>
-            {!self && user.status === 'ACTIVE' ? (
-              <button
-                type="button"
-                className={`button ${styles.buttonDanger}`}
-                disabled={busy}
-                onClick={() => {
-                  setPending('disable');
-                }}
-              >
-                Disable
-              </button>
-            ) : null}
-            {user.status === 'DISABLED' ? (
-              <button
-                type="button"
-                className="button button-secondary"
-                disabled={busy}
-                aria-busy={setStatus.isPending}
-                onClick={() => {
-                  setStatus.mutate('ACTIVE');
-                }}
-              >
-                Enable
-              </button>
-            ) : null}
-            {!self ? (
-              <button
-                type="button"
-                className={`button ${styles.buttonQuiet}`}
-                disabled={busy}
-                onClick={() => {
-                  setPending('sign-out');
-                }}
-              >
-                Sign out everywhere
-              </button>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            className="button button-secondary"
-            disabled={busy}
-            onClick={onCancel}
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="button button-primary"
-            disabled={busy}
-            aria-busy={update.isPending}
-          >
-            {update.isPending ? 'Saving…' : 'Update'}
-          </button>
-        </div>
-        {self ? (
-          <p className={styles.hint}>
-            This is your own account: use &quot;Change password&quot; in your profile; you cannot
-            disable it here.
-          </p>
-        ) : null}
-      </form>
-
-      {!self ? (
+      <div className={userStyles.editLayout}>
         <form
           noValidate
-          style={{ marginTop: 'var(--space-6)' }}
-          aria-labelledby="reset-password-title"
+          aria-labelledby="account-details-title"
           onSubmit={(event) => {
             clearErrorToasts();
-            void resetForm.handleSubmit((values) => {
-              resetPassword.mutate(values);
+            void form.handleSubmit((values) => {
+              update.mutate(values);
             }, showInvalidFormToast)(event);
           }}
         >
-          <h3 id="reset-password-title" className={styles.formTitle} style={{ fontSize: 16 }}>
-            Reset password
+          <h3 id="account-details-title" className={userStyles.sectionTitle}>
+            Account details
           </h3>
-          <p className={styles.hint}>
-            Sets a temporary password, ends every session and unlocks the account.
-          </p>
-          <div className={styles.formGrid}>
-            <TemporaryPasswordField form={resetForm} disabled={busy} />
+          <div className={userStyles.fields}>
+            <div className={styles.field}>
+              <span className="form-label">Username</span>
+              <p className={userStyles.readOnly}>{user.username}</p>
+            </div>
+            <TextField
+              form={form}
+              name="displayName"
+              label="Display name"
+              required
+              maxLength={100}
+              disabled={busy}
+            />
+            <div>
+              <EmployeePicker
+                form={form}
+                chosen={employee}
+                onChoose={setEmployee}
+                currentLabel={linked}
+                hint={
+                  employee
+                    ? undefined
+                    : user.employee
+                      ? 'Choose another employee to move the account'
+                      : 'Not linked yet. Choose the employee who uses this account'
+                }
+                disabled={busy}
+              />
+              {employee ? (
+                <button
+                  type="button"
+                  className={`${styles.clearAll} ${userStyles.keepButton}`}
+                  disabled={busy}
+                  onClick={() => {
+                    setEmployee(null);
+                    form.setValue('employeeId', '', { shouldDirty: true });
+                  }}
+                >
+                  {user.employee ? `Keep ${user.employee.fullName}` : 'Leave unlinked'}
+                </button>
+              ) : null}
+            </div>
+            <div className={styles.field}>
+              <span className="form-label">Department</span>
+              <p className={userStyles.readOnly}>
+                {employee ? employee.department.name : user.department.name}
+              </p>
+              <p className={styles.hint}>
+                {employee && employee.department.id !== user.department.id
+                  ? `Changes from ${user.department.name} when you update, with its permissions`
+                  : 'Comes from the employee and decides the permissions'}
+              </p>
+            </div>
           </div>
           <div className={styles.actions}>
             <button
-              type="submit"
+              type="button"
               className="button button-secondary"
               disabled={busy}
-              aria-busy={resetPassword.isPending}
+              onClick={onCancel}
             >
-              {resetPassword.isPending ? 'Resetting…' : 'Reset password'}
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="button button-primary"
+              disabled={busy}
+              aria-busy={update.isPending}
+            >
+              {update.isPending ? 'Saving…' : 'Update'}
             </button>
           </div>
         </form>
-      ) : null}
+
+        <section className={userStyles.security} aria-labelledby="security-title">
+          <h3 id="security-title" className={userStyles.sectionTitle}>
+            Access and security
+          </h3>
+          {self ? (
+            <p className={styles.hint}>
+              This is your own account: use &quot;Change password&quot; in your profile; you cannot
+              disable it here.
+            </p>
+          ) : (
+            <>
+              <p className={styles.hint}>These actions take effect immediately.</p>
+              <ul className={userStyles.securityList}>
+                <SecurityRow
+                  title="Password"
+                  description={
+                    resetting
+                      ? 'Sets a temporary password, ends every session and unlocks the account.'
+                      : user.mustChangePassword
+                        ? 'Temporary: must be changed at the next sign-in.'
+                        : 'Set a temporary one if the user cannot sign in.'
+                  }
+                  action={
+                    resetting ? null : (
+                      <button
+                        type="button"
+                        className={`button ${styles.buttonQuiet} ${styles.buttonSmall}`}
+                        disabled={busy}
+                        onClick={() => {
+                          setResetting(true);
+                        }}
+                      >
+                        Reset password
+                      </button>
+                    )
+                  }
+                >
+                  {resetting ? (
+                    <form
+                      noValidate
+                      aria-label="Reset password"
+                      className={userStyles.resetForm}
+                      onSubmit={(event) => {
+                        clearErrorToasts();
+                        void resetForm.handleSubmit((values) => {
+                          const submit = () => {
+                            resetPassword.mutate(values);
+                          };
+                          if (detailsDirty) guard(submit);
+                          else submit();
+                        }, showInvalidFormToast)(event);
+                      }}
+                    >
+                      <TemporaryPasswordField form={resetForm} disabled={busy} />
+                      <div className={userStyles.resetActions}>
+                        <button
+                          type="button"
+                          className={`button button-secondary ${styles.buttonSmall}`}
+                          disabled={busy}
+                          onClick={() => {
+                            resetForm.reset();
+                            setResetting(false);
+                          }}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className={`button button-primary ${styles.buttonSmall}`}
+                          disabled={busy}
+                          aria-busy={resetPassword.isPending}
+                        >
+                          {resetPassword.isPending ? 'Resetting…' : 'Reset password'}
+                        </button>
+                      </div>
+                    </form>
+                  ) : null}
+                </SecurityRow>
+                <SecurityRow
+                  title="Sessions"
+                  description={
+                    user.lastLoginAt
+                      ? `Last sign-in ${formatDateTime(user.lastLoginAt)}.`
+                      : 'Never signed in.'
+                  }
+                  action={
+                    <button
+                      type="button"
+                      className={`button ${styles.buttonQuiet} ${styles.buttonSmall}`}
+                      disabled={busy}
+                      onClick={() => {
+                        setPending('sign-out');
+                      }}
+                    >
+                      Sign out everywhere
+                    </button>
+                  }
+                />
+                <SecurityRow
+                  title="Account status"
+                  description={
+                    user.status === 'ACTIVE'
+                      ? 'Active: the user can sign in.'
+                      : 'Disabled: the user cannot sign in.'
+                  }
+                  action={
+                    user.status === 'ACTIVE' ? (
+                      <button
+                        type="button"
+                        className={`button ${styles.buttonDanger} ${styles.buttonSmall}`}
+                        disabled={busy}
+                        onClick={() => {
+                          guard(() => {
+                            setPending('disable');
+                          });
+                        }}
+                      >
+                        Disable
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className={`button button-secondary ${styles.buttonSmall}`}
+                        disabled={busy}
+                        aria-busy={setStatus.isPending}
+                        onClick={() => {
+                          guard(() => {
+                            setStatus.mutate('ACTIVE');
+                          });
+                        }}
+                      >
+                        Enable
+                      </button>
+                    )
+                  }
+                />
+              </ul>
+            </>
+          )}
+        </section>
+      </div>
 
       <ConfirmDialog
         open={pending !== null}

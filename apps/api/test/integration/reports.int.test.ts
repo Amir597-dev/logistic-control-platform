@@ -126,11 +126,6 @@ beforeAll(async () => {
       .post('/api/v1/customers', {
         customerName: 'Hana Bekele',
         companyName: `Report Imports ${suffix}`,
-        initials: `R${randomUUID()
-          .replace(/[^a-f]/g, '')
-          .slice(0, 3)
-          .toUpperCase()
-          .padEnd(3, 'Q')}`,
         registrationDate: '2009-01-01',
       })
       .expect(201),

@@ -57,7 +57,7 @@ each to replace the temporary password.
 The run can be repeated on the same staging database. Nothing is reset:
 
 - the reference records are found by their names and reused, and created only when missing: the
-  customer "E2E Sample Imports PLC" (initials `EZE`), the agent "E2E Sample Shipping Agency", the
+  customer "E2E Sample Imports PLC", the agent "E2E Sample Shipping Agency", the
   employee "E2E Sample Clerk" and the expense type "E2E Port Clearance";
 - ETB and DJF rates are added only when a currency has none, so staging keeps its own rates. The
   tests compute their expected amounts from the rates and order charge rates in force;

@@ -170,11 +170,6 @@ describe('without the permission (spec 10: authorization, IDOR)', () => {
           .post('/api/v1/customers', {
             customerName: 'Idor Check',
             companyName: `Idor Check ${randomUUID().slice(0, 6)}`,
-            initials: `I${randomUUID()
-              .replace(/[^a-f]/g, '')
-              .slice(0, 3)
-              .toUpperCase()
-              .padEnd(3, 'Q')}`,
             registrationDate: '2010-01-01',
           })
           .expect(201)

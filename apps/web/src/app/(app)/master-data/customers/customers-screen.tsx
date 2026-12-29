@@ -5,10 +5,7 @@ import {
   CUSTOMER_SORT_FIELDS,
   type Customer,
   CustomerSchema,
-  suggestInitials,
 } from '@lcs/contracts';
-import { useEffect, useRef } from 'react';
-import { type UseFormReturn, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
 
 import { BuildingIcon, DocumentLinesIcon, PhoneIcon, UserIcon } from '../../../../components/icons';
@@ -25,7 +22,6 @@ type FormOut = z.output<typeof CreateCustomerRequestSchema>;
 const FIELDS = [
   'customerName',
   'companyName',
-  'initials',
   'telephone',
   'tin',
   'address',
@@ -48,7 +44,6 @@ const COLUMNS: readonly Column<Customer>[] = [
     sortField: 'customerName',
     render: (row) => row.customerName,
   },
-  { key: 'initials', header: 'Initials', render: (row) => row.initials },
   { key: 'telephone', header: 'Telephone', render: (row) => row.telephone },
   { key: 'tin', header: 'TIN', render: (row) => row.tin },
   {
@@ -74,66 +69,12 @@ const COLUMNS: readonly Column<Customer>[] = [
 const emptyValues = (): FormIn => ({
   customerName: '',
   companyName: '',
-  initials: '',
   telephone: '',
   tin: '',
   address: '',
   registrationDate: businessToday(),
   remarks: '',
 });
-
-/**
- * File Number initials. For a new customer they are suggested from the
- * company name as it is typed, until the user enters their own. An existing
- * customer's initials only change when the user edits them, and not at all
- * once File Numbers have been issued.
- */
-function InitialsField({
-  form,
-  disabled,
-  selected,
-}: {
-  readonly form: UseFormReturn<FormIn, unknown, FormOut>;
-  readonly disabled: boolean;
-  readonly selected: Customer | null;
-}) {
-  const companyName = useWatch({ control: form.control, name: 'companyName' });
-  const initials = useWatch({ control: form.control, name: 'initials' });
-  const lastSuggestion = useRef('');
-  const { getValues, setValue } = form;
-  const isNew = selected === null;
-
-  useEffect(() => {
-    if (!isNew) return;
-    const suggestion = suggestInitials(companyName);
-    const current = getValues('initials').trim().toUpperCase();
-    // Replace only an empty value or our own earlier suggestion, never the user's choice.
-    if (current === '' || current === lastSuggestion.current) {
-      setValue('initials', suggestion);
-    }
-    lastSuggestion.current = suggestion;
-  }, [companyName, isNew, getValues, setValue]);
-
-  const locked = selected?.initialsLocked ?? false;
-  return (
-    <TextField
-      form={form}
-      name="initials"
-      label="File Number initials"
-      required
-      maxLength={5}
-      placeholder="e.g. STP"
-      hint={
-        locked
-          ? `Locked: File Numbers have already been issued as ${selected?.initials ?? ''}-000001 and onwards`
-          : `2 to 5 letters, unique to this customer. File Numbers will look like ${
-              initials.trim().toUpperCase() || 'ABC'
-            }-000001. Locked once the first one is issued`
-      }
-      disabled={disabled || locked}
-    />
-  );
-}
 
 /** Client "New > Customer" (spec MDM 02). */
 export function CustomersScreen() {
@@ -154,13 +95,13 @@ export function CustomersScreen() {
             ? [{ label: 'Telephone', icon: <PhoneIcon size={18} />, value: row.telephone }]
             : []),
           {
-            label: 'Code and initials',
+            label: 'Code',
             icon: <DocumentLinesIcon size={18} />,
-            value: `${row.code} · ${row.initials}`,
+            value: row.code,
           },
         ],
       })}
-      searchLabel="Search by code, name, company, initials, telephone or TIN"
+      searchLabel="Search by code, name, company, telephone or TIN"
       sortFields={CUSTOMER_SORT_FIELDS}
       defaultSort={{ field: 'code', order: 'desc' }}
       formSchema={CreateCustomerRequestSchema}
@@ -169,7 +110,6 @@ export function CustomersScreen() {
       toFormValues={(row) => ({
         customerName: row.customerName,
         companyName: row.companyName,
-        initials: row.initials,
         telephone: row.telephone ?? '',
         tin: row.tin ?? '',
         address: row.address ?? '',
@@ -204,7 +144,6 @@ export function CustomersScreen() {
             hint="Must be unique among active customers"
             disabled={disabled}
           />
-          <InitialsField form={form} disabled={disabled} selected={selected} />
           <TextField
             form={form}
             name="telephone"

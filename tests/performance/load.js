@@ -123,12 +123,6 @@ export function setup() {
   const customer = post('/customers', {
     customerName: 'Load Test',
     companyName: `Load Test Trading ${suffix}`,
-    // Five letters from the run's time stamp, so repeated runs do not collide.
-    initials: `K${suffix
-      .slice(-4)
-      .split('')
-      .map((character) => String.fromCharCode(65 + (parseInt(character, 36) % 26)))
-      .join('')}`,
     registrationDate: '2020-01-01',
   });
   const agent = post('/agents', { name: `Load Test Agent ${suffix}` });

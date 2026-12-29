@@ -151,27 +151,30 @@ export const BankAccountListQuerySchema = z.strictObject({ status: RecordStatusF
  * Customer initials prefix the customer's operation File Numbers, e.g.
  * ST-000001 (spec OPS 03; client decision 2026-12-04: initials come from the
  * customer's company name, are unique across all customers and lock once the
- * first File Number is issued).
+ * first File Number is issued). The system generates them; no request accepts
+ * them (client decision 2026-12-29).
  */
 export const CUSTOMER_INITIALS_PATTERN = /^[A-Z]{2,5}$/;
 
-const initials = z
-  .string({ error: 'Required' })
-  .trim()
-  .toUpperCase()
-  .regex(CUSTOMER_INITIALS_PATTERN, 'Use 2 to 5 letters, for example ABC');
+const INITIALS_MAX_LENGTH = 5;
 
-/** Words left out of suggested initials ("Bank of Abyssinia" → "BA"). */
+/** Words left out of generated initials ("Bank of Abyssinia" → "BA"). */
 const INITIALS_STOP_WORDS = new Set(['AND', 'OF', 'THE', 'FOR']);
 
 /**
- * Suggests File Number initials from a company name: the first letter of each
- * word, at most five ("Selam Trading PLC" → "STP"). A one-word name gives its
- * first three letters ("Abyssinia" → "ABY"). Accents are removed and other
- * characters ignored; returns "" when no two letters can be found. The user
- * may change the suggestion before saving.
+ * The File Number initials a company name can have, best first; the customer
+ * gets the first one no other customer holds. Empty when the name has no two
+ * usable letters.
+ *
+ *  1. The first letter of each word, at most five ("Selam Trading PLC" →
+ *     "STP"); a one-word name gives its first three letters ("Abyssinia" →
+ *     "ABY"). Accents are removed and other characters ignored.
+ *  2. More letters of the name, one word at a time ("Sun Tech" → "SUT",
+ *     "SUTE", "SUNTE").
+ *  3. The initials of step 1 with one, then two letters added at the end,
+ *     shortened first where five letters would be exceeded.
  */
-export function suggestInitials(companyName: string): string {
+export function initialsCandidates(companyName: string): string[] {
   const words = companyName
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
@@ -182,14 +185,33 @@ export function suggestInitials(companyName: string): string {
     .filter((word) => word !== '');
   const significant = words.filter((word) => !INITIALS_STOP_WORDS.has(word));
   const chosen = significant.length > 0 ? significant : words;
-  const suggestion =
-    chosen.length === 1
-      ? (chosen[0] ?? '').slice(0, 3)
-      : chosen
-          .map((word) => word.charAt(0))
-          .join('')
-          .slice(0, 5);
-  return CUSTOMER_INITIALS_PATTERN.test(suggestion) ? suggestion : '';
+  const parts = chosen
+    .slice(0, INITIALS_MAX_LENGTH)
+    .map((word) => ({ word, length: chosen.length === 1 ? Math.min(3, word.length) : 1 }));
+  const current = () => parts.map(({ word, length }) => word.slice(0, length)).join('');
+
+  const base = current();
+  if (!CUSTOMER_INITIALS_PATTERN.test(base)) return [];
+
+  const candidates = new Set([base]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const part of parts) {
+      if (current().length >= INITIALS_MAX_LENGTH) break;
+      if (part.length >= part.word.length) continue;
+      part.length += 1;
+      candidates.add(current());
+      grew = true;
+    }
+  }
+
+  const letters = Array.from({ length: 26 }, (_, index) => String.fromCharCode(65 + index));
+  const pairs = letters.flatMap((first) => letters.map((second) => first + second));
+  for (const ending of [...letters, ...pairs]) {
+    candidates.add(base.slice(0, INITIALS_MAX_LENGTH - ending.length) + ending);
+  }
+  return [...candidates];
 }
 
 export const CustomerSchema = z.object({
@@ -198,7 +220,7 @@ export const CustomerSchema = z.object({
   customerName: z.string(),
   /** Unique among active customers, ignoring case and spacing. */
   companyName: z.string(),
-  /** File Number prefix, unique across all customers. */
+  /** File Number prefix, generated from the company name; unique across all customers. */
   initials: z.string(),
   /** True once the first File Number has been issued (Phase 5); initials can then no longer change. */
   initialsLocked: z.boolean(),
@@ -216,7 +238,6 @@ export type Customer = z.infer<typeof CustomerSchema>;
 const customerFields = {
   customerName: requiredText(150),
   companyName: requiredText(200),
-  initials,
   telephone: optionalTelephone(),
   tin: optionalText(30),
   address: optionalText(300, { multiline: true }),
@@ -231,7 +252,6 @@ export const UpdateCustomerRequestSchema = z.strictObject({
   version: VersionSchema,
   customerName: customerFields.customerName.optional(),
   companyName: customerFields.companyName.optional(),
-  initials: customerFields.initials.optional(),
   telephone: customerFields.telephone,
   tin: customerFields.tin,
   address: customerFields.address,

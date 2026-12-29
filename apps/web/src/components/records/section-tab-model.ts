@@ -136,7 +136,7 @@ export const MASTER_DATA_TABS: readonly SectionTab[] = [
   {
     label: 'Customers',
     href: '/master-data/customers',
-    subtitle: 'Manage customers and their File Number initials',
+    subtitle: 'Manage customers and their contact details',
     anyOf: ['customers.view'],
     module: 'master-data',
     add: { label: 'New customer', permission: 'customers.manage' },

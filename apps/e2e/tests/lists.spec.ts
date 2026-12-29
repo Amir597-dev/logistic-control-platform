@@ -85,7 +85,13 @@ test('the audit log reads in plain words and is searched by them', async ({ page
   const table = page.getByRole('main').getByRole('table', { name: 'Audit events' });
   await expect(table.getByRole('cell', { name: 'Customer created' }).first()).toBeVisible();
   await expect(table.getByText('customer.created')).toHaveCount(0);
-  await table.locator('summary').last().click();
+  // The audit log keeps earlier runs, so the row is chosen by its action, not its place.
+  await table
+    .getByRole('row')
+    .filter({ has: page.getByRole('cell', { name: 'Customer created' }) })
+    .first()
+    .locator('summary')
+    .click();
   await expect(table.getByRole('rowheader', { name: 'Company name' })).toBeVisible();
 
   await page.goto('/admin/audit?search=order%20created');

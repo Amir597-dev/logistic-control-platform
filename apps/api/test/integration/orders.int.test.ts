@@ -81,15 +81,12 @@ const uniqueContainer = () => {
   const digits = String(randomInt(1_000_000, 10_000_000));
   return `TSTU-${digits.slice(0, 6)}-${digits.slice(6)}`;
 };
-const uniqueInitials = () =>
-  Array.from({ length: 5 }, () => String.fromCharCode(65 + randomInt(26))).join('');
 
 async function createCustomer(client: ApiClient = admin): Promise<{ id: string; version: number }> {
   const response = await client
     .post('/api/v1/customers', {
       customerName: 'Almaz Bekele',
       companyName: `EthioAgri Imports ${randomUUID().slice(0, 8)}`,
-      initials: uniqueInitials(),
       registrationDate: today,
     })
     .expect(201);

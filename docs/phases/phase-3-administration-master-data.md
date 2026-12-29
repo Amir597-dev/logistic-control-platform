@@ -39,8 +39,8 @@ visible under "Archived" and can be restored.
 - The list comes first: search and filters, the list title with its record count, the table
   and the pagination. On phones the table becomes cards with a "Load more" button.
 - The client's entry form opens **above the list** from the New button, a row click or the
-  row's ⋯ menu (Edit, Archive / Restore; Disable / Enable for users). After a save the fields
-  clear for the next record; after an update the form closes and the row stays highlighted.
+  row's ⋯ menu (Edit, Archive / Restore; Disable / Enable for users). After saving a new
+  record or an update the form closes and the row is highlighted (new records since 2026-12-29).
 - The toolbar has the search box and a **Filters** button whose badge counts the filter
   values in use. Filters open in a centred panel (full screen on phones) with one collapsible row
   per filter, which shows its chosen values and its own **Clear**; a lone filter starts open, and
@@ -81,10 +81,10 @@ protection. In short:
   append-only history with effective dates, future dates allowed. An order uses the rates in
   force on its order date; the automatic charging arrives with orders in Phase 4;
 - salaries need `employees.salary`; bank account numbers are masked without `company.manage`;
-- each customer has File Number initials (2–5 letters), suggested from its company name and
-  editable; they are unique across all customers (archived included) and lock once that
-  customer's first File Number is issued (Phase 5). File Numbers count per customer:
-  `ST-000001`, `ST-000002`.
+- each customer has File Number initials (2–5 letters), generated from its company name
+  (never typed in since 2026-12-29); they are unique across all customers (archived
+  included) and lock once that customer's first File Number is issued (Phase 5). File Numbers
+  count per customer: `ST-000001`, `ST-000002`.
 
 ## Permissions added
 

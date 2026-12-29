@@ -12,7 +12,6 @@ import { SEED_FILE, type SeedData } from './tests/support/seed-data.js';
  */
 const SAMPLE = {
   companyName: 'E2E Sample Imports PLC',
-  initials: 'EZE',
   agent: 'E2E Sample Shipping Agency',
   employee: 'E2E Sample Clerk',
   expenseType: 'E2E Port Clearance',
@@ -156,7 +155,6 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     post('/customers', {
       customerName: 'Hana Bekele',
       companyName: SAMPLE.companyName,
-      initials: SAMPLE.initials,
       registrationDate: '2020-01-01',
       telephone: '+251911000000',
     }),

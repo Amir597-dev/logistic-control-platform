@@ -242,11 +242,6 @@ beforeAll(async () => {
         .post('/api/v1/customers', {
           customerName: 'Hana Bekele',
           companyName: `EthioAgri Imports ${randomUUID().slice(0, 8)}`,
-          initials: `W${randomUUID()
-            .replace(/[^a-f]/g, '')
-            .slice(0, 3)
-            .toUpperCase()
-            .padEnd(3, 'X')}`,
           registrationDate: today,
         })
         .expect(201)

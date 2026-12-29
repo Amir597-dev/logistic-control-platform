@@ -61,6 +61,9 @@ export function CompanyProfilePanel({ canManage }: { readonly canManage: boolean
     defaultValues: toFormValues(null),
   });
 
+  // Read during every render so react-hook-form tracks it.
+  const { isDirty } = form.formState;
+
   // Load the saved profile into the form whenever a new version arrives.
   const loaded = profile.data;
   const { reset } = form;
@@ -77,6 +80,7 @@ export function CompanyProfilePanel({ canManage }: { readonly canManage: boolean
       }),
     onSuccess: (saved) => {
       queryClient.setQueryData(PROFILE_KEY, saved);
+      reset(toFormValues(saved));
       showToast({ tone: 'success', text: 'Company details saved.' });
     },
     onError: (error) => {
@@ -170,16 +174,18 @@ export function CompanyProfilePanel({ canManage }: { readonly canManage: boolean
         </div>
         {canManage ? (
           <div className={styles.actions}>
-            <button
-              type="button"
-              className="button button-secondary"
-              disabled={save.isPending}
-              onClick={() => {
-                form.reset(toFormValues(loaded ?? null));
-              }}
-            >
-              Discard changes
-            </button>
+            {isDirty ? (
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={save.isPending}
+                onClick={() => {
+                  form.reset(toFormValues(loaded ?? null));
+                }}
+              >
+                Discard changes
+              </button>
+            ) : null}
             <button
               type="submit"
               className="button button-primary"

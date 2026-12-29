@@ -186,14 +186,14 @@ export function DepartmentsScreen() {
         queryClient.setQueryData([PATH, 'item', department.id], department);
         reset({ name: department.name });
         showToast({ tone: 'success', text: `Department ${department.name} updated.` });
-        inline.closeNow();
       } else {
         reset({ name: '' });
         showToast({
           tone: 'success',
-          text: `Department ${department.name} saved with code ${department.code}. You can add the next one.`,
+          text: `Department ${department.name} saved with code ${department.code}.`,
         });
       }
+      inline.closeNow();
     },
     onError: (error) => {
       onFailure(error, 'form');

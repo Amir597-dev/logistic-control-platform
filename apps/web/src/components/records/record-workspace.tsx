@@ -83,8 +83,8 @@ interface PendingArchive<TRecord> {
  * The client's record screen ("New > Customer" and similar) in the approved
  * template layout: a searchable, sortable, paginated list (cards with "Load
  * more" on phones) with the entry form above it. The form opens from the
- * section's Add button, a row click or the row's ⋯ menu, and closes after an
- * update. Archived records open read-only until restored. Every write carries
+ * section's Add button, a row click or the row's ⋯ menu, and closes after a
+ * save. Archived records open read-only until restored. Every write carries
  * the version that was read.
  */
 export function RecordWorkspace<
@@ -227,15 +227,14 @@ export function RecordWorkspace<
           text: `${capitalize(noun)} ${props.describe(record)} updated.`,
         });
         reset(props.toFormValues(record));
-        inline.closeNow();
       } else {
-        // As in the client's form: the fields clear for the next record.
         reset(props.emptyValues());
         showToast({
           tone: 'success',
-          text: `${capitalize(noun)} ${props.describe(record)} saved. You can add the next one.`,
+          text: `${capitalize(noun)} ${props.describe(record)} saved.`,
         });
       }
+      inline.closeNow();
     },
     onError: (error) => {
       onFailure(error, selected, 'form');

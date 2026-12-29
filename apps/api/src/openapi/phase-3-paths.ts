@@ -461,9 +461,9 @@ export function masterDataPaths(): Record<string, JsonSchema> {
       updateBody: UpdateCustomerRequestSchema,
       notes:
         'The company name must be unique among active customers, ignoring case and spacing. ' +
-        'The initials (2 to 5 letters) prefix the customer’s operation File Numbers, e.g. ST-000001: ' +
-        'they are unique across all customers, archived ones included, and cannot change once ' +
-        'File Numbers have been issued with them.',
+        'The initials (2 to 5 letters) prefix the customer’s operation File Numbers, e.g. ST-000001. ' +
+        'The system generates them from the company name, unique across all customers, archived ' +
+        'ones included, and again when the name changes, until the first File Number is issued.',
     }),
     ...archivablePaths('/employees', {
       tag: 'Employees',

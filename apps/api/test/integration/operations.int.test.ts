@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -83,8 +83,6 @@ const invoice = (content = pdf()): TestFile => ({
   content,
   fileName: 'invoice-000244.pdf',
 });
-const uniqueInitials = () =>
-  Array.from({ length: 5 }, () => String.fromCharCode(65 + randomInt(26))).join('');
 
 let employeeId: string;
 let portClearanceId: string;
@@ -92,17 +90,14 @@ let deliveryOrderId: string;
 let no9ApprovedId: string;
 
 async function createCustomer(): Promise<{ id: string; initials: string; version: number }> {
-  const initials = uniqueInitials();
   const response = await admin
     .post('/api/v1/customers', {
       customerName: 'Mekdes Tadesse',
       companyName: `Bole Beverages ${randomUUID().slice(0, 8)}`,
-      initials,
       registrationDate: today,
     })
     .expect(201);
-  const { id, version } = (response.body as Envelope<{ id: string; version: number }>).data;
-  return { id, initials, version };
+  return (response.body as Envelope<{ id: string; initials: string; version: number }>).data;
 }
 
 async function createOrder(customerId: string): Promise<string> {
@@ -287,10 +282,11 @@ describe('posting an operation (spec OPS 01-07, ADR 0007)', () => {
     const rename = await admin
       .patch(`/api/v1/customers/${customer.id}`, {
         version: lockedCustomer.version,
-        initials: 'ZZQQ',
+        companyName: `Renamed Company ${randomUUID().slice(0, 8)}`,
       })
-      .expect(409);
-    expect((rename.body as ErrorBody).error.fields?.initials).toMatch(/File Numbers/);
+      .expect(200);
+    // A new company name no longer changes the prefix of issued File Numbers.
+    expect((rename.body as Envelope<{ initials: string }>).data.initials).toBe(customer.initials);
 
     const audit = await container.prisma.auditEvent.findMany({
       where: { entityId: { in: [operation.id, orderId, customer.id] } },

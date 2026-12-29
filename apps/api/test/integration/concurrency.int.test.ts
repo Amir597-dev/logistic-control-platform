@@ -50,14 +50,6 @@ const dataOf = <T>(response: { body: unknown }): T => (response.body as Envelope
 const statuses = (responses: readonly { status: number }[]) =>
   responses.map((response) => response.status).sort();
 
-function initials(prefix: string): string {
-  return `${prefix}${randomUUID()
-    .replace(/[^a-f]/g, '')
-    .slice(0, 3)
-    .toUpperCase()
-    .padEnd(3, 'Q')}`;
-}
-
 async function createBulkOrder(quantity = '1000'): Promise<OrderDto> {
   return dataOf<OrderDto>(
     await admin
@@ -109,17 +101,17 @@ beforeAll(async () => {
   const adminUser = await createUser(container);
   admin = await apiAs(app, adminUser);
   second = await apiAs(app, await createUser(container));
-  customerInitials = initials('C');
-  customerId = dataOf<{ id: string }>(
+  const customer = dataOf<{ id: string; initials: string }>(
     await admin
       .post('/api/v1/customers', {
         customerName: 'Concurrent Customer',
         companyName: `Concurrent Imports ${suffix}`,
-        initials: customerInitials,
         registrationDate: '2011-01-01',
       })
       .expect(201),
-  ).id;
+  );
+  customerId = customer.id;
+  customerInitials = customer.initials;
   agentId = dataOf<{ id: string }>(
     await admin.post('/api/v1/agents', { name: `Concurrent Agent ${suffix}` }).expect(201),
   ).id;
@@ -187,7 +179,6 @@ describe('stale updates (spec 12.3: a stale update returns a conflict)', () => {
         .post('/api/v1/customers', {
           customerName: 'Stale Check',
           companyName: `Stale Check ${suffix}`,
-          initials: initials('S'),
           registrationDate: '2011-01-01',
         })
         .expect(201),
@@ -250,19 +241,19 @@ describe('duplicate submissions (spec 7.5)', () => {
     expect(stored).toBe(1);
   });
 
-  it('creates one customer when the same initials are submitted several times at once', async () => {
-    const shared = initials('D');
+  it('gives customers saved at the same time different initials', async () => {
     const responses = await Promise.all(
       Array.from({ length: PARALLEL }, (_, index) =>
         admin.post('/api/v1/customers', {
           customerName: `Duplicate ${String(index)}`,
           companyName: `Duplicate Co ${suffix} ${String(index)}`,
-          initials: shared,
           registrationDate: '2011-01-01',
         }),
       ),
     );
-    expect(statuses(responses)).toEqual([201, ...Array<number>(PARALLEL - 1).fill(409)]);
+    expect(statuses(responses)).toEqual(Array<number>(PARALLEL).fill(201));
+    const given = responses.map((response) => dataOf<{ initials: string }>(response).initials);
+    expect(new Set(given).size).toBe(PARALLEL);
   });
 
   it('posts one deposit for a repeated Idempotency-Key sent in parallel', async () => {

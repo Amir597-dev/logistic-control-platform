@@ -27,7 +27,7 @@ afterAll(async () => {
 
 const unique = (label: string) => `${label} ${randomUUID().slice(0, 8)}`;
 /** Five random letters: customer initials are unique across the whole test database. */
-const uniqueInitials = () =>
+const randomLetters = () =>
   Array.from({ length: 5 }, () => String.fromCharCode(65 + randomInt(26))).join('');
 
 interface Envelope<T> {
@@ -66,10 +66,9 @@ describe('module flag', () => {
 });
 
 describe('customers (MDM 02)', () => {
-  const customer = (companyName: string, initials = uniqueInitials()) => ({
+  const customer = (companyName: string) => ({
     customerName: 'Abebe Kebede',
     companyName,
-    initials,
     telephone: '+251 911 000000',
     registrationDate: today,
   });
@@ -124,15 +123,24 @@ describe('customers (MDM 02)', () => {
       .expect(409);
   });
 
-  it('keeps File Number initials unique across all customers, archived ones included', async () => {
-    const initials = uniqueInitials();
-    const first = (
-      (
-        await admin
-          .post('/api/v1/customers', customer(unique('Selam Trading'), initials.toLowerCase()))
-          .expect(201)
-      ).body as Envelope<CustomerDto>
+  const createCustomer = async (companyName: string) =>
+    (
+      (await admin.post('/api/v1/customers', customer(companyName)).expect(201))
+        .body as Envelope<CustomerDto>
     ).data;
+  /** Three words starting with random letters, so no other test's customer has the same initials. */
+  const randomName = () => {
+    const [a = '', b = '', c = '', d = '', e = ''] = randomLetters();
+    return {
+      name: `${a}${d}o ${b}${e}a ${c}u`,
+      initials: `${a}${b}${c}`,
+      next: `${a}${d}${b}${c}`,
+    };
+  };
+
+  it('generates File Number initials from the company name, unique across all customers, archived ones included', async () => {
+    const { name, initials, next } = randomName();
+    const first = await createCustomer(name);
     expect(first.initials).toBe(initials);
     expect(first.initialsLocked).toBe(false);
     const event = await container.prisma.auditEvent.findFirst({
@@ -140,77 +148,55 @@ describe('customers (MDM 02)', () => {
     });
     expect(event?.changes).toMatchObject({ initials: { from: null, to: initials } });
 
-    const duplicate = await admin
-      .post('/api/v1/customers', customer(unique('Sun Tech'), initials))
-      .expect(409);
-    expect((duplicate.body as ErrorBody).error.fields?.initials).toBeDefined();
-    expect((duplicate.body as ErrorBody).error.message).toContain(first.code);
-
-    // Archiving does not free the initials: old File Numbers keep them.
+    // Archiving does not free the initials: old File Numbers keep them. The
+    // next customer gets more letters of its name.
     await admin
       .post(`/api/v1/customers/${first.id}/archive`, { version: first.version })
       .expect(200);
-    await admin.post('/api/v1/customers', customer(unique('Sun Tech'), initials)).expect(409);
-
-    // Another customer cannot take them by renaming either.
-    const second = (
-      (await admin.post('/api/v1/customers', customer(unique('Other Co'))).expect(201))
-        .body as Envelope<CustomerDto>
-    ).data;
-    const renamed = await admin
-      .patch(`/api/v1/customers/${second.id}`, { version: second.version, initials })
-      .expect(409);
-    expect((renamed.body as ErrorBody).error.fields?.initials).toBeDefined();
+    const second = await createCustomer(name);
+    expect(second.initials).toBe(next);
   });
 
-  it('locks the initials once a File Number has been issued', async () => {
-    const created = (
-      (await admin.post('/api/v1/customers', customer(unique('Locked Co'))).expect(201))
-        .body as Envelope<CustomerDto>
-    ).data;
-    const changed = (
+  it('does not accept initials from the user, and needs a name that has some', async () => {
+    await admin
+      .post('/api/v1/customers', { ...customer(unique('Typed Initials')), initials: 'ABC' })
+      .expect(422);
+    const refused = await admin.post('/api/v1/customers', customer('X')).expect(422);
+    expect((refused.body as ErrorBody).error.fields?.companyName).toMatch(/two English letters/);
+  });
+
+  it('generates the initials again when the company name changes, until a File Number is issued', async () => {
+    const before = randomName();
+    const after = randomName();
+    const rename = async (current: CustomerDto, companyName: string) =>
       (
-        await admin
-          .patch(`/api/v1/customers/${created.id}`, {
-            version: created.version,
-            initials: uniqueInitials(),
-          })
-          .expect(200)
-      ).body as Envelope<CustomerDto>
-    ).data;
+        (
+          await admin
+            .patch(`/api/v1/customers/${current.id}`, { version: current.version, companyName })
+            .expect(200)
+        ).body as Envelope<CustomerDto>
+      ).data;
+
+    const created = await createCustomer(before.name);
+    const renamed = await rename(created, after.name);
+    expect(renamed.initials).toBe(after.initials);
+    // The same name with other capitals keeps them.
+    const recased = await rename(renamed, after.name.toUpperCase());
+    expect(recased.initials).toBe(after.initials);
 
     // Phase 5 sets the lock when it issues the first File Number.
     await container.prisma.customer.update({
       where: { id: created.id },
       data: { initialsLockedAt: new Date() },
     });
-    const current = (
-      (await admin.get(`/api/v1/customers/${created.id}`).expect(200)).body as Envelope<CustomerDto>
-    ).data;
-    expect(current.initialsLocked).toBe(true);
-
-    const refused = await admin
-      .patch(`/api/v1/customers/${created.id}`, {
-        version: current.version,
-        initials: uniqueInitials(),
-      })
-      .expect(409);
-    expect((refused.body as ErrorBody).error.fields?.initials).toBeDefined();
-
-    // Other fields stay editable, also when the form sends the unchanged initials.
-    await admin
-      .patch(`/api/v1/customers/${created.id}`, {
-        version: current.version,
-        initials: changed.initials,
-        remarks: 'Still editable',
-      })
-      .expect(200);
+    const locked = await rename(recased, before.name);
+    expect(locked).toMatchObject({ initials: after.initials, initialsLocked: true });
 
     // The database enforces the lock for any writer.
     await expect(
       container.prisma.customer.update({
         where: { id: created.id },
-        data: { initials: uniqueInitials() },
+        data: { initials: randomLetters() },
       }),
     ).rejects.toThrow();
     await expect(

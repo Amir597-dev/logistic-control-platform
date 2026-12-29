@@ -221,14 +221,14 @@ export function BankAccountsPanel({ canManage }: { readonly canManage: boolean }
       if (selected) {
         reset(toFormValues(account));
         showToast({ tone: 'success', text: `Bank account ${describe(account)} updated.` });
-        inline.closeNow();
       } else {
         reset(EMPTY);
         showToast({
           tone: 'success',
-          text: `Bank account ${describe(account)} saved. You can add the next one.`,
+          text: `Bank account ${describe(account)} saved.`,
         });
       }
+      inline.closeNow();
     },
     onError: (error) => {
       onFailure(error, 'form');
