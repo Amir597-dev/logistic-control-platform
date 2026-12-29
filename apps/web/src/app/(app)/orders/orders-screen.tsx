@@ -18,7 +18,8 @@ import { useId, useMemo } from 'react';
 import { z } from 'zod';
 
 import {
-  ChevronDownIcon,
+  BuildingIcon,
+  CalendarIcon,
   ChevronRightIcon,
   CloseIcon,
   ContainerIcon,
@@ -27,15 +28,19 @@ import {
   InfoIcon,
   LockIcon,
   PlusIcon,
-  SortIcon,
+  TruckIcon,
 } from '../../../components/icons';
 import { addDays, parseDayRange } from '../../../components/records/filters/date-range';
 import { DateRangeButton } from '../../../components/records/filters/date-range-button';
 import type { FilterField } from '../../../components/records/filters/filter-model';
 import { useFilters } from '../../../components/records/filters/use-filters';
-import { ListToolbar } from '../../../components/records/list-toolbar';
+import { countText, ListToolbar } from '../../../components/records/list-toolbar';
 import { Notice } from '../../../components/records/notice';
+import { PageHeader } from '../../../components/records/page-header';
+import { MobileList } from '../../../components/records/mobile-list';
 import { Pagination } from '../../../components/records/pagination';
+import recordStyles from '../../../components/records/records.module.css';
+import { SortMenu, type SortOption } from '../../../components/records/sort-menu';
 import { useParamWriter } from '../../../components/records/url-state';
 import { useDetailReveal } from '../../../components/records/use-detail-reveal';
 import { useIsMobile } from '../../../components/records/use-is-mobile';
@@ -65,7 +70,7 @@ const SORT_OPTIONS = [
   { value: 'orderNumber:asc', field: 'Order No.', direction: 'A–Z' },
   { value: 'orderNumber:desc', field: 'Order No.', direction: 'Z–A' },
   { value: 'createdAt:desc', field: 'Created', direction: 'newest' },
-] as const;
+] as const satisfies readonly SortOption[];
 const SORT_FIELDS = ['orderDate', 'orderNumber', 'createdAt'] as const;
 
 /** Reads the status tab from the URL; anything else means all orders. */
@@ -80,7 +85,7 @@ export function OrdersScreen() {
   const write = useParamWriter();
   const mobile = useIsMobile();
   const canManage = useHasPermission('orders.manage');
-  const ids = { heading: useId(), sort: useId() };
+  const ids = { heading: useId() };
 
   const list = useListState({ sort: 'orderDate', order: 'desc', sortFields: SORT_FIELDS });
   const status = parseStatus(params.get('status'));
@@ -137,7 +142,7 @@ export function OrdersScreen() {
     },
     page: list.state.page,
     pageSize: list.state.pageSize,
-    loadMore: false,
+    loadMore: mobile,
   });
 
   const openDetail = (order: OrderSummary) => {
@@ -150,24 +155,26 @@ export function OrdersScreen() {
       write({ selected: order.id });
     }
   };
-  const sortOption =
-    SORT_OPTIONS.find((option) => option.value === `${list.state.sort}:${list.state.order}`) ??
-    SORT_OPTIONS[0];
+
+  const emptyText =
+    list.state.search || status || filters.count > 0 || range
+      ? 'No order matches these filters.'
+      : 'No orders yet.';
 
   return (
     <div className="page-container">
-      <header className={styles.listHeader}>
-        <div className={styles.listTitleBlock}>
-          <h1>Orders</h1>
-          <p className={styles.subtitle}>Manage shipment orders</p>
-        </div>
-        {canManage ? (
-          <Link href="/orders/new" className={`button button-primary ${styles.newOrder}`}>
-            <PlusIcon size={22} />
-            New order
-          </Link>
-        ) : null}
-      </header>
+      <PageHeader
+        title="Orders"
+        subtitle="Manage shipment orders"
+        actions={
+          canManage ? (
+            <Link href="/orders/new" className="button button-primary">
+              <PlusIcon size={22} />
+              New order
+            </Link>
+          ) : null
+        }
+      />
 
       <nav className={styles.statusTabs} aria-label="Order status">
         {[null, ...ORDER_STATUSES].map((value) => {
@@ -190,12 +197,13 @@ export function OrdersScreen() {
 
       <div className={styles.toolbarRow}>
         <ListToolbar
+          count={countText(orders.total, 'order')}
           search={list.state.search}
           onSearch={list.setSearch}
           searchLabel="Search B/L, customer, agent or container"
           filters={filters}
           trailing={
-            <div className={styles.toolbarTrailing}>
+            <div className={recordStyles.toolbarTrailing}>
               <DateRangeButton
                 value={range}
                 subject="Order"
@@ -204,47 +212,16 @@ export function OrdersScreen() {
                   write({ from: next?.from ?? null, to: next?.to ?? null, page: null });
                 }}
               />
-              <div className={styles.sortBox}>
-                <span className={styles.sortFace} aria-hidden="true">
-                  <SortIcon size={20} />
-                  <span className={styles.notMobile}>
-                    Sort: <strong>{sortOption.field}</strong> ({sortOption.direction})
-                  </span>
-                  <span className={styles.mobileOnly}>Sort</span>
-                  <ChevronDownIcon size={18} />
-                </span>
-                <label htmlFor={ids.sort} className="visually-hidden">
-                  Sort orders
-                </label>
-                <select
-                  id={ids.sort}
-                  className={styles.sortSelect}
-                  value={sortOption.value}
-                  onChange={(event) => {
-                    const [sort = 'orderDate', order = 'desc'] = event.target.value.split(':');
-                    const isDefault = sort === 'orderDate' && order === 'desc';
-                    write({
-                      sort: isDefault ? null : sort,
-                      order: isDefault ? null : order,
-                      page: null,
-                    });
-                  }}
-                >
-                  {SORT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.field} ({option.direction})
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <SortMenu
+                label="Sort orders"
+                options={SORT_OPTIONS}
+                sort={list.state.sort}
+                order={list.state.order}
+                onSort={list.setSort}
+              />
             </div>
           }
         />
-        <p className={styles.orderCount} aria-live="polite">
-          {orders.total === null
-            ? ''
-            : `${String(orders.total)} ${orders.total === 1 ? 'order' : 'orders'}`}
-        </p>
       </div>
 
       <Notice
@@ -261,147 +238,167 @@ export function OrdersScreen() {
       <div
         className={`${styles.listLayout}${selectedId ? ` ${styles.listLayoutWithPreview}` : ''}`}
       >
-        <section className={`panel ${styles.tableCard}`} aria-labelledby={ids.heading}>
-          <h2 id={ids.heading} className="visually-hidden">
-            {status ? `${ORDER_STATUS_LABELS[status]} orders` : 'All orders'}
-          </h2>
-          <ScrollArea className={styles.tableScroll}>
-            <table className={`data-table ${styles.ordersTable}`} aria-busy={orders.fetching}>
-              <thead>
-                <tr>
-                  <th scope="col">
-                    <span className={styles.notMobile}>Order No. / B/L No.</span>
-                    <span className={styles.mobileOnly}>
-                      B/L No.
-                      <br />
-                      Customer
-                    </span>
-                  </th>
-                  <th scope="col" className={styles.notMobile}>
-                    Customer
-                  </th>
-                  <th scope="col" className={styles.desktopOnly}>
-                    Agent
-                  </th>
-                  <th scope="col">Shipment</th>
-                  <th scope="col" className={`${styles.desktopOnly} ${styles.numericCell}`}>
-                    Planned
-                  </th>
-                  <th scope="col" className={`${styles.desktopOnly} ${styles.numericCell}`}>
-                    Shipped
-                  </th>
-                  <th scope="col" className={`${styles.desktopOnly} ${styles.numericCell}`}>
-                    Remaining
-                  </th>
-                  <th scope="col" className={styles.mobileOnly}>
-                    Progress
-                  </th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Order Date</th>
-                  <th scope="col">
-                    <span className="visually-hidden">Open</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.items.length === 0 ? (
-                  <tr>
-                    <td colSpan={11} className={styles.emptyCell}>
-                      {orders.fetching
-                        ? 'Loading…'
-                        : list.state.search || status || filters.count > 0 || range
-                          ? 'No order matches these filters.'
-                          : 'No orders yet.'}
-                    </td>
-                  </tr>
-                ) : (
-                  orders.items.map((order) => {
-                    const selected = order.id === selectedId;
-                    return (
-                      <tr
-                        key={order.id}
-                        className={`${styles.clickableRow}${selected ? ' is-selected' : ''}`}
-                        onClick={(event) => {
-                          if ((event.target as Element).closest('a, button')) return;
-                          select(order);
-                        }}
+        {mobile ? (
+          <MobileList
+            caption={status ? `${ORDER_STATUS_LABELS[status]} orders` : 'All orders'}
+            records={orders}
+            noun="orders"
+            idPrefix={ids.heading}
+            emptyText={emptyText}
+            onSelect={select}
+            title={(order) => order.orderNumber}
+            card={(order) => ({
+              leading: <FileIcon size={26} />,
+              badge: <OrderStatusBadge status={order.status} />,
+              lines: [
+                {
+                  label: 'Customer',
+                  icon: <BuildingIcon size={18} />,
+                  value: order.customer.companyName,
+                },
+                {
+                  label: 'Shipment',
+                  icon: <ContainerIcon size={18} />,
+                  value: shipmentText(order),
+                },
+                {
+                  label: 'Progress',
+                  icon: <TruckIcon size={18} />,
+                  value: (
+                    <>
+                      {progressSummary(order.progress)}
+                      <span
+                        className={`${styles.miniBar}${progressPercent(order.progress) === 100 ? ` ${styles.miniBarDone}` : ''}`}
+                        aria-hidden="true"
                       >
-                        <td>
-                          <button
-                            type="button"
-                            className={styles.orderNumberButton}
-                            aria-current={selected ? 'true' : undefined}
-                            onClick={() => {
-                              select(order);
-                            }}
-                          >
-                            {order.orderNumber}
-                          </button>
-                          <span className={`${styles.mobileOnly} ${styles.secondaryLine}`}>
-                            {order.customer.companyName}
-                          </span>
-                        </td>
-                        <td className={styles.notMobile}>{order.customer.companyName}</td>
-                        <td className={styles.desktopOnly}>{order.agent.name}</td>
-                        <td>
-                          {shipmentText(order)}
-                          {order.bulk ? (
-                            <span className={`${styles.tabletOnly} ${styles.secondaryLine}`}>
-                              {progressAmount(order.progress, order.progress.planned)}
-                            </span>
-                          ) : null}
-                        </td>
-                        <td className={`${styles.desktopOnly} ${styles.numericCell}`}>
-                          {progressAmount(order.progress, order.progress.planned)}
-                        </td>
-                        <td className={`${styles.desktopOnly} ${styles.numericCell}`}>
-                          {progressAmount(order.progress, order.progress.shipped)}
-                        </td>
-                        <td className={`${styles.desktopOnly} ${styles.numericCell}`}>
-                          {progressAmount(order.progress, order.progress.remaining)}
-                        </td>
-                        <td className={styles.mobileOnly}>
-                          {progressSummary(order.progress)}
-                          <span
-                            className={`${styles.miniBar}${progressPercent(order.progress) === 100 ? ` ${styles.miniBarDone}` : ''}`}
-                            aria-hidden="true"
-                          >
-                            <span
-                              style={{ width: `${String(progressPercent(order.progress))}%` }}
-                            />
-                          </span>
-                        </td>
-                        <td>
-                          <OrderStatusBadge status={order.status} />
-                        </td>
-                        <td className={styles.dateCell}>{formatDate(order.orderDate)}</td>
-                        <td className={styles.chevronCell}>
-                          <Link
-                            href={`/orders/${order.id}`}
-                            className={styles.chevronLink}
-                            aria-label={`Open order ${order.orderNumber}`}
-                          >
-                            <ChevronRightIcon size={20} />
-                          </Link>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </ScrollArea>
-          {orders.total !== null && orders.total > 0 ? (
-            <Pagination
-              page={orders.page}
-              pageSize={orders.pageSize}
-              total={orders.total}
-              noun="orders"
-              onPage={list.setPage}
-              onPageSize={list.setPageSize}
-            />
-          ) : null}
-        </section>
+                        <span style={{ width: `${String(progressPercent(order.progress))}%` }} />
+                      </span>
+                    </>
+                  ),
+                },
+                {
+                  label: 'Order date',
+                  icon: <CalendarIcon size={18} />,
+                  value: formatDate(order.orderDate),
+                },
+              ],
+            })}
+          />
+        ) : (
+          <section className={`panel ${styles.tableCard}`} aria-labelledby={ids.heading}>
+            <h2 id={ids.heading} className="visually-hidden">
+              {status ? `${ORDER_STATUS_LABELS[status]} orders` : 'All orders'}
+            </h2>
+            <ScrollArea className={styles.tableScroll}>
+              <table className={`data-table ${styles.ordersTable}`} aria-busy={orders.fetching}>
+                <thead>
+                  <tr>
+                    <th scope="col">Order No. / B/L No.</th>
+                    <th scope="col">Customer</th>
+                    <th scope="col" className={styles.desktopOnly}>
+                      Agent
+                    </th>
+                    <th scope="col">Shipment</th>
+                    <th scope="col" className={`${styles.desktopOnly} ${styles.numericCell}`}>
+                      Planned
+                    </th>
+                    <th scope="col" className={`${styles.desktopOnly} ${styles.numericCell}`}>
+                      Shipped
+                    </th>
+                    <th scope="col" className={`${styles.desktopOnly} ${styles.numericCell}`}>
+                      Remaining
+                    </th>
+
+                    <th scope="col">Status</th>
+                    <th scope="col">Order Date</th>
+                    <th scope="col">
+                      <span className="visually-hidden">Open</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {orders.items.length === 0 ? (
+                    <tr>
+                      <td colSpan={10} className={styles.emptyCell}>
+                        {orders.fetching ? 'Loading…' : emptyText}
+                      </td>
+                    </tr>
+                  ) : (
+                    orders.items.map((order) => {
+                      const selected = order.id === selectedId;
+                      return (
+                        <tr
+                          key={order.id}
+                          className={`${styles.clickableRow}${selected ? ' is-selected' : ''}`}
+                          onClick={(event) => {
+                            if ((event.target as Element).closest('a, button')) return;
+                            select(order);
+                          }}
+                        >
+                          <td>
+                            <button
+                              type="button"
+                              className={styles.orderNumberButton}
+                              aria-current={selected ? 'true' : undefined}
+                              onClick={() => {
+                                select(order);
+                              }}
+                            >
+                              {order.orderNumber}
+                            </button>
+                          </td>
+                          <td>{order.customer.companyName}</td>
+                          <td className={styles.desktopOnly}>{order.agent.name}</td>
+                          <td>
+                            {shipmentText(order)}
+                            {order.bulk ? (
+                              <span className={`${styles.tabletOnly} ${styles.secondaryLine}`}>
+                                {progressAmount(order.progress, order.progress.planned)}
+                              </span>
+                            ) : null}
+                          </td>
+                          <td className={`${styles.desktopOnly} ${styles.numericCell}`}>
+                            {progressAmount(order.progress, order.progress.planned)}
+                          </td>
+                          <td className={`${styles.desktopOnly} ${styles.numericCell}`}>
+                            {progressAmount(order.progress, order.progress.shipped)}
+                          </td>
+                          <td className={`${styles.desktopOnly} ${styles.numericCell}`}>
+                            {progressAmount(order.progress, order.progress.remaining)}
+                          </td>
+
+                          <td>
+                            <OrderStatusBadge status={order.status} />
+                          </td>
+                          <td className={styles.dateCell}>{formatDate(order.orderDate)}</td>
+                          <td className={styles.chevronCell}>
+                            <Link
+                              href={`/orders/${order.id}`}
+                              className={styles.chevronLink}
+                              aria-label={`Open order ${order.orderNumber}`}
+                            >
+                              <ChevronRightIcon size={20} />
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </ScrollArea>
+            {orders.total !== null && orders.total > 0 ? (
+              <Pagination
+                page={orders.page}
+                pageSize={orders.pageSize}
+                total={orders.total}
+                noun="orders"
+                onPage={list.setPage}
+                onPageSize={list.setPageSize}
+              />
+            ) : null}
+          </section>
+        )}
 
         {selectedId && !mobile ? (
           <div ref={detail.ref}>

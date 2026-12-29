@@ -331,8 +331,8 @@ export function WaybillDocument({
                 <tr key={line.containerId ?? line.containerNumber}>
                   <td>{line.containerNumber}</td>
                   <td>{line.sealNumber}</td>
-                  <td>{line.size ? CONTAINER_SIZE_LABELS[line.size] : ''}</td>
-                  <td>{line.weightKg ? formatKg(line.weightKg) : ''}</td>
+                  <td>{line.size ? CONTAINER_SIZE_LABELS[line.size] : '—'}</td>
+                  <td>{line.weightKg ? formatKg(line.weightKg) : '—'}</td>
                 </tr>
               ))}
             </tbody>

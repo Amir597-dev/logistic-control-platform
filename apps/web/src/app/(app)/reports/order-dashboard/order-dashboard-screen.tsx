@@ -13,18 +13,23 @@ import { useSearchParams } from 'next/navigation';
 import { useId } from 'react';
 
 import {
+  BuildingIcon,
+  CalendarIcon,
   CheckCircleIcon,
   ClockIcon,
   ContainerIcon,
   ExternalLinkIcon,
+  FileIcon,
   LayersIcon,
   TruckIcon,
 } from '../../../../components/icons';
 import { DateRangeButton } from '../../../../components/records/filters/date-range-button';
 import { Notice } from '../../../../components/records/notice';
+import { RecordCards } from '../../../../components/records/data-table';
 import { Pagination } from '../../../../components/records/pagination';
 import { useParamWriter } from '../../../../components/records/url-state';
 import { useDetailReveal } from '../../../../components/records/use-detail-reveal';
+import { useIsMobile } from '../../../../components/records/use-is-mobile';
 import { useListState } from '../../../../components/records/use-list-state';
 import { OrderStatusBadge } from '../../../../components/status-badge';
 import { describeApiError } from '../../../../lib/api/form-errors';
@@ -79,6 +84,7 @@ export function OrderDashboardScreen() {
     params.get('view') === 'completed' ? 'COMPLETED' : 'INCOMPLETE';
   const selectedId = params.get('selected');
   const detail = useDetailReveal(selectedId);
+  const mobile = useIsMobile();
 
   const filters = compact({
     ...period.api,
@@ -106,11 +112,16 @@ export function OrderDashboardScreen() {
   };
   const selected = rows.find((row) => row.id === selectedId) ?? null;
 
+  const emptyText =
+    classification === 'COMPLETED'
+      ? 'No completed order matches these filters.'
+      : 'No incomplete order matches these filters.';
+
   return (
     <div className="page-container">
       <ReportsHeader
         title="Order dashboard"
-        subtitle="Incomplete and completed classifications from the live order state machine."
+        subtitle="Incomplete and completed classifications from the live order state machine"
         actions={<OutputButtons output={output} request={request} />}
       />
       <OutputStatus output={output} />
@@ -274,91 +285,130 @@ export function OrderDashboardScreen() {
       </div>
 
       <div className={styles.split}>
-        <section className={`panel ${orderStyles.tableCard}`} aria-label="Orders">
-          <ScrollArea className={styles.tableScroll}>
-            <table className="data-table" aria-busy={report.isFetching}>
-              <thead>
-                <tr>
-                  <th scope="col">Order/B-L</th>
-                  <th scope="col">Customer</th>
-                  <th scope="col" className={styles.notMobile}>
-                    Shipment
-                  </th>
-                  <th scope="col" className={styles.numeric}>
-                    Planned
-                  </th>
-                  <th scope="col" className={styles.numeric}>
-                    Waybilled
-                  </th>
-                  <th scope="col" className={styles.numeric}>
-                    Remaining
-                  </th>
-                  <th scope="col">Status</th>
-                  <th scope="col" className={styles.notMobile}>
-                    Order date
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.length === 0 ? (
+        {mobile ? (
+          <section aria-label="Orders">
+            <RecordCards
+              caption="Orders"
+              rows={rows}
+              loading={report.isFetching}
+              idPrefix={ids.search}
+              emptyText={emptyText}
+              selectedId={selectedId}
+              onSelect={(row) => {
+                select(row.id);
+              }}
+              title={(row) => row.orderNumber}
+              card={(row) => ({
+                leading: <FileIcon size={26} />,
+                badge: <OrderStatusBadge status={row.status} />,
+                lines: [
+                  { label: 'Customer', icon: <BuildingIcon size={18} />, value: row.customer.name },
+                  {
+                    label: 'Shipment',
+                    icon: <ContainerIcon size={18} />,
+                    value: shipmentText(row.progress),
+                  },
+                  {
+                    label: 'Progress',
+                    icon: <TruckIcon size={18} />,
+                    value: `Waybilled ${quantityText(row.progress.waybilled)} of ${quantityText(row.progress.planned)} · ${quantityText(row.progress.remaining)} left`,
+                  },
+                  {
+                    label: 'Order date',
+                    icon: <CalendarIcon size={18} />,
+                    value: formatDate(row.orderDate),
+                  },
+                ],
+              })}
+            />
+            {data && data.rows.total > 0 ? (
+              <Pagination
+                page={data.rows.page}
+                pageSize={data.rows.pageSize}
+                total={data.rows.total}
+                noun="orders"
+                onPage={list.setPage}
+                onPageSize={list.setPageSize}
+              />
+            ) : null}
+          </section>
+        ) : (
+          <section className={`panel ${orderStyles.tableCard}`} aria-label="Orders">
+            <ScrollArea className={styles.tableScroll}>
+              <table className="data-table" aria-busy={report.isFetching}>
+                <thead>
                   <tr>
-                    <td colSpan={8} className={orderStyles.emptyCell}>
-                      {report.isFetching
-                        ? 'Loading…'
-                        : classification === 'COMPLETED'
-                          ? 'No completed order matches these filters.'
-                          : 'No incomplete order matches these filters.'}
-                    </td>
+                    <th scope="col">Order/B-L</th>
+                    <th scope="col">Customer</th>
+                    <th scope="col">Shipment</th>
+                    <th scope="col" className={styles.numeric}>
+                      Planned
+                    </th>
+                    <th scope="col" className={styles.numeric}>
+                      Waybilled
+                    </th>
+                    <th scope="col" className={styles.numeric}>
+                      Remaining
+                    </th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Order date</th>
                   </tr>
-                ) : (
-                  rows.map((row) => (
-                    <tr
-                      key={row.id}
-                      className={`${orderStyles.clickableRow}${row.id === selectedId ? ' is-selected' : ''}`}
-                      onClick={() => {
-                        select(row.id);
-                      }}
-                    >
-                      <td>
-                        <button
-                          type="button"
-                          className={styles.numberButton}
-                          aria-current={row.id === selectedId ? 'true' : undefined}
-                          onClick={() => {
-                            select(row.id);
-                          }}
-                        >
-                          {row.orderNumber}
-                        </button>
-                      </td>
-                      <td>{row.customer.name}</td>
-                      <td className={styles.notMobile}>{shipmentText(row.progress)}</td>
-                      <td className={styles.numeric}>{quantityText(row.progress.planned)}</td>
-                      <td className={styles.numeric}>{quantityText(row.progress.waybilled)}</td>
-                      <td className={styles.numeric}>{quantityText(row.progress.remaining)}</td>
-                      <td>
-                        <OrderStatusBadge status={row.status} />
-                      </td>
-                      <td className={`${styles.notMobile} ${orderStyles.dateCell}`}>
-                        {formatDate(row.orderDate)}
+                </thead>
+                <tbody>
+                  {rows.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className={orderStyles.emptyCell}>
+                        {report.isFetching ? 'Loading…' : emptyText}
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </ScrollArea>
-          {data && data.rows.total > 0 ? (
-            <Pagination
-              page={data.rows.page}
-              pageSize={data.rows.pageSize}
-              total={data.rows.total}
-              noun="orders"
-              onPage={list.setPage}
-              onPageSize={list.setPageSize}
-            />
-          ) : null}
-        </section>
+                  ) : (
+                    rows.map((row) => (
+                      <tr
+                        key={row.id}
+                        className={`${orderStyles.clickableRow}${row.id === selectedId ? ' is-selected' : ''}`}
+                        onClick={() => {
+                          select(row.id);
+                        }}
+                      >
+                        <td>
+                          <button
+                            type="button"
+                            className={styles.numberButton}
+                            aria-current={row.id === selectedId ? 'true' : undefined}
+                            onClick={() => {
+                              select(row.id);
+                            }}
+                          >
+                            {row.orderNumber}
+                          </button>
+                        </td>
+                        <td>{row.customer.name}</td>
+                        <td>{shipmentText(row.progress)}</td>
+                        <td className={styles.numeric}>{quantityText(row.progress.planned)}</td>
+                        <td className={styles.numeric}>{quantityText(row.progress.waybilled)}</td>
+                        <td className={styles.numeric}>{quantityText(row.progress.remaining)}</td>
+                        <td>
+                          <OrderStatusBadge status={row.status} />
+                        </td>
+                        <td className={orderStyles.dateCell}>{formatDate(row.orderDate)}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </ScrollArea>
+            {data && data.rows.total > 0 ? (
+              <Pagination
+                page={data.rows.page}
+                pageSize={data.rows.pageSize}
+                total={data.rows.total}
+                noun="orders"
+                onPage={list.setPage}
+                onPageSize={list.setPageSize}
+              />
+            ) : null}
+          </section>
+        )}
 
         <div ref={detail.ref}>
           <SelectedOrder

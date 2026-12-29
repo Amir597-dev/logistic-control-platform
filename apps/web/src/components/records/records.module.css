@@ -1,26 +1,5 @@
 /* Record management screens: section tabs, entry form, list toolbar, table, pagination. */
 
-.sectionHeader {
-  margin-bottom: var(--space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
-.sectionTitleRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.sectionSubtitle {
-  margin-top: var(--space-1);
-  color: var(--gray-600);
-  font-size: 17px;
-}
-
 .addButton {
   display: inline-flex;
   align-items: center;
@@ -185,11 +164,25 @@
   height: 18px;
 }
 
+/* As on the order and waybill forms: Cancel, then the main button on the right.
+   Other actions on the record (Archive, Restore) stay apart on the left. */
 .actions {
   margin-top: var(--space-5);
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-3);
+}
+
+.actionsStart {
+  margin-right: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.actionsStart:empty {
+  display: none;
 }
 
 .buttonDanger {
@@ -242,35 +235,10 @@
 }
 
 /* List */
-.listPanel {
-  padding: var(--space-4) var(--space-5) var(--space-5);
-}
-
 .listSection {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-}
-
-.listHeading {
-  margin-top: var(--space-2);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.listTitle {
-  margin: 0;
-  color: var(--navy-950);
-  font-size: 24px;
-  font-weight: 700;
-}
-
-.listCount {
-  color: var(--gray-600);
-  font-size: 15px;
 }
 
 /* The table sits in a bordered card, as in the template. */
@@ -283,11 +251,40 @@
   border-radius: 0;
 }
 
+.toolbarLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+/* Level with the first row of controls (44px). */
+.toolbarCount {
+  margin-left: auto;
+  line-height: 44px;
+  color: var(--gray-700);
+  white-space: nowrap;
+}
+
 .toolbar {
+  min-width: 0;
+  flex: 1 1 520px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
+}
+
+/* Filters and Add button in the header of a panel (bank accounts). */
+.panelTools {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.panelTools .toolbar {
+  flex: none;
 }
 
 .toolbarArea {
@@ -325,6 +322,50 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.toolbarTrailing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.sortBox {
+  position: relative;
+}
+
+.sortFace {
+  min-height: 44px;
+  padding: 8px 14px;
+  color: var(--navy-800);
+  background: var(--white);
+  border: 1px solid var(--gray-300);
+  border-radius: var(--radius-md);
+  font-size: 15px;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sortBox:focus-within .sortFace {
+  border-color: var(--primary-500);
+  box-shadow: var(--focus-ring);
+}
+
+/* The native select sits over the visible face: keyboard and screen readers use it. */
+.sortSelect {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  font: inherit;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* On phones the button says only "Sort". */
+.sortShort {
+  display: none;
 }
 
 /* Applied filters */
@@ -842,13 +883,22 @@
 }
 
 .cardLine dt {
+  /* A line without an icon still lines up with the others. */
+  min-width: 18px;
+  flex: none;
   color: var(--gray-600);
   display: inline-flex;
+}
+
+/* Keeps an amount and its currency on one line. */
+.nowrap {
+  white-space: nowrap;
 }
 
 .cardLine dd {
   margin: 0;
   min-width: 0;
+  flex: 1;
   overflow-wrap: anywhere;
 }
 
@@ -885,6 +935,7 @@
 }
 
 .pagination {
+  padding: var(--space-3) 14px;
   color: var(--gray-600);
   font-size: 15px;
   display: flex;
@@ -1056,11 +1107,43 @@
     justify-content: center;
   }
 
-  .sectionSubtitle {
-    font-size: 15px;
+  /* Date range and Sort share one row under the search on phones. */
+  .toolbarTrailing {
+    width: 100%;
+    flex-wrap: nowrap;
   }
 
-  .listTitle {
-    font-size: 22px;
+  .toolbarTrailing > div {
+    width: auto;
+    flex: 1 1 0;
+  }
+
+  .toolbarTrailing > div > button:global(.button),
+  .toolbarTrailing .sortFace {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .sortCurrent {
+    display: none;
+  }
+
+  .sortShort {
+    display: inline;
+  }
+
+  .toolbarCount {
+    width: 100%;
+    line-height: 1.5;
+    margin-left: 0;
+  }
+
+  /* Phones: the main button first, full width, the others under it. */
+  .actions {
+    flex-direction: column-reverse;
+  }
+
+  .actionsStart {
+    margin-right: 0;
   }
 }

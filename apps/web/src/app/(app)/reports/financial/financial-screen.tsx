@@ -65,14 +65,14 @@ export function FinancialReportsScreen() {
 
   return (
     <div className="page-container">
-      <ReportsHeader />
+      <ReportsHeader title="Financial reports" />
       <section
         className={`panel ${styles.section} ${styles.spaced}`}
         aria-labelledby="financial-heading"
       >
         <h2 id="financial-heading" className={styles.sectionTitle}>
           <FileIcon size={28} />
-          Financial reports
+          Available reports
         </h2>
         <p className={`${styles.muted} ${styles.lead}`}>
           Every report reads the posted ledger and operations; printed and exported PDFs carry the

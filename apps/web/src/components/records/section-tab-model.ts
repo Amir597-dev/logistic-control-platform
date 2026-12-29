@@ -3,11 +3,13 @@ import type { ModuleId, PermissionCode } from '@lcs/contracts';
 export interface SectionTab {
   readonly label: string;
   readonly href: string;
+  /** Beside the page's title, in sections framed by `SectionFrame`. */
+  readonly subtitle?: string;
   /** Shown when the user holds any of these permissions. */
   readonly anyOf: readonly PermissionCode[];
   /** Shown only while this module is switched on (its API paths answer 404 otherwise). */
   readonly module?: ModuleId;
-  /** The page's primary action in the section header, e.g. "Add customer". */
+  /** The page's primary action in the section header, e.g. "New customer". */
   readonly add?: { readonly label: string; readonly permission: PermissionCode };
 }
 
@@ -134,39 +136,50 @@ export const MASTER_DATA_TABS: readonly SectionTab[] = [
   {
     label: 'Customers',
     href: '/master-data/customers',
+    subtitle: 'Manage customers and their File Number initials',
     anyOf: ['customers.view'],
     module: 'master-data',
-    add: { label: 'Add customer', permission: 'customers.manage' },
+    add: { label: 'New customer', permission: 'customers.manage' },
   },
   {
     label: 'Employees',
     href: '/master-data/employees',
+    subtitle: 'Manage employees, their departments and salaries',
     anyOf: ['employees.view'],
     module: 'master-data',
-    add: { label: 'Add employee', permission: 'employees.manage' },
+    add: { label: 'New employee', permission: 'employees.manage' },
   },
   {
     label: 'Agents',
     href: '/master-data/agents',
+    subtitle: 'Manage the shipping agents used on orders',
     anyOf: ['agents.view'],
     module: 'master-data',
-    add: { label: 'Add agent', permission: 'agents.manage' },
+    add: { label: 'New agent', permission: 'agents.manage' },
   },
   {
     label: 'Expense types',
     href: '/master-data/expense-types',
+    subtitle: 'Manage the expense types used on operations and expenses',
     anyOf: ['expense-types.view'],
     module: 'master-data',
-    add: { label: 'Add expense type', permission: 'expense-types.manage' },
+    add: { label: 'New expense type', permission: 'expense-types.manage' },
   },
 ];
 
 /** Administration (client "Setup" menu and "New > User / Department"). */
 export const ADMIN_TABS: readonly SectionTab[] = [
-  { label: 'Company', href: '/admin/company', anyOf: ['company.view'], module: 'master-data' },
+  {
+    label: 'Company',
+    href: '/admin/company',
+    subtitle: 'Company details and bank accounts',
+    anyOf: ['company.view'],
+    module: 'master-data',
+  },
   {
     label: 'Exchange rates',
     href: '/admin/exchange-rates',
+    subtitle: 'Record the rates amounts are converted to USD with',
     anyOf: ['exchange-rates.view'],
     module: 'master-data',
     add: { label: 'Record rate', permission: 'exchange-rates.manage' },
@@ -174,6 +187,7 @@ export const ADMIN_TABS: readonly SectionTab[] = [
   {
     label: 'Charge rates',
     href: '/admin/charge-rates',
+    subtitle: 'Record the rates of the automatic order charges',
     anyOf: ['charge-rates.view'],
     module: 'master-data',
     add: { label: 'Record rate', permission: 'charge-rates.manage' },
@@ -181,19 +195,27 @@ export const ADMIN_TABS: readonly SectionTab[] = [
   {
     label: 'Users',
     href: '/admin/users',
+    subtitle: 'Manage user accounts and access',
     anyOf: ['users.view'],
-    add: { label: 'Add user', permission: 'users.manage' },
+    add: { label: 'New user', permission: 'users.manage' },
   },
   {
     label: 'Departments',
     href: '/admin/departments',
+    subtitle: 'Manage the departments of users and employees',
     anyOf: ['departments.view'],
-    add: { label: 'Add department', permission: 'departments.manage' },
+    add: { label: 'New department', permission: 'departments.manage' },
   },
   {
     label: 'User roles',
     href: '/admin/user-roles',
+    subtitle: 'Choose what each department may see and do',
     anyOf: ['department-permissions.manage', 'departments.view'],
   },
-  { label: 'Audit log', href: '/admin/audit', anyOf: ['audit.view'] },
+  {
+    label: 'Audit log',
+    href: '/admin/audit',
+    subtitle: 'Who did what and when',
+    anyOf: ['audit.view'],
+  },
 ];

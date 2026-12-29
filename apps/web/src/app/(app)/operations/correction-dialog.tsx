@@ -34,14 +34,13 @@ import { OrderStatusBadge } from '../../../components/status-badge';
 import { apiRequest, queryString } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { describeApiError } from '../../../lib/api/form-errors';
-import { formatDate, toInputDecimal } from '../../../lib/format';
+import { formatDate, rateText, toInputDecimal } from '../../../lib/format';
 import orderStyles from '../orders/orders.module.css';
 import {
   formatDjf,
   formatFileSize,
   formatUsdCents,
   OPERATIONS_PATH,
-  rateText,
   signedAmount,
 } from './operation-display';
 import {
@@ -331,7 +330,7 @@ export function CorrectionDialog({
                 />
               ) : null}
               <VersionRow label="Amount" value={formatDjf(operation.amountDjf)} />
-              <VersionRow label="Saved rate" value={rateText(operation.unitsPerUsd)} />
+              <VersionRow label="Saved rate" value={rateText('DJF', operation.unitsPerUsd)} />
               <VersionRow label="Converted USD" value={formatUsdCents(operation.amountUsd)} />
               <VersionRow label="Remarks" value={operation.remarks ?? '—'} />
             </dl>
@@ -404,7 +403,7 @@ export function CorrectionDialog({
                   ) : null}
                 </dd>
               </div>
-              <VersionRow label="Saved rate" value={rateText(operation.unitsPerUsd)} />
+              <VersionRow label="Saved rate" value={rateText('DJF', operation.unitsPerUsd)} />
               <VersionRow
                 label="Converted USD"
                 value={preview.data && amountValid ? formatUsdCents(preview.data.amountUsd) : '—'}

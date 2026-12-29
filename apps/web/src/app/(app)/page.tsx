@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 
 import { ArrowRightIcon } from '../../components/icons';
+import { PageHeader } from '../../components/records/page-header';
 import { canOpenTab } from '../../components/records/section-tab-model';
 import { NAVIGATION_ITEMS } from '../../components/shell/navigation-items';
 import { getServerSession } from '../../lib/api/server';
@@ -31,12 +32,10 @@ export default async function DashboardPage() {
     : [];
   return (
     <div className="page-container">
-      <header className={styles.pageHeader}>
-        <div className={styles.titleBlock}>
-          <h1>Welcome{session ? `, ${session.user.displayName}` : ''}</h1>
-          <p className={styles.subtitle}>Sora General Logistics Control System</p>
-        </div>
-      </header>
+      <PageHeader
+        title={`Welcome${session ? `, ${session.user.displayName}` : ''}`}
+        subtitle="Sora General Logistics Control System"
+      />
       <section
         className={`panel ${styles.section} ${styles.spaced}`}
         aria-labelledby="sections-heading"

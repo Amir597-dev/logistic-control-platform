@@ -907,10 +907,6 @@
   gap: var(--space-3) var(--space-5);
 }
 
-.detailTitle h1 {
-  font-size: 34px;
-}
-
 .detailMeta {
   padding-left: var(--space-5);
   border-left: 1px solid var(--gray-300);
@@ -1767,34 +1763,6 @@
 }
 
 @media (max-width: 767px) {
-  .waybillsTable th,
-  .waybillsTable td {
-    padding: 10px 4px;
-    font-size: 13px;
-  }
-
-  .waybillsTable .numberButton {
-    font-size: 13px;
-  }
-
-  .waybillsTable .pdfState svg {
-    display: none;
-  }
-
-  .waybillsTable td:first-child,
-  .waybillsTable th:first-child {
-    padding-left: 10px;
-  }
-
-  .waybillsTable .stack {
-    overflow-wrap: break-word;
-  }
-
-  .waybillsTable :global(.status) {
-    padding: 2px 5px;
-    font-size: 12px;
-  }
-
   .pdfState {
     white-space: normal;
   }

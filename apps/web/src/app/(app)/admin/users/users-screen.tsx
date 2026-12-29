@@ -27,8 +27,7 @@ import { ClockIcon, CloseIcon, LayersIcon, UserIcon } from '../../../../componen
 import { ConfirmDialog } from '../../../../components/records/confirm-dialog';
 import { type Column, DataTable } from '../../../../components/records/data-table';
 import { TextField } from '../../../../components/records/fields';
-import { ListHeading } from '../../../../components/records/list-heading';
-import { ListToolbar } from '../../../../components/records/list-toolbar';
+import { countText, ListToolbar } from '../../../../components/records/list-toolbar';
 import { Notice } from '../../../../components/records/notice';
 import {
   clearErrorToasts,
@@ -42,6 +41,7 @@ import type { RowAction } from '../../../../components/records/row-actions-menu'
 import { useSectionAddHandler } from '../../../../components/records/section-frame';
 import type { FilterField } from '../../../../components/records/filters/filter-model';
 import { useFilters } from '../../../../components/records/filters/use-filters';
+import { columnSortOptions, SortMenu } from '../../../../components/records/sort-menu';
 import { useInlineForm } from '../../../../components/records/use-inline-form';
 import { useIsMobile } from '../../../../components/records/use-is-mobile';
 import { useListState } from '../../../../components/records/use-list-state';
@@ -126,6 +126,7 @@ const COLUMNS: readonly Column<UserAccount>[] = [
     key: 'lastLoginAt',
     header: 'Last sign-in',
     sortField: 'lastLoginAt',
+    sortAs: 'newest',
     render: (row) =>
       row.lastLoginAt ? (
         formatDateTime(row.lastLoginAt)
@@ -134,6 +135,8 @@ const COLUMNS: readonly Column<UserAccount>[] = [
       ),
   },
 ];
+
+const SORT_OPTIONS = columnSortOptions(COLUMNS);
 
 /**
  * Client "New > User": accounts are created for existing employees and take
@@ -380,13 +383,27 @@ export function UsersScreen() {
       ) : null}
 
       <section className={styles.listSection} aria-labelledby={listTitleId}>
+        <h2 id={listTitleId} className="visually-hidden">
+          Users
+        </h2>
         <ListToolbar
+          count={countText(users.total, 'user')}
           search={list.state.search}
           onSearch={list.setSearch}
           searchLabel="Search by username or name"
           filters={filters}
+          trailing={
+            <div className={styles.toolbarTrailing}>
+              <SortMenu
+                label="Sort users"
+                options={SORT_OPTIONS}
+                sort={list.state.sort}
+                order={list.state.order}
+                onSort={list.setSort}
+              />
+            </div>
+          }
         />
-        <ListHeading id={listTitleId} title="Users" total={users.total} />
         {users.error ? (
           <Notice
             message={{
@@ -428,8 +445,18 @@ export function UsersScreen() {
               ],
             })}
           />
+          {!mobile && users.total ? (
+            <Pagination
+              page={users.page}
+              pageSize={users.pageSize}
+              total={users.total}
+              noun="users"
+              onPage={list.setPage}
+              onPageSize={list.setPageSize}
+            />
+          ) : null}
         </div>
-        {users.total === null ? null : mobile ? (
+        {mobile && users.total !== null ? (
           <LoadMore
             shown={users.items.length}
             total={users.total}
@@ -438,16 +465,7 @@ export function UsersScreen() {
             loading={users.loadingMore}
             onLoadMore={users.fetchMore}
           />
-        ) : (
-          <Pagination
-            page={users.page}
-            pageSize={users.pageSize}
-            total={users.total}
-            noun="users"
-            onPage={list.setPage}
-            onPageSize={list.setPageSize}
-          />
-        )}
+        ) : null}
       </section>
 
       <ConfirmDialog
@@ -567,14 +585,6 @@ function NewUserPanel({ onChanged, onFailure, onCancel, dirtyRef }: PanelCallbac
         </div>
         <div className={styles.actions}>
           <button
-            type="submit"
-            className="button button-primary"
-            disabled={create.isPending}
-            aria-busy={create.isPending}
-          >
-            {create.isPending ? 'Saving…' : 'Save'}
-          </button>
-          <button
             type="button"
             className={`button ${styles.buttonQuiet}`}
             disabled={create.isPending}
@@ -586,11 +596,19 @@ function NewUserPanel({ onChanged, onFailure, onCancel, dirtyRef }: PanelCallbac
           </button>
           <button
             type="button"
-            className={`button ${styles.buttonQuiet}`}
+            className="button button-secondary"
             disabled={create.isPending}
             onClick={onCancel}
           >
             Cancel
+          </button>
+          <button
+            type="submit"
+            className="button button-primary"
+            disabled={create.isPending}
+            aria-busy={create.isPending}
+          >
+            {create.isPending ? 'Saving…' : 'Save'}
           </button>
         </div>
       </form>
@@ -785,6 +803,53 @@ function EditUserPanel({
           />
         </div>
         <div className={styles.actions}>
+          <div className={styles.actionsStart}>
+            {!self && user.status === 'ACTIVE' ? (
+              <button
+                type="button"
+                className={`button ${styles.buttonDanger}`}
+                disabled={busy}
+                onClick={() => {
+                  setPending('disable');
+                }}
+              >
+                Disable
+              </button>
+            ) : null}
+            {user.status === 'DISABLED' ? (
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={busy}
+                aria-busy={setStatus.isPending}
+                onClick={() => {
+                  setStatus.mutate('ACTIVE');
+                }}
+              >
+                Enable
+              </button>
+            ) : null}
+            {!self ? (
+              <button
+                type="button"
+                className={`button ${styles.buttonQuiet}`}
+                disabled={busy}
+                onClick={() => {
+                  setPending('sign-out');
+                }}
+              >
+                Sign out everywhere
+              </button>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={busy}
+            onClick={onCancel}
+          >
+            Cancel
+          </button>
           <button
             type="submit"
             className="button button-primary"
@@ -793,51 +858,6 @@ function EditUserPanel({
           >
             {update.isPending ? 'Saving…' : 'Update'}
           </button>
-          <button
-            type="button"
-            className={`button ${styles.buttonQuiet}`}
-            disabled={busy}
-            onClick={onCancel}
-          >
-            Cancel
-          </button>
-          {!self && user.status === 'ACTIVE' ? (
-            <button
-              type="button"
-              className={`button ${styles.buttonDanger}`}
-              disabled={busy}
-              onClick={() => {
-                setPending('disable');
-              }}
-            >
-              Disable
-            </button>
-          ) : null}
-          {user.status === 'DISABLED' ? (
-            <button
-              type="button"
-              className="button button-secondary"
-              disabled={busy}
-              aria-busy={setStatus.isPending}
-              onClick={() => {
-                setStatus.mutate('ACTIVE');
-              }}
-            >
-              Enable
-            </button>
-          ) : null}
-          {!self ? (
-            <button
-              type="button"
-              className={`button ${styles.buttonQuiet}`}
-              disabled={busy}
-              onClick={() => {
-                setPending('sign-out');
-              }}
-            >
-              Sign out everywhere
-            </button>
-          ) : null}
         </div>
         {self ? (
           <p className={styles.hint}>

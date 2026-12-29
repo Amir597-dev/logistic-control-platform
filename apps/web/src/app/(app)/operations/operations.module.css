@@ -1029,22 +1029,6 @@
     align-items: flex-start;
   }
 
-  .operationsTable th,
-  .operationsTable td {
-    padding: 10px 6px;
-    font-size: 13px;
-  }
-
-  .operationsTable th,
-  .operationsTable td,
-  .operationsTable .docSummary {
-    white-space: normal;
-  }
-
-  .operationsTable .fileNumberButton {
-    font-size: 13px;
-  }
-
   .orderBar {
     padding: var(--space-3) var(--space-4);
     background: var(--primary-50);

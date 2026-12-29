@@ -171,22 +171,22 @@ export function CompanyProfilePanel({ canManage }: { readonly canManage: boolean
         {canManage ? (
           <div className={styles.actions}>
             <button
-              type="submit"
-              className="button button-primary"
-              disabled={disabled}
-              aria-busy={save.isPending}
-            >
-              {save.isPending ? 'Saving…' : loaded ? 'Update' : 'Save'}
-            </button>
-            <button
               type="button"
-              className={`button ${styles.buttonQuiet}`}
+              className="button button-secondary"
               disabled={save.isPending}
               onClick={() => {
                 form.reset(toFormValues(loaded ?? null));
               }}
             >
               Discard changes
+            </button>
+            <button
+              type="submit"
+              className="button button-primary"
+              disabled={disabled}
+              aria-busy={save.isPending}
+            >
+              {save.isPending ? 'Saving…' : loaded ? 'Update' : 'Save'}
             </button>
           </div>
         ) : null}

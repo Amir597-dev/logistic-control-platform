@@ -28,11 +28,6 @@ export function formatUsdCents(value: string): string {
   return `USD ${formatDecimal(value, 2)}`;
 }
 
-/** "177.00 DJF per USD". */
-export function rateText(unitsPerUsd: string): string {
-  return `${formatDecimal(unitsPerUsd, 2)} DJF per USD`;
-}
-
 /** "+DJF 1,770" / "−USD 10.00": the change a correction makes. */
 export function signedAmount(value: string, currency: 'DJF' | 'USD'): string {
   const negative = value.startsWith('-');

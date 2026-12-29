@@ -39,7 +39,7 @@ export function rangeText(page: number, pageSize: number, total: number, noun: s
   if (total === 0) return `No ${noun}`;
   const first = (page - 1) * pageSize + 1;
   const last = Math.min(total, page * pageSize);
-  return `Showing ${first}–${last} of ${total} ${noun}`;
+  return `Showing ${first}–${last} of ${total.toLocaleString('en-US')} ${noun}`;
 }
 
 interface PaginationProps {
@@ -152,7 +152,9 @@ export function LoadMore({
   return (
     <div className={styles.loadMore}>
       <span aria-live="polite">
-        {total === 0 ? `No ${noun}` : `Showing ${String(shown)} of ${String(total)} ${noun}`}
+        {total === 0
+          ? `No ${noun}`
+          : `Showing ${shown.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} ${noun}`}
       </span>
       {hasMore ? (
         <button

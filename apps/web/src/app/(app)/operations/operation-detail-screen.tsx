@@ -21,7 +21,7 @@ import { showToast } from '../../../components/toast/toast-store';
 import { Notice } from '../../../components/records/notice';
 import { OrderStatusBadge } from '../../../components/status-badge';
 import { describeApiError } from '../../../lib/api/form-errors';
-import { formatDate, formatDateTime } from '../../../lib/format';
+import { formatDate, formatDateTime, rateText } from '../../../lib/format';
 import { useHasPermission, useSession } from '../../../lib/session/session-provider';
 import orderStyles from '../orders/orders.module.css';
 import { CorrectionDialog } from './correction-dialog';
@@ -31,7 +31,6 @@ import {
   formatFileSize,
   formatUsdCents,
   operationStateLabel,
-  rateText,
 } from './operation-display';
 import {
   DocumentsTable,
@@ -357,7 +356,7 @@ export function OperationSummaryList({ operation }: { readonly operation: Operat
       <SummaryRow label="Amount" value={formatDjf(operation.amountDjf)} />
       <SummaryRow
         label="Saved rate"
-        value={`${rateText(operation.unitsPerUsd)} (from ${formatDate(operation.rateEffectiveDate)})`}
+        value={`${rateText('DJF', operation.unitsPerUsd)} (from ${formatDate(operation.rateEffectiveDate)})`}
       />
       <SummaryRow label="Converted USD" value={formatUsdCents(operation.amountUsd)} />
       <SummaryRow label="Paid by" value={operation.paidBy.fullName} />

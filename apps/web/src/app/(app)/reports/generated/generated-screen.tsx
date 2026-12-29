@@ -29,9 +29,11 @@ import {
 import { clearErrorToasts, showToast } from '../../../../components/toast/toast-store';
 import { DateRangeButton } from '../../../../components/records/filters/date-range-button';
 import { Notice } from '../../../../components/records/notice';
+import { MobileList } from '../../../../components/records/mobile-list';
 import { Pagination } from '../../../../components/records/pagination';
 import { useParamWriter } from '../../../../components/records/url-state';
 import { useDetailReveal } from '../../../../components/records/use-detail-reveal';
+import { useIsMobile } from '../../../../components/records/use-is-mobile';
 import { useListState } from '../../../../components/records/use-list-state';
 import { useRecordList } from '../../../../components/records/use-record-list';
 import { apiRequest, queryString } from '../../../../lib/api/client';
@@ -86,6 +88,7 @@ export function GeneratedReportsScreen() {
   const createdBy = creatorParam === 'all' ? 'all' : 'me';
   const selectedId = params.get('selected');
   const detail = useDetailReveal(selectedId);
+  const mobile = useIsMobile();
   const select = (id: string) => {
     detail.reveal(id);
     write({ selected: id });
@@ -105,7 +108,7 @@ export function GeneratedReportsScreen() {
     params: filters,
     page: list.state.page,
     pageSize: list.state.pageSize,
-    loadMore: false,
+    loadMore: mobile,
   });
   const anyRunning = exports.items.some(
     (item) => item.status === 'QUEUED' || item.status === 'RUNNING',
@@ -160,7 +163,7 @@ export function GeneratedReportsScreen() {
     <div className="page-container">
       <ReportsHeader
         title="Generated reports"
-        subtitle="Track long-running PDF exports and download authorized results."
+        subtitle="Track long-running PDF exports and download authorized results"
         actions={<NewExportMenu />}
       />
 
@@ -247,102 +250,151 @@ export function GeneratedReportsScreen() {
       </div>
 
       <div className={styles.split}>
-        <section className={`panel ${orderStyles.tableCard}`} aria-label="Report exports">
-          <ScrollArea className={styles.tableScroll}>
-            <table className="data-table" aria-busy={exports.fetching}>
-              <thead>
-                <tr>
-                  <th scope="col">Job / Report</th>
-                  <th scope="col" className={styles.notMobile}>
-                    Filters
-                  </th>
-                  <th scope="col" className={styles.desktopOnly}>
-                    Created by
-                  </th>
-                  <th scope="col" className={styles.notMobile}>
-                    Requested
-                  </th>
-                  <th scope="col">Status / Progress</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {exports.items.length === 0 ? (
+        {mobile ? (
+          <MobileList
+            caption="Report exports"
+            records={exports}
+            noun="exports"
+            idPrefix={ids.search}
+            emptyText="No exports match these filters."
+            selectedId={selectedId}
+            onSelect={(item) => {
+              select(item.id);
+            }}
+            title={(item) => item.number}
+            card={(item) => ({
+              leading: <FileIcon size={26} />,
+              badge: (
+                <span className={`status ${EXPORT_STATUS_CLASS[item.status]}`}>
+                  {exportStatusLabel(item.status, item.progress)}
+                </span>
+              ),
+              lines: [
+                { label: 'Report', value: REPORT_TYPE_LABELS[item.reportType] },
+                { label: 'Filters', value: item.filterSummary },
+                {
+                  label: 'Requested',
+                  icon: <ClockIcon size={18} />,
+                  value: formatDateTime(item.requestedAt),
+                },
+                {
+                  label: 'Action',
+                  value: (
+                    <>
+                      {item.status === 'RUNNING' || item.status === 'QUEUED' ? (
+                        <div className={styles.inlineProgress}>
+                          <ProgressBar value={item.progress} label={`${item.number} progress`} />
+                        </div>
+                      ) : null}
+                      <RowAction
+                        item={item}
+                        mine={item.requestedBy.id === session.user.id}
+                        onDownload={() => {
+                          download.mutate(item);
+                        }}
+                        onRetry={() => {
+                          retry.mutate(item);
+                        }}
+                      />
+                    </>
+                  ),
+                },
+              ],
+            })}
+          />
+        ) : (
+          <section className={`panel ${orderStyles.tableCard}`} aria-label="Report exports">
+            <ScrollArea className={styles.tableScroll}>
+              <table className="data-table" aria-busy={exports.fetching}>
+                <thead>
                   <tr>
-                    <td colSpan={6} className={orderStyles.emptyCell}>
-                      {exports.fetching ? 'Loading…' : 'No exports match these filters.'}
-                    </td>
+                    <th scope="col">Job / Report</th>
+                    <th scope="col">Filters</th>
+                    <th scope="col" className={styles.desktopOnly}>
+                      Created by
+                    </th>
+                    <th scope="col">Requested</th>
+                    <th scope="col">Status / Progress</th>
+                    <th scope="col">Action</th>
                   </tr>
-                ) : (
-                  exports.items.map((item) => (
-                    <tr
-                      key={item.id}
-                      className={`${orderStyles.clickableRow}${item.id === selectedId ? ' is-selected' : ''}`}
-                      onClick={(event) => {
-                        if ((event.target as Element).closest('a, button')) return;
-                        select(item.id);
-                      }}
-                    >
-                      <td>
-                        <button
-                          type="button"
-                          className={styles.numberButton}
-                          aria-current={item.id === selectedId ? 'true' : undefined}
-                          onClick={() => {
-                            select(item.id);
-                          }}
-                        >
-                          {item.number}
-                        </button>
-                        <br />
-                        <span>{REPORT_TYPE_LABELS[item.reportType]}</span>
-                      </td>
-                      <td className={`${styles.notMobile} ${styles.muted}`}>
-                        {item.filterSummary}
-                      </td>
-                      <td className={styles.desktopOnly}>{item.requestedBy.displayName}</td>
-                      <td className={`${styles.notMobile} ${orderStyles.dateCell}`}>
-                        {formatDateTime(item.requestedAt)}
-                      </td>
-                      <td>
-                        <span className={`status ${EXPORT_STATUS_CLASS[item.status]}`}>
-                          {exportStatusLabel(item.status, item.progress)}
-                        </span>
-                        {item.status === 'RUNNING' || item.status === 'QUEUED' ? (
-                          <div className={styles.inlineProgress}>
-                            <ProgressBar value={item.progress} label={`${item.number} progress`} />
-                          </div>
-                        ) : null}
-                      </td>
-                      <td>
-                        <RowAction
-                          item={item}
-                          mine={item.requestedBy.id === session.user.id}
-                          onDownload={() => {
-                            download.mutate(item);
-                          }}
-                          onRetry={() => {
-                            retry.mutate(item);
-                          }}
-                        />
+                </thead>
+                <tbody>
+                  {exports.items.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className={orderStyles.emptyCell}>
+                        {exports.fetching ? 'Loading…' : 'No exports match these filters.'}
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </ScrollArea>
-          {exports.total !== null && exports.total > 0 ? (
-            <Pagination
-              page={exports.page}
-              pageSize={exports.pageSize}
-              total={exports.total}
-              noun="exports"
-              onPage={list.setPage}
-              onPageSize={list.setPageSize}
-            />
-          ) : null}
-        </section>
+                  ) : (
+                    exports.items.map((item) => (
+                      <tr
+                        key={item.id}
+                        className={`${orderStyles.clickableRow}${item.id === selectedId ? ' is-selected' : ''}`}
+                        onClick={(event) => {
+                          if ((event.target as Element).closest('a, button')) return;
+                          select(item.id);
+                        }}
+                      >
+                        <td>
+                          <button
+                            type="button"
+                            className={styles.numberButton}
+                            aria-current={item.id === selectedId ? 'true' : undefined}
+                            onClick={() => {
+                              select(item.id);
+                            }}
+                          >
+                            {item.number}
+                          </button>
+                          <br />
+                          <span>{REPORT_TYPE_LABELS[item.reportType]}</span>
+                        </td>
+                        <td className={styles.muted}>{item.filterSummary}</td>
+                        <td className={styles.desktopOnly}>{item.requestedBy.displayName}</td>
+                        <td className={orderStyles.dateCell}>{formatDateTime(item.requestedAt)}</td>
+                        <td>
+                          <span className={`status ${EXPORT_STATUS_CLASS[item.status]}`}>
+                            {exportStatusLabel(item.status, item.progress)}
+                          </span>
+                          {item.status === 'RUNNING' || item.status === 'QUEUED' ? (
+                            <div className={styles.inlineProgress}>
+                              <ProgressBar
+                                value={item.progress}
+                                label={`${item.number} progress`}
+                              />
+                            </div>
+                          ) : null}
+                        </td>
+                        <td>
+                          <RowAction
+                            item={item}
+                            mine={item.requestedBy.id === session.user.id}
+                            onDownload={() => {
+                              download.mutate(item);
+                            }}
+                            onRetry={() => {
+                              retry.mutate(item);
+                            }}
+                          />
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </ScrollArea>
+            {exports.total !== null && exports.total > 0 ? (
+              <Pagination
+                page={exports.page}
+                pageSize={exports.pageSize}
+                total={exports.total}
+                noun="exports"
+                onPage={list.setPage}
+                onPageSize={list.setPageSize}
+              />
+            ) : null}
+          </section>
+        )}
 
         <div ref={detail.ref}>
           {selectedId ? (

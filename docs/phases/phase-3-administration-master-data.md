@@ -34,11 +34,11 @@ visible under "Archived" and can be restored.
 
 ### Screen layout (approved list template, 2026-12-04)
 
-- The section header shows the title, a subtitle and the page's action ("Add customer",
-  "Add user", "Record rate"…), with the section tabs below.
+- The section header shows the title, a subtitle and the page's action ("New customer",
+  "New user", "Record rate"…), with the section tabs below.
 - The list comes first: search and filters, the list title with its record count, the table
   and the pagination. On phones the table becomes cards with a "Load more" button.
-- The client's entry form opens **above the list** from the Add button, a row click or the
+- The client's entry form opens **above the list** from the New button, a row click or the
   row's ⋯ menu (Edit, Archive / Restore; Disable / Enable for users). After a save the fields
   clear for the next record; after an update the form closes and the row stays highlighted.
 - The toolbar has the search box and a **Filters** button whose badge counts the filter
@@ -60,7 +60,7 @@ visible under "Archived" and can be restored.
   unsaved changes, and the browser asks before a reload or tab close. Moving to another section
   tab does not ask; changes not saved there are lost.
 - Opening the form scrolls to it and moves keyboard focus to its title; closing returns focus
-  to the row (or the Add button). The record name in each row is a button, so rows open from
+  to the row (or the New button). The record name in each row is a button, so rows open from
   the keyboard as well.
 - No Email or Active-orders columns and no Import button (decided 2026-12-04); active orders
   may return with Phase 4.

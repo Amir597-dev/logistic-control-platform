@@ -19,9 +19,9 @@ type FormIn = z.input<typeof CreateAgentRequestSchema>;
 type FormOut = z.output<typeof CreateAgentRequestSchema>;
 
 const COLUMNS: readonly Column<Agent>[] = [
-  { key: 'code', header: 'Code', sortField: 'code', render: (row) => row.code },
+  { key: 'code', header: 'Code', sortField: 'code', sortAs: 'newest', render: (row) => row.code },
   { key: 'name', header: 'Name', sortField: 'name', primary: true, render: (row) => row.name },
-  { key: 'address', header: 'Address', render: (row) => row.address ?? '' },
+  { key: 'address', header: 'Address', render: (row) => row.address },
   {
     key: 'status',
     header: 'Status',

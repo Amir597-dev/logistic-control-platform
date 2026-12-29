@@ -34,7 +34,7 @@ const FIELDS = [
 ] as const;
 
 const COLUMNS: readonly Column<Customer>[] = [
-  { key: 'code', header: 'Code', sortField: 'code', render: (row) => row.code },
+  { key: 'code', header: 'Code', sortField: 'code', sortAs: 'newest', render: (row) => row.code },
   {
     key: 'companyName',
     header: 'Company',
@@ -49,12 +49,13 @@ const COLUMNS: readonly Column<Customer>[] = [
     render: (row) => row.customerName,
   },
   { key: 'initials', header: 'Initials', render: (row) => row.initials },
-  { key: 'telephone', header: 'Telephone', render: (row) => row.telephone ?? '' },
-  { key: 'tin', header: 'TIN', render: (row) => row.tin ?? '' },
+  { key: 'telephone', header: 'Telephone', render: (row) => row.telephone },
+  { key: 'tin', header: 'TIN', render: (row) => row.tin },
   {
     key: 'registrationDate',
     header: 'Registered',
     sortField: 'registrationDate',
+    sortAs: 'newest',
     render: (row) => formatDate(row.registrationDate),
   },
   {

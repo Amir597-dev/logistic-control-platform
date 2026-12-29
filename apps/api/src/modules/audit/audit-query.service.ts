@@ -1,4 +1,10 @@
-import type { AuditEvent, AuditEventListQuery, Page } from '@lcs/contracts';
+import {
+  AUDIT_ACTION_LABELS,
+  AUDIT_RECORD_TYPE_LABELS,
+  type AuditEvent,
+  type AuditEventListQuery,
+  type Page,
+} from '@lcs/contracts';
 
 import { businessDayStart } from '../../lib/dates.js';
 import { containsText } from '../../lib/persistence.js';
@@ -11,7 +17,7 @@ import type { Prisma, PrismaClient } from '../../lib/prisma.js';
  * `from` is inclusive and `to` exclusive, both whole days in the business
  * time zone, so `from=2026-12-01&to=2026-12-02` is exactly 1 December in Addis Ababa.
  * `search` finds its text (literally, ignoring case) in the username, action,
- * record type or record id.
+ * record type or record id, or in the names shown for the action and record type.
  */
 export class AuditQueryService {
   constructor(private readonly prisma: PrismaClient) {}
@@ -38,6 +44,9 @@ export class AuditQueryService {
               { action: containsText(query.search) },
               { entityType: containsText(query.search) },
               { entityId: containsText(query.search) },
+              // The log shows names, so "Order created" finds `order.created`.
+              { action: { in: codesNamed(AUDIT_ACTION_LABELS, query.search) } },
+              { entityType: { in: codesNamed(AUDIT_RECORD_TYPE_LABELS, query.search) } },
             ],
           }
         : {}),
@@ -89,4 +98,12 @@ export class AuditQueryService {
       ORDER BY u."username_normalized"`;
     return rows.map((row) => row.username);
   }
+}
+
+/** The codes whose name contains the text, ignoring case. */
+function codesNamed(labels: Readonly<Record<string, string>>, text: string): string[] {
+  const needle = text.toLowerCase();
+  return Object.entries(labels)
+    .filter(([, label]) => label.toLowerCase().includes(needle))
+    .map(([code]) => code);
 }

@@ -74,7 +74,7 @@ export function OperationsDashboard({ switcher }: { readonly switcher: ReactNode
     <div className="page-container">
       <DashboardHeader
         title="Operations Dashboard"
-        subtitle="Move active orders from intake through fulfilled waybills."
+        subtitle="Move active orders from intake through fulfilled waybills"
         generatedAt={data?.generatedAt}
         refreshing={query.isFetching}
         onRefresh={() => {
@@ -84,7 +84,7 @@ export function OperationsDashboard({ switcher }: { readonly switcher: ReactNode
           canPostOperations ? (
             <Link href="/operations/new" className="button button-primary">
               <PlusIcon size={22} />
-              Create operation
+              New operation
             </Link>
           ) : null
         }

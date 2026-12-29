@@ -14,26 +14,30 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useId, useMemo } from 'react';
 
 import {
-  ChevronDownIcon,
+  CalendarIcon,
   ChevronRightIcon,
   ClockIcon,
   CloseIcon,
   ContainerIcon,
+  DownloadIcon,
   ExternalLinkIcon,
   FileIcon,
   LayersIcon,
   PlusIcon,
-  SortIcon,
   TruckIcon,
-  DownloadIcon,
+  UserIcon,
 } from '../../../components/icons';
 import { addDays, parseDayRange } from '../../../components/records/filters/date-range';
 import { DateRangeButton } from '../../../components/records/filters/date-range-button';
 import type { FilterField } from '../../../components/records/filters/filter-model';
 import { useFilters } from '../../../components/records/filters/use-filters';
-import { ListToolbar } from '../../../components/records/list-toolbar';
+import { countText, ListToolbar } from '../../../components/records/list-toolbar';
 import { Notice } from '../../../components/records/notice';
+import { PageHeader } from '../../../components/records/page-header';
+import { MobileList } from '../../../components/records/mobile-list';
 import { Pagination } from '../../../components/records/pagination';
+import recordStyles from '../../../components/records/records.module.css';
+import { SortMenu, type SortOption } from '../../../components/records/sort-menu';
 import { useParamWriter } from '../../../components/records/url-state';
 import { useDetailReveal } from '../../../components/records/use-detail-reveal';
 import { useIsMobile } from '../../../components/records/use-is-mobile';
@@ -67,7 +71,7 @@ const SORT_OPTIONS = [
   { value: 'waybillNumber:desc', field: 'Waybill No.', direction: 'newest' },
   { value: 'waybillNumber:asc', field: 'Waybill No.', direction: 'oldest' },
   { value: 'createdAt:desc', field: 'Committed', direction: 'newest' },
-] as const;
+] as const satisfies readonly SortOption[];
 const SORT_FIELDS = ['waybillDate', 'waybillNumber', 'createdAt'] as const;
 
 /**
@@ -81,7 +85,7 @@ export function WaybillsScreen() {
   const write = useParamWriter();
   const mobile = useIsMobile();
   const canManage = useHasPermission('waybills.manage');
-  const ids = { heading: useId(), sort: useId() };
+  const ids = { heading: useId() };
 
   const list = useListState({ sort: 'waybillDate', order: 'desc', sortFields: SORT_FIELDS });
   const selectedId = params.get('selected');
@@ -128,7 +132,7 @@ export function WaybillsScreen() {
     },
     page: list.state.page,
     pageSize: list.state.pageSize,
-    loadMore: false,
+    loadMore: mobile,
   });
 
   const select = (waybill: WaybillSummary) => {
@@ -138,29 +142,29 @@ export function WaybillsScreen() {
       write({ selected: waybill.id });
     }
   };
-  const sortOption =
-    SORT_OPTIONS.find((option) => option.value === `${list.state.sort}:${list.state.order}`) ??
-    SORT_OPTIONS[0];
+
+  const emptyText =
+    list.state.search || filters.count > 0 || range
+      ? 'No waybill matches these filters.'
+      : 'No waybills yet.';
 
   return (
     <div className="page-container">
-      <header className={orderStyles.listHeader}>
-        <div className={orderStyles.listTitleBlock}>
-          <h1>Waybills</h1>
-          <p className={orderStyles.subtitle}>
-            Allocate remaining cargo and manage issued waybills
-          </p>
-        </div>
-        {canManage ? (
-          <Link
-            href={orderId ? `/waybills/new?orderId=${orderId}` : '/waybills/new'}
-            className={`button button-primary ${orderStyles.newOrder}`}
-          >
-            <PlusIcon size={22} />
-            New waybill
-          </Link>
-        ) : null}
-      </header>
+      <PageHeader
+        title="Waybills"
+        subtitle="Allocate remaining cargo and manage issued waybills"
+        actions={
+          canManage ? (
+            <Link
+              href={orderId ? `/waybills/new?orderId=${orderId}` : '/waybills/new'}
+              className="button button-primary"
+            >
+              <PlusIcon size={22} />
+              New waybill
+            </Link>
+          ) : null
+        }
+      />
 
       {orderId ? (
         <p className={styles.orderFilter}>
@@ -180,12 +184,13 @@ export function WaybillsScreen() {
 
       <div className={orderStyles.toolbarRow}>
         <ListToolbar
+          count={countText(waybills.total, 'waybill')}
           search={list.state.search}
           onSearch={list.setSearch}
           searchLabel="Search waybill, B/L, driver or vehicle"
           filters={filters}
           trailing={
-            <div className={orderStyles.toolbarTrailing}>
+            <div className={recordStyles.toolbarTrailing}>
               <DateRangeButton
                 value={range}
                 subject="Waybill"
@@ -194,48 +199,16 @@ export function WaybillsScreen() {
                   write({ from: next?.from ?? null, to: next?.to ?? null, page: null });
                 }}
               />
-              <div className={orderStyles.sortBox}>
-                <span className={orderStyles.sortFace} aria-hidden="true">
-                  <SortIcon size={20} />
-                  <span className={orderStyles.notMobile}>
-                    Sort: <strong>{sortOption.field}</strong> ({sortOption.direction})
-                  </span>
-                  <span className={orderStyles.mobileOnly}>Sort</span>
-                  <ChevronDownIcon size={18} />
-                </span>
-                <label htmlFor={ids.sort} className="visually-hidden">
-                  Sort waybills
-                </label>
-                <select
-                  id={ids.sort}
-                  className={orderStyles.sortSelect}
-                  value={sortOption.value}
-                  onChange={(event) => {
-                    const [sort = 'waybillDate', direction = 'desc'] =
-                      event.target.value.split(':');
-                    const isDefault = sort === 'waybillDate' && direction === 'desc';
-                    write({
-                      sort: isDefault ? null : sort,
-                      order: isDefault ? null : direction,
-                      page: null,
-                    });
-                  }}
-                >
-                  {SORT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.field} ({option.direction})
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <SortMenu
+                label="Sort waybills"
+                options={SORT_OPTIONS}
+                sort={list.state.sort}
+                order={list.state.order}
+                onSort={list.setSort}
+              />
             </div>
           }
         />
-        <p className={orderStyles.orderCount} aria-live="polite">
-          {waybills.total === null
-            ? ''
-            : `${String(waybills.total)} ${waybills.total === 1 ? 'waybill' : 'waybills'}`}
-        </p>
       </div>
 
       <Notice
@@ -249,145 +222,177 @@ export function WaybillsScreen() {
         }
       />
 
-      <section className={`panel ${orderStyles.tableCard}`} aria-labelledby={ids.heading}>
-        <h2 id={ids.heading} className="visually-hidden">
-          Waybills
-        </h2>
-        <ScrollArea className={styles.tableScroll}>
-          <table className={`data-table ${styles.waybillsTable}`} aria-busy={waybills.fetching}>
-            <thead>
-              <tr>
-                <th scope="col">
-                  <span className={orderStyles.notMobile}>Waybill No.</span>
-                  <span className={orderStyles.mobileOnly}>Waybill</span>
-                </th>
-                <th scope="col">
-                  <span className={styles.wideOnly}>Order / Customer</span>
-                  <span className={styles.narrowOnly}>Order</span>
-                </th>
-                <th scope="col" className={styles.wideOnly}>
-                  Allocation
-                </th>
-                <th scope="col" className={orderStyles.desktopOnly}>
-                  Driver / Vehicle
-                </th>
-                <th scope="col">
-                  <span className={styles.wideOnly}>Waybill Date</span>
-                  <span className={styles.narrowOnly}>
-                    Date
-                    <br />
-                    Allocation
-                  </span>
-                </th>
-                <th scope="col">
-                  <span className={styles.wideOnly}>Status</span>
-                  <span className={styles.narrowOnly}>
-                    Status
-                    <br />
-                    PDF
-                  </span>
-                </th>
-                <th scope="col" className={styles.wideOnly}>
-                  PDF
-                </th>
-                <th scope="col" className={orderStyles.desktopOnly}>
-                  Created By
-                </th>
-                <th scope="col" className={orderStyles.notMobile}>
-                  <span className="visually-hidden">Open</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {waybills.items.length === 0 ? (
+      {mobile ? (
+        <MobileList
+          caption="Waybills"
+          records={waybills}
+          noun="waybills"
+          idPrefix={ids.heading}
+          emptyText={emptyText}
+          onSelect={select}
+          title={(waybill) => waybill.waybillNumber}
+          card={(waybill) => ({
+            leading: <TruckIcon size={26} />,
+            badge: <WaybillStatusBadge status={waybill.status} />,
+            lines: [
+              {
+                label: 'Order',
+                icon: <FileIcon size={18} />,
+                value: `${waybill.order.orderNumber} · ${waybill.customer.companyName}`,
+              },
+              {
+                label: 'Allocation',
+                icon: <ContainerIcon size={18} />,
+                value: allocationText(waybill),
+              },
+              {
+                label: 'Driver and vehicle',
+                icon: <UserIcon size={18} />,
+                value: `${waybill.driverName}, ${waybill.vehiclePlate}`,
+              },
+              {
+                label: 'Waybill date',
+                icon: <CalendarIcon size={18} />,
+                value: formatDate(waybill.waybillDate),
+              },
+              { label: 'PDF', value: <PdfState summary={waybill} /> },
+            ],
+          })}
+        />
+      ) : (
+        <section className={`panel ${orderStyles.tableCard}`} aria-labelledby={ids.heading}>
+          <h2 id={ids.heading} className="visually-hidden">
+            Waybills
+          </h2>
+          <ScrollArea className={styles.tableScroll}>
+            <table className={`data-table ${styles.waybillsTable}`} aria-busy={waybills.fetching}>
+              <thead>
                 <tr>
-                  <td colSpan={9} className={orderStyles.emptyCell}>
-                    {waybills.fetching
-                      ? 'Loading…'
-                      : list.state.search || filters.count > 0 || range
-                        ? 'No waybill matches these filters.'
-                        : 'No waybills yet.'}
-                  </td>
+                  <th scope="col">Waybill No.</th>
+                  <th scope="col">
+                    <span className={styles.wideOnly}>Order / Customer</span>
+                    <span className={styles.narrowOnly}>Order</span>
+                  </th>
+                  <th scope="col" className={styles.wideOnly}>
+                    Allocation
+                  </th>
+                  <th scope="col" className={orderStyles.desktopOnly}>
+                    Driver / Vehicle
+                  </th>
+                  <th scope="col">
+                    <span className={styles.wideOnly}>Waybill Date</span>
+                    <span className={styles.narrowOnly}>
+                      Date
+                      <br />
+                      Allocation
+                    </span>
+                  </th>
+                  <th scope="col">
+                    <span className={styles.wideOnly}>Status</span>
+                    <span className={styles.narrowOnly}>
+                      Status
+                      <br />
+                      PDF
+                    </span>
+                  </th>
+                  <th scope="col" className={styles.wideOnly}>
+                    PDF
+                  </th>
+                  <th scope="col" className={orderStyles.desktopOnly}>
+                    Created By
+                  </th>
+                  <th scope="col">
+                    <span className="visually-hidden">Open</span>
+                  </th>
                 </tr>
-              ) : (
-                waybills.items.map((waybill) => {
-                  const selected = waybill.id === selectedId;
-                  return (
-                    <tr
-                      key={waybill.id}
-                      className={`${orderStyles.clickableRow}${selected ? ' is-selected' : ''}`}
-                      onClick={(event) => {
-                        if ((event.target as Element).closest('a, button')) return;
-                        select(waybill);
-                      }}
-                    >
-                      <td>
-                        <button
-                          type="button"
-                          className={styles.numberButton}
-                          aria-current={selected ? 'true' : undefined}
-                          onClick={() => {
-                            select(waybill);
-                          }}
-                        >
-                          {waybill.waybillNumber}
-                        </button>
-                      </td>
-                      <td>
-                        <span className={styles.stack}>
-                          <span>{waybill.order.orderNumber}</span>
-                          <span className={styles.secondary}>{waybill.customer.companyName}</span>
-                        </span>
-                      </td>
-                      <td className={styles.wideOnly}>{allocationText(waybill)}</td>
-                      <td className={orderStyles.desktopOnly}>
-                        {waybill.driverName}, {waybill.vehiclePlate}
-                      </td>
-                      <td className={orderStyles.dateCell}>
-                        {formatDate(waybill.waybillDate)}
-                        <span className={`${styles.narrowOnly} ${styles.secondary}`}>
-                          {quantityText(waybill.allocation.quantity, waybill.allocation.unit)}
-                        </span>
-                      </td>
-                      <td>
-                        <span className={styles.stack}>
-                          <WaybillStatusBadge status={waybill.status} />
-                          <span className={styles.narrowOnly}>
-                            <PdfState summary={waybill} />
+              </thead>
+              <tbody>
+                {waybills.items.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className={orderStyles.emptyCell}>
+                      {waybills.fetching ? 'Loading…' : emptyText}
+                    </td>
+                  </tr>
+                ) : (
+                  waybills.items.map((waybill) => {
+                    const selected = waybill.id === selectedId;
+                    return (
+                      <tr
+                        key={waybill.id}
+                        className={`${orderStyles.clickableRow}${selected ? ' is-selected' : ''}`}
+                        onClick={(event) => {
+                          if ((event.target as Element).closest('a, button')) return;
+                          select(waybill);
+                        }}
+                      >
+                        <td>
+                          <button
+                            type="button"
+                            className={styles.numberButton}
+                            aria-current={selected ? 'true' : undefined}
+                            onClick={() => {
+                              select(waybill);
+                            }}
+                          >
+                            {waybill.waybillNumber}
+                          </button>
+                        </td>
+                        <td>
+                          <span className={styles.stack}>
+                            <span>{waybill.order.orderNumber}</span>
+                            <span className={styles.secondary}>{waybill.customer.companyName}</span>
                           </span>
-                        </span>
-                      </td>
-                      <td className={styles.wideOnly}>
-                        <PdfState summary={waybill} />
-                      </td>
-                      <td className={orderStyles.desktopOnly}>{waybill.createdBy.displayName}</td>
-                      <td className={`${orderStyles.chevronCell} ${orderStyles.notMobile}`}>
-                        <Link
-                          href={`/waybills/${waybill.id}`}
-                          className={orderStyles.chevronLink}
-                          aria-label={`Open waybill ${waybill.waybillNumber}`}
-                        >
-                          <ChevronRightIcon size={20} />
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </ScrollArea>
-        {waybills.total !== null && waybills.total > 0 ? (
-          <Pagination
-            page={waybills.page}
-            pageSize={waybills.pageSize}
-            total={waybills.total}
-            noun="waybills"
-            onPage={list.setPage}
-            onPageSize={list.setPageSize}
-          />
-        ) : null}
-      </section>
+                        </td>
+                        <td className={styles.wideOnly}>{allocationText(waybill)}</td>
+                        <td className={orderStyles.desktopOnly}>
+                          {waybill.driverName}, {waybill.vehiclePlate}
+                        </td>
+                        <td className={orderStyles.dateCell}>
+                          {formatDate(waybill.waybillDate)}
+                          <span className={`${styles.narrowOnly} ${styles.secondary}`}>
+                            {quantityText(waybill.allocation.quantity, waybill.allocation.unit)}
+                          </span>
+                        </td>
+                        <td>
+                          <span className={styles.stack}>
+                            <WaybillStatusBadge status={waybill.status} />
+                            <span className={styles.narrowOnly}>
+                              <PdfState summary={waybill} />
+                            </span>
+                          </span>
+                        </td>
+                        <td className={styles.wideOnly}>
+                          <PdfState summary={waybill} />
+                        </td>
+                        <td className={orderStyles.desktopOnly}>{waybill.createdBy.displayName}</td>
+                        <td className={orderStyles.chevronCell}>
+                          <Link
+                            href={`/waybills/${waybill.id}`}
+                            className={orderStyles.chevronLink}
+                            aria-label={`Open waybill ${waybill.waybillNumber}`}
+                          >
+                            <ChevronRightIcon size={20} />
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </ScrollArea>
+          {waybills.total !== null && waybills.total > 0 ? (
+            <Pagination
+              page={waybills.page}
+              pageSize={waybills.pageSize}
+              total={waybills.total}
+              noun="waybills"
+              onPage={list.setPage}
+              onPageSize={list.setPageSize}
+            />
+          ) : null}
+        </section>
+      )}
 
       {selectedId && !mobile ? (
         <div ref={detail.ref}>

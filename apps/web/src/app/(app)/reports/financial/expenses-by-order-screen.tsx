@@ -105,7 +105,7 @@ export function ExpensesByOrderScreen() {
 
   return (
     <div className="page-container">
-      <ReportsHeader />
+      <ReportsHeader title="Financial reports" />
       <Breadcrumb
         items={[
           { label: 'Reports', href: REPORT_ROUTES.overview },

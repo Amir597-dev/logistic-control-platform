@@ -2,6 +2,7 @@ import type { PermissionCode } from '@lcs/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { pageItems, rangeText } from '../components/records/pagination';
+import { columnSortOptions } from '../components/records/sort-menu';
 import {
   ADMIN_TABS,
   addActionFor,
@@ -17,6 +18,24 @@ const DEFAULTS = { sort: 'code', order: 'asc' as const, sortFields: ['code', 'co
 function params(query: string) {
   return new URLSearchParams(query);
 }
+
+describe('Sort button', () => {
+  it('offers both directions of every sortable column, first the usual one', () => {
+    const render = () => null;
+    expect(
+      columnSortOptions([
+        { key: 'code', header: 'Code', sortField: 'code', sortAs: 'newest', render },
+        { key: 'name', header: 'Name', sortField: 'name', render },
+        { key: 'tin', header: 'TIN', render },
+      ]),
+    ).toEqual([
+      { value: 'code:desc', field: 'Code', direction: 'newest' },
+      { value: 'code:asc', field: 'Code', direction: 'oldest' },
+      { value: 'name:asc', field: 'Name', direction: 'A–Z' },
+      { value: 'name:desc', field: 'Name', direction: 'Z–A' },
+    ]);
+  });
+});
 
 describe('pagination', () => {
   it('lists every page when there are few', () => {
@@ -114,7 +133,7 @@ describe('section header action', () => {
     expect(tabForPath(ADMIN_TABS, '/admin')).toBeUndefined();
   });
 
-  it('offers "Add customer" only with customers.manage', () => {
+  it('offers "New customer" only with customers.manage', () => {
     expect(
       addActionFor(MASTER_DATA_TABS, '/master-data/customers', access(['customers.view']))?.label,
     ).toBeUndefined();
@@ -124,7 +143,7 @@ describe('section header action', () => {
         '/master-data/customers',
         access(['customers.view', 'customers.manage']),
       )?.label,
-    ).toBe('Add customer');
+    ).toBe('New customer');
   });
 
   it('has no action on pages without one, or with the module switched off', () => {

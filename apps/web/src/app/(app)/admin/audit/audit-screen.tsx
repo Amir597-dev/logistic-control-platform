@@ -3,6 +3,7 @@
 import {
   AUDIT_ACTION_LABELS,
   AUDIT_ACTIONS,
+  AUDIT_RECORD_TYPE_LABELS,
   type AuditEvent,
   AuditEventSchema,
 } from '@lcs/contracts';
@@ -17,8 +18,7 @@ import { addDays, parseDayRange } from '../../../../components/records/filters/d
 import { DateRangeButton } from '../../../../components/records/filters/date-range-button';
 import type { FilterField } from '../../../../components/records/filters/filter-model';
 import { useFilters } from '../../../../components/records/filters/use-filters';
-import { ListHeading } from '../../../../components/records/list-heading';
-import { ListToolbar } from '../../../../components/records/list-toolbar';
+import { countText, ListToolbar } from '../../../../components/records/list-toolbar';
 import { Notice } from '../../../../components/records/notice';
 import { LoadMore, Pagination } from '../../../../components/records/pagination';
 import styles from '../../../../components/records/records.module.css';
@@ -30,12 +30,7 @@ import { apiRequest } from '../../../../lib/api/client';
 import { describeApiError } from '../../../../lib/api/form-errors';
 import { formatDateTime } from '../../../../lib/format';
 import auditStyles from './audit.module.css';
-
-function show(value: unknown): string {
-  if (value === null || value === undefined) return '—';
-  if (typeof value === 'string') return value === '' ? '—' : value;
-  return JSON.stringify(value);
-}
+import { actionLabel, fieldLabel, recordTypeLabel, valueText } from './audit-display';
 
 function Details({ event }: { readonly event: AuditEvent }) {
   const changes = Object.entries(event.changes ?? {});
@@ -45,7 +40,7 @@ function Details({ event }: { readonly event: AuditEvent }) {
   }
   return (
     <details className={auditStyles.details}>
-      <summary>{changes.length > 0 ? `${changes.length} change(s)` : 'Details'}</summary>
+      <summary>{changes.length > 0 ? countText(changes.length, 'change') : 'Details'}</summary>
       {changes.length > 0 ? (
         <table className={auditStyles.changes}>
           <thead>
@@ -58,9 +53,9 @@ function Details({ event }: { readonly event: AuditEvent }) {
           <tbody>
             {changes.map(([field, change]) => (
               <tr key={field}>
-                <th scope="row">{field}</th>
-                <td>{show(change.from)}</td>
-                <td>{show(change.to)}</td>
+                <th scope="row">{fieldLabel(field)}</th>
+                <td>{valueText(field, change.from)}</td>
+                <td>{valueText(field, change.to)}</td>
               </tr>
             ))}
           </tbody>
@@ -69,13 +64,13 @@ function Details({ event }: { readonly event: AuditEvent }) {
       <dl className={auditStyles.meta}>
         {metadata.map(([key, value]) => (
           <div key={key}>
-            <dt>{key}</dt>
-            <dd>{show(value)}</dd>
+            <dt>{fieldLabel(key)}</dt>
+            <dd>{valueText(key, value)}</dd>
           </div>
         ))}
         {event.requestId ? (
           <div>
-            <dt>Request</dt>
+            <dt>Request ID</dt>
             <dd>
               <code>{event.requestId}</code>
             </dd>
@@ -104,14 +99,14 @@ const COLUMNS: readonly Column<AuditEvent>[] = [
     header: 'Action',
     // The card title on phones; audit rows are not selectable.
     primary: true,
-    render: (row) => <code>{row.action}</code>,
+    render: (row) => actionLabel(row.action),
   },
   {
     key: 'entity',
     header: 'Record',
     render: (row) => (
       <>
-        {row.entityType}
+        {recordTypeLabel(row.entityType)}
         {row.entityId ? (
           <span className={`${styles.muted} ${auditStyles.entityId}`}> {row.entityId}</span>
         ) : null}
@@ -121,32 +116,12 @@ const COLUMNS: readonly Column<AuditEvent>[] = [
   { key: 'details', header: 'Details', render: (row) => <Details event={row} /> },
 ];
 
-/**
- * Record types the system audits (the `entityType` of its events). Keep it
- * complete: "View audit" links filter by these, and unknown values are ignored.
- */
-const RECORD_TYPES = [
-  { value: 'agent', label: 'Agent' },
-  { value: 'bank-account', label: 'Bank account' },
-  { value: 'company', label: 'Company' },
-  { value: 'customer', label: 'Customer' },
-  { value: 'department', label: 'Department' },
-  { value: 'employee', label: 'Employee' },
-  { value: 'exchange-rate', label: 'Exchange rate' },
-  { value: 'expense-type', label: 'Expense type' },
-  { value: 'invoice', label: 'Invoice' },
-  { value: 'ledger-transaction', label: 'Ledger transaction' },
-  { value: 'operation', label: 'Operation' },
-  { value: 'order', label: 'Order' },
-  { value: 'order-charge-rate', label: 'Charge rate' },
-  { value: 'report', label: 'Report' },
-  { value: 'report-export', label: 'Report export' },
-  { value: 'system', label: 'System' },
-  { value: 'user', label: 'User' },
-  { value: 'waybill', label: 'Waybill' },
-] as const;
+const RECORD_TYPES = Object.entries(AUDIT_RECORD_TYPE_LABELS).map(([value, label]) => ({
+  value,
+  label,
+}));
 
-/** Found by name ("Customer created") or by the code shown in the table. */
+/** Found by name ("Customer created") or by its code. */
 const ACTION_OPTIONS = AUDIT_ACTIONS.map((action) => ({
   value: action,
   label: AUDIT_ACTION_LABELS[action],
@@ -240,7 +215,11 @@ export function AuditScreen() {
   return (
     <div className={styles.workspace}>
       <section className={styles.listSection} aria-labelledby={listTitleId}>
+        <h2 id={listTitleId} className="visually-hidden">
+          Audit events
+        </h2>
         <ListToolbar
+          count={countText(events.total, 'event')}
           leading={
             <DateRangeButton
               subject="Audit events"
@@ -255,7 +234,6 @@ export function AuditScreen() {
           searchLabel="Search audit events"
           filters={filters}
         />
-        <ListHeading id={listTitleId} title="Audit events" total={events.total} />
         {events.error ? (
           <Notice
             message={{
@@ -287,14 +265,34 @@ export function AuditScreen() {
                 },
                 {
                   label: 'Record',
-                  value: row.entityId ? `${row.entityType} ${row.entityId}` : row.entityType,
+                  value: (
+                    <>
+                      {recordTypeLabel(row.entityType)}
+                      {row.entityId ? (
+                        <span className={`${styles.muted} ${auditStyles.entityId}`}>
+                          {' '}
+                          {row.entityId}
+                        </span>
+                      ) : null}
+                    </>
+                  ),
                 },
                 { label: 'Details', value: <Details event={row} /> },
               ],
             })}
           />
+          {!mobile && events.total ? (
+            <Pagination
+              page={events.page}
+              pageSize={events.pageSize}
+              total={events.total}
+              noun="events"
+              onPage={list.setPage}
+              onPageSize={list.setPageSize}
+            />
+          ) : null}
         </div>
-        {events.total === null ? null : mobile ? (
+        {mobile && events.total !== null ? (
           <LoadMore
             shown={events.items.length}
             total={events.total}
@@ -303,16 +301,7 @@ export function AuditScreen() {
             loading={events.loadingMore}
             onLoadMore={events.fetchMore}
           />
-        ) : (
-          <Pagination
-            page={events.page}
-            pageSize={events.pageSize}
-            total={events.total}
-            noun="events"
-            onPage={list.setPage}
-            onPageSize={list.setPageSize}
-          />
-        )}
+        ) : null}
       </section>
     </div>
   );

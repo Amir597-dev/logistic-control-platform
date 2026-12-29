@@ -206,6 +206,11 @@ export function UserRolesScreen() {
           Permissions
         </h2>
         <ListToolbar
+          count={
+            filtering
+              ? `${String(visible.length)} of ${plural(total, 'permission')}`
+              : plural(total, 'permission')
+          }
           search={search}
           onSearch={listState.setSearch}
           searchLabel="Search permissions"
@@ -300,12 +305,6 @@ export function UserRolesScreen() {
               })}
             </table>
           </div>
-        </div>
-        <div className={roleStyles.summary}>
-          <span className={roleStyles.summaryLabel}>Permissions</span>
-          <span className={roleStyles.summaryValue}>
-            {filtering ? `${String(visible.length)} of ${String(total)}` : total}
-          </span>
         </div>
       </section>
 

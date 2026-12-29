@@ -120,7 +120,7 @@ test('the audit log offers usernames and actions to choose from', async ({ page 
   await settled(page);
   const chips = page.getByRole('group', { name: 'Applied filters' });
   await expect(chips).toContainText('Action: auth.');
-  await expect(page.getByText('auth.login.succeeded').first()).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Signed in', exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Clear all' }).click();
   await expect(chips).toHaveCount(0);
 

@@ -86,6 +86,9 @@ export function useListState(defaults: ListDefaults) {
     setPageSize: (pageSize: number) => {
       write({ size: pageSize === DEFAULT_PAGE_SIZE ? null : String(pageSize), page: null });
     },
+    setSort: (field: string, order: SortOrder) => {
+      write({ ...sortParams(field, order), page: null });
+    },
     toggleSort: (field: string) => {
       const order: SortOrder =
         field === state.sort ? (state.order === 'asc' ? 'desc' : 'asc') : 'asc';

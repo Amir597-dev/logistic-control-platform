@@ -54,6 +54,7 @@ export function OverviewScreen() {
   return (
     <div className="page-container">
       <ReportsHeader
+        title="Reports overview"
         actions={
           <Link href={REPORT_ROUTES.generated} className="button button-primary">
             <DownloadIcon size={22} />

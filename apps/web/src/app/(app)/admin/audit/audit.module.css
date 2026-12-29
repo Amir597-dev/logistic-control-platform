@@ -21,7 +21,11 @@
   border: 1px solid var(--gray-200);
   text-align: left;
   vertical-align: top;
-  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.changes thead th {
+  white-space: nowrap;
 }
 
 .meta {
@@ -43,5 +47,5 @@
 
 .meta dd {
   margin: 0;
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }

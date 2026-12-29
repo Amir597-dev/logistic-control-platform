@@ -19,13 +19,8 @@
 .titleBlock {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-2) var(--space-4);
-}
-
-.titleBlock h1,
-.titleLine h1 {
-  font-size: 34px;
 }
 
 .subtitle {
@@ -377,25 +372,12 @@
   text-decoration: underline;
 }
 
-.narrowOnly {
-  display: none;
-}
-
-.typeLine {
-  color: var(--primary-700);
-}
-
 .pdfReady {
   color: var(--primary-600);
   font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-.compactSelect {
-  width: auto;
-  min-width: 220px;
 }
 
 /* ------------------------------------------------------------ selected-record preview */
@@ -1435,30 +1417,8 @@
     display: none !important;
   }
 
-  .wideOnly {
-    display: none;
-  }
-
-  .narrowOnly {
-    display: inline;
-  }
-
-  .stack > .narrowOnly {
-    display: block;
-  }
-
-  .ledgerTable td,
-  .ledgerTable th {
-    white-space: normal;
-  }
-
   .cardTitle {
     font-size: 16px;
-  }
-
-  .titleBlock h1,
-  .titleLine h1 {
-    font-size: 28px;
   }
 
   .subtitle,
@@ -1466,6 +1426,10 @@
   .headerFact {
     padding-left: 0;
     border-left: 0;
+  }
+
+  .subtitle {
+    font-size: 15px;
   }
 
   .headerActions {

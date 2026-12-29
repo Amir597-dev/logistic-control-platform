@@ -22,7 +22,7 @@ import {
 } from '../../../components/icons';
 import { Notice } from '../../../components/records/notice';
 import { describeApiError } from '../../../lib/api/form-errors';
-import { formatDate, formatDateTime, formatDecimal } from '../../../lib/format';
+import { formatDate, formatDateTime, formatDecimal, rateText } from '../../../lib/format';
 import { useSession } from '../../../lib/session/session-provider';
 import styles from './finance.module.css';
 import {
@@ -33,7 +33,6 @@ import {
   isNegativeBalance,
   LEDGER_PATH,
   LEDGER_ROUTE,
-  rateText,
 } from './finance-display';
 import { Breadcrumb, InfoNote, LedgerStatusBadge, Pairs, useLedgerEntry } from './finance-parts';
 

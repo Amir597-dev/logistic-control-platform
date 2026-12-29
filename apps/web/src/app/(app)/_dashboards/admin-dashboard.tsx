@@ -91,7 +91,7 @@ export function AdminDashboard({ switcher }: { readonly switcher: ReactNode }) {
     <div className="page-container">
       <DashboardHeader
         title="Admin Dashboard"
-        subtitle="Control access, monitor audit activity and protect system integrity."
+        subtitle="Control access, monitor audit activity and protect system integrity"
         generatedAt={data?.generatedAt}
         refreshing={query.isFetching}
         onRefresh={() => {

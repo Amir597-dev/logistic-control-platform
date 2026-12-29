@@ -23,7 +23,7 @@ import {
 import { DateRangeButton } from '../../../components/records/filters/date-range-button';
 import { Notice } from '../../../components/records/notice';
 import { describeApiError } from '../../../lib/api/form-errors';
-import { formatDecimal } from '../../../lib/format';
+import { rateText } from '../../../lib/format';
 import { useHasPermission } from '../../../lib/session/session-provider';
 import {
   DASHBOARDS_API,
@@ -80,7 +80,7 @@ export function FinanceDashboard({ switcher }: { readonly switcher: ReactNode })
     <div className="page-container">
       <DashboardHeader
         title="Finance Dashboard"
-        subtitle="Reconcile balances, manage invoices and protect posted records."
+        subtitle="Reconcile balances, manage invoices and protect posted records"
         generatedAt={data?.generatedAt}
         refreshing={query.isFetching}
         onRefresh={() => {
@@ -403,8 +403,9 @@ export function FinanceDashboard({ switcher }: { readonly switcher: ReactNode })
                   <span>
                     <CoinsIcon size={22} />
                     <strong>
-                      {rate.currency} {rate.unitsPerUsd ? formatDecimal(rate.unitsPerUsd, 2) : '—'}{' '}
-                      = USD 1
+                      {rate.unitsPerUsd
+                        ? rateText(rate.currency, rate.unitsPerUsd)
+                        : `${rate.currency} —`}
                     </strong>
                   </span>
                 </li>

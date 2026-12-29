@@ -543,6 +543,8 @@ describe('audit search (AUD 02)', () => {
     expect(await actions('search=department&action=department.created')).toEqual([
       'department.created',
     ]);
+    // The names shown in the log are found too.
+    expect(await actions('search=department%20ARCHIVED')).toEqual(['department.archived']);
     await admin.get('/api/v1/audit-events?action=Not%20Valid').expect(422);
   });
 

@@ -8,9 +8,8 @@ import {
   isNegative,
   isNegativeBalance,
   paidPercent,
-  rateShort,
-  rateText,
 } from '../app/(app)/finance/finance-display';
+import { rateText } from './format';
 import { FINANCE_TABS } from '../components/records/section-tab-model';
 import {
   createItemsFor,
@@ -41,10 +40,9 @@ describe('finance money display (spec 6.3: rounded for display)', () => {
   });
 
   it('states rates as units per 1 USD', () => {
-    expect(rateText('ETB', '154.25000000')).toBe('154.25 ETB = USD 1.00');
-    expect(rateText('USD', '1.00000000')).toBe('USD 1.00 = USD 1.00');
-    expect(rateShort('DJF', '177.00000000')).toBe('177.00 DJF = USD 1');
-    expect(rateShort('USD', '1')).toBe('1.00');
+    expect(rateText('ETB', '154.25000000')).toBe('1 USD = 154.25 ETB');
+    expect(rateText('USD', '1.00000000')).toBe('1.00');
+    expect(rateText('DJF', '177.00000000')).toBe('1 USD = 177.00 DJF');
   });
 
   it('caps the paid share at 100 %', () => {

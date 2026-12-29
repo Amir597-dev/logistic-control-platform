@@ -15,8 +15,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { type ReactNode, useId, useMemo } from 'react';
 
 import {
+  BuildingIcon,
   CalendarIcon,
-  ChevronDownIcon,
   CloseIcon,
   CoinsIcon,
   DownloadIcon,
@@ -24,16 +24,18 @@ import {
   FileIcon,
   LayersIcon,
   PlusIcon,
-  SortIcon,
   UsersIcon,
 } from '../../../components/icons';
 import { addDays, parseDayRange } from '../../../components/records/filters/date-range';
 import { DateRangeButton } from '../../../components/records/filters/date-range-button';
 import type { FilterField } from '../../../components/records/filters/filter-model';
 import { useFilters } from '../../../components/records/filters/use-filters';
-import { ListToolbar } from '../../../components/records/list-toolbar';
+import { countText, ListToolbar } from '../../../components/records/list-toolbar';
 import { Notice } from '../../../components/records/notice';
+import { MobileList } from '../../../components/records/mobile-list';
 import { Pagination } from '../../../components/records/pagination';
+import recordStyles from '../../../components/records/records.module.css';
+import { SortMenu, type SortOption } from '../../../components/records/sort-menu';
 import { useParamWriter } from '../../../components/records/url-state';
 import { useDetailReveal } from '../../../components/records/use-detail-reveal';
 import { useIsMobile } from '../../../components/records/use-is-mobile';
@@ -66,7 +68,7 @@ const SORT_OPTIONS = [
   { value: 'issueDate:asc', field: 'Issue date', direction: 'oldest' },
   { value: 'number:desc', field: 'Invoice', direction: 'newest' },
   { value: 'totalUsd:desc', field: 'Total', direction: 'largest' },
-] as const;
+] as const satisfies readonly SortOption[];
 const SORT_FIELDS = ['issueDate', 'number', 'totalUsd'] as const;
 
 /** Finance › Invoices (approved "Invoice workspace" templates; no drafts, ADR 0009). */
@@ -76,7 +78,7 @@ export function InvoicesScreen() {
   const write = useParamWriter();
   const mobile = useIsMobile();
   const canManage = useHasPermission('invoices.manage');
-  const ids = { heading: useId(), sort: useId() };
+  const ids = { heading: useId() };
   const list = useListState({ sort: 'issueDate', order: 'desc', sortFields: SORT_FIELDS });
   const selectedId = params.get('selected');
   const detail = useDetailReveal(selectedId);
@@ -120,7 +122,7 @@ export function InvoicesScreen() {
     },
     page: list.state.page,
     pageSize: list.state.pageSize,
-    loadMore: false,
+    loadMore: mobile,
   });
 
   const select = (invoice: InvoiceSummary) => {
@@ -130,9 +132,11 @@ export function InvoicesScreen() {
       write({ selected: invoice.id });
     }
   };
-  const sortOption =
-    SORT_OPTIONS.find((option) => option.value === `${list.state.sort}:${list.state.order}`) ??
-    SORT_OPTIONS[0];
+
+  const emptyText =
+    list.state.search || filters.count > 0 || range
+      ? 'No invoice matches these filters.'
+      : 'No invoices yet.';
 
   return (
     <div className="page-container">
@@ -188,12 +192,13 @@ export function InvoicesScreen() {
 
       <div className={orderStyles.toolbarRow}>
         <ListToolbar
+          count={countText(invoices.total, 'invoice')}
           search={list.state.search}
           onSearch={list.setSearch}
           searchLabel="Search invoice, customer or B/L"
           filters={filters}
           trailing={
-            <div className={orderStyles.toolbarTrailing}>
+            <div className={recordStyles.toolbarTrailing}>
               <DateRangeButton
                 value={range}
                 subject="Issue"
@@ -202,47 +207,16 @@ export function InvoicesScreen() {
                   write({ from: next?.from ?? null, to: next?.to ?? null, page: null });
                 }}
               />
-              <div className={orderStyles.sortBox}>
-                <span className={orderStyles.sortFace} aria-hidden="true">
-                  <SortIcon size={20} />
-                  <span className={orderStyles.notMobile}>
-                    Sort: <strong>{sortOption.field}</strong> ({sortOption.direction})
-                  </span>
-                  <span className={orderStyles.mobileOnly}>Sort</span>
-                  <ChevronDownIcon size={18} />
-                </span>
-                <label htmlFor={ids.sort} className="visually-hidden">
-                  Sort invoices
-                </label>
-                <select
-                  id={ids.sort}
-                  className={orderStyles.sortSelect}
-                  value={sortOption.value}
-                  onChange={(event) => {
-                    const [sort = 'issueDate', direction = 'desc'] = event.target.value.split(':');
-                    const isDefault = sort === 'issueDate' && direction === 'desc';
-                    write({
-                      sort: isDefault ? null : sort,
-                      order: isDefault ? null : direction,
-                      page: null,
-                    });
-                  }}
-                >
-                  {SORT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.field} ({option.direction})
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <SortMenu
+                label="Sort invoices"
+                options={SORT_OPTIONS}
+                sort={list.state.sort}
+                order={list.state.order}
+                onSort={list.setSort}
+              />
             </div>
           }
         />
-        <p className={orderStyles.orderCount} aria-live="polite">
-          {invoices.total === null
-            ? ''
-            : `${String(invoices.total)} ${invoices.total === 1 ? 'invoice' : 'invoices'}`}
-        </p>
       </div>
 
       <Notice
@@ -256,114 +230,141 @@ export function InvoicesScreen() {
         }
       />
 
-      <section className={`panel ${orderStyles.tableCard}`} aria-labelledby={ids.heading}>
-        <h2 id={ids.heading} className="visually-hidden">
-          Invoices
-        </h2>
-        <ScrollArea className={styles.tableScroll}>
-          <table className={`data-table ${styles.ledgerTable}`} aria-busy={invoices.fetching}>
-            <thead>
-              <tr>
-                <th scope="col">Invoice</th>
-                <th scope="col">Customer</th>
-                <th scope="col" className={styles.wideOnly}>
-                  Issue date
-                </th>
-                <th scope="col" className={styles.numeric}>
-                  Total
-                </th>
-                <th scope="col" className={`${styles.desktopOnly} ${styles.numeric}`}>
-                  Paid
-                </th>
-                <th scope="col" className={`${styles.wideOnly} ${styles.numeric}`}>
-                  Balance
-                </th>
-                <th scope="col">Status</th>
-                <th scope="col" className={styles.desktopOnly}>
-                  PDF
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {invoices.items.length === 0 ? (
+      {mobile ? (
+        <MobileList
+          caption="Invoices"
+          records={invoices}
+          noun="invoices"
+          idPrefix={ids.heading}
+          emptyText={emptyText}
+          onSelect={select}
+          title={(invoice) => invoice.number}
+          card={(invoice) => ({
+            leading: <FileIcon size={26} />,
+            badge: <InvoiceStatusBadge status={invoice.status} />,
+            lines: [
+              {
+                label: 'Customer',
+                icon: <BuildingIcon size={18} />,
+                value: invoice.customer.companyName,
+              },
+              {
+                label: 'Issue date',
+                icon: <CalendarIcon size={18} />,
+                value: formatDate(invoice.issueDate),
+              },
+              {
+                label: 'Amounts',
+                icon: <CoinsIcon size={18} />,
+                value: (
+                  <>
+                    Total {formatUsd(invoice.totalUsd)} ·{' '}
+                    <span className={recordStyles.nowrap}>
+                      Balance {formatUsd(invoice.outstandingUsd)}
+                    </span>
+                  </>
+                ),
+              },
+            ],
+          })}
+        />
+      ) : (
+        <section className={`panel ${orderStyles.tableCard}`} aria-labelledby={ids.heading}>
+          <h2 id={ids.heading} className="visually-hidden">
+            Invoices
+          </h2>
+          <ScrollArea className={styles.tableScroll}>
+            <table className={`data-table ${styles.ledgerTable}`} aria-busy={invoices.fetching}>
+              <thead>
                 <tr>
-                  <td colSpan={8} className={orderStyles.emptyCell}>
-                    {invoices.fetching
-                      ? 'Loading…'
-                      : list.state.search || filters.count > 0 || range
-                        ? 'No invoice matches these filters.'
-                        : 'No invoices yet.'}
-                  </td>
+                  <th scope="col">Invoice</th>
+                  <th scope="col">Customer</th>
+                  <th scope="col">Issue date</th>
+                  <th scope="col" className={styles.numeric}>
+                    Total
+                  </th>
+                  <th scope="col" className={`${styles.desktopOnly} ${styles.numeric}`}>
+                    Paid
+                  </th>
+                  <th scope="col" className={styles.numeric}>
+                    Balance
+                  </th>
+                  <th scope="col">Status</th>
+                  <th scope="col" className={styles.desktopOnly}>
+                    PDF
+                  </th>
                 </tr>
-              ) : (
-                invoices.items.map((invoice) => {
-                  const selected = invoice.id === selectedId;
-                  return (
-                    <tr
-                      key={invoice.id}
-                      className={`${orderStyles.clickableRow}${selected ? ' is-selected' : ''}`}
-                      onClick={(event) => {
-                        if ((event.target as Element).closest('a, button')) return;
-                        select(invoice);
-                      }}
-                    >
-                      <td>
-                        <button
-                          type="button"
-                          className={styles.numberButton}
-                          aria-current={selected ? 'true' : undefined}
-                          onClick={() => {
-                            select(invoice);
-                          }}
-                        >
-                          {invoice.number}
-                        </button>
-                      </td>
-                      <td>
-                        <span className={styles.stack}>
-                          <span>{invoice.customer.companyName}</span>
-                          <span className={`${styles.secondary} ${styles.narrowOnly}`}>
-                            {formatDate(invoice.issueDate)}
+              </thead>
+              <tbody>
+                {invoices.items.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className={orderStyles.emptyCell}>
+                      {invoices.fetching ? 'Loading…' : emptyText}
+                    </td>
+                  </tr>
+                ) : (
+                  invoices.items.map((invoice) => {
+                    const selected = invoice.id === selectedId;
+                    return (
+                      <tr
+                        key={invoice.id}
+                        className={`${orderStyles.clickableRow}${selected ? ' is-selected' : ''}`}
+                        onClick={(event) => {
+                          if ((event.target as Element).closest('a, button')) return;
+                          select(invoice);
+                        }}
+                      >
+                        <td>
+                          <button
+                            type="button"
+                            className={styles.numberButton}
+                            aria-current={selected ? 'true' : undefined}
+                            onClick={() => {
+                              select(invoice);
+                            }}
+                          >
+                            {invoice.number}
+                          </button>
+                        </td>
+                        <td>
+                          <span className={styles.stack}>
+                            <span>{invoice.customer.companyName}</span>
                           </span>
-                        </span>
-                      </td>
-                      <td className={`${styles.wideOnly} ${orderStyles.dateCell}`}>
-                        {formatDate(invoice.issueDate)}
-                      </td>
-                      <td className={styles.numeric}>{formatUsd(invoice.totalUsd)}</td>
-                      <td className={`${styles.desktopOnly} ${styles.numeric}`}>
-                        {formatUsd(invoice.paidUsd)}
-                      </td>
-                      <td className={`${styles.wideOnly} ${styles.numeric}`}>
-                        {formatUsd(invoice.outstandingUsd)}
-                      </td>
-                      <td>
-                        <InvoiceStatusBadge status={invoice.status} />
-                      </td>
-                      <td className={styles.desktopOnly}>
-                        <span className={styles.pdfReady}>
-                          <FileIcon size={18} />
-                          Ready
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </ScrollArea>
-        {invoices.total !== null && invoices.total > 0 ? (
-          <Pagination
-            page={invoices.page}
-            pageSize={invoices.pageSize}
-            total={invoices.total}
-            noun="invoices"
-            onPage={list.setPage}
-            onPageSize={list.setPageSize}
-          />
-        ) : null}
-      </section>
+                        </td>
+                        <td className={orderStyles.dateCell}>{formatDate(invoice.issueDate)}</td>
+                        <td className={styles.numeric}>{formatUsd(invoice.totalUsd)}</td>
+                        <td className={`${styles.desktopOnly} ${styles.numeric}`}>
+                          {formatUsd(invoice.paidUsd)}
+                        </td>
+                        <td className={styles.numeric}>{formatUsd(invoice.outstandingUsd)}</td>
+                        <td>
+                          <InvoiceStatusBadge status={invoice.status} />
+                        </td>
+                        <td className={styles.desktopOnly}>
+                          <span className={styles.pdfReady}>
+                            <FileIcon size={18} />
+                            Ready
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </ScrollArea>
+          {invoices.total !== null && invoices.total > 0 ? (
+            <Pagination
+              page={invoices.page}
+              pageSize={invoices.pageSize}
+              total={invoices.total}
+              noun="invoices"
+              onPage={list.setPage}
+              onPageSize={list.setPageSize}
+            />
+          ) : null}
+        </section>
+      )}
 
       {selectedId && !mobile ? (
         <div ref={detail.ref}>

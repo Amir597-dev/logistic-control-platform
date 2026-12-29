@@ -20,7 +20,7 @@ type FormIn = z.input<typeof CreateExpenseTypeRequestSchema>;
 type FormOut = z.output<typeof CreateExpenseTypeRequestSchema>;
 
 const COLUMNS: readonly Column<ExpenseType>[] = [
-  { key: 'code', header: 'Code', sortField: 'code', render: (row) => row.code },
+  { key: 'code', header: 'Code', sortField: 'code', sortAs: 'newest', render: (row) => row.code },
   { key: 'name', header: 'Name', sortField: 'name', primary: true, render: (row) => row.name },
   {
     key: 'default',

@@ -11,11 +11,7 @@ import { requireAnyTab } from '../../../lib/session/require-section';
 export default async function AdminLayout({ children }: { readonly children: ReactNode }) {
   await requireAnyTab(ADMIN_TABS);
   return (
-    <SectionFrame
-      title="Administration"
-      subtitle="Company settings, users, access rights and the audit trail."
-      tabs={ADMIN_TABS}
-    >
+    <SectionFrame label="Administration" tabs={ADMIN_TABS}>
       {children}
     </SectionFrame>
   );

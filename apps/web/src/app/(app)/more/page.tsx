@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
+import { PageHeader } from '../../../components/records/page-header';
 import styles from '../../../components/records/records.module.css';
 import { canOpenTab } from '../../../components/records/section-tab-model';
 import { moreSections } from '../../../components/shell/navigation-items';
@@ -17,9 +18,7 @@ export default async function MorePage() {
 
   return (
     <div className="page-container">
-      <header className={styles.sectionHeader}>
-        <h1>More</h1>
-      </header>
+      <PageHeader title="More" />
       {sections.length === 0 ? (
         <p className="helper-text">There is nothing else you can open yet.</p>
       ) : (

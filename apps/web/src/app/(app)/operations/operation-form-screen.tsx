@@ -48,17 +48,11 @@ import { OrderStatusBadge } from '../../../components/status-badge';
 import { apiRequest, queryString } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { describeApiError } from '../../../lib/api/form-errors';
-import { businessToday } from '../../../lib/format';
+import { businessToday, rateText } from '../../../lib/format';
 import { useSession } from '../../../lib/session/session-provider';
 import orderStyles from '../orders/orders.module.css';
 import { PartyCombobox } from '../orders/party-combobox';
-import {
-  formatFileSize,
-  formatUsdCents,
-  OPERATIONS_PATH,
-  postingPath,
-  rateText,
-} from './operation-display';
+import { formatFileSize, formatUsdCents, OPERATIONS_PATH, postingPath } from './operation-display';
 import {
   checkPdfFile,
   maxUploadBytes,
@@ -575,7 +569,7 @@ export function OperationFormScreen() {
                 <span className="form-label">Saved rate</span>
                 <p className={styles.readonlyValue} aria-live="polite">
                   {conversion.data?.rate
-                    ? rateText(conversion.data.rate.unitsPerUsd)
+                    ? rateText('DJF', conversion.data.rate.unitsPerUsd)
                     : conversion.data
                       ? 'No DJF rate is in force on this date'
                       : '—'}

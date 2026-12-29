@@ -21,8 +21,7 @@ import { type Column, DataTable } from '../../../../components/records/data-tabl
 import { SelectField, TextAreaField, TextField } from '../../../../components/records/fields';
 import type { FilterField } from '../../../../components/records/filters/filter-model';
 import { useFilters } from '../../../../components/records/filters/use-filters';
-import { ListHeading } from '../../../../components/records/list-heading';
-import { ListToolbar } from '../../../../components/records/list-toolbar';
+import { countText, ListToolbar } from '../../../../components/records/list-toolbar';
 import { Notice } from '../../../../components/records/notice';
 import {
   clearErrorToasts,
@@ -94,7 +93,7 @@ const COLUMNS: readonly Column<OrderChargeRate>[] = [
     primary: true,
     render: (row) => describeRate(row.kind, row.amountUsd),
   },
-  { key: 'note', header: 'Note', render: (row) => row.note ?? '' },
+  { key: 'note', header: 'Note', render: (row) => row.note },
   { key: 'recordedBy', header: 'Recorded by', render: recordedByName },
   { key: 'createdAt', header: 'Recorded at', render: (row) => formatDateTime(row.createdAt) },
 ];
@@ -253,22 +252,22 @@ export function ChargeRatesScreen() {
             </div>
             <div className={styles.actions}>
               <button
-                type="submit"
-                className="button button-primary"
-                disabled={record.isPending}
-                aria-busy={record.isPending}
-              >
-                {record.isPending ? 'Recording…' : 'Record rate'}
-              </button>
-              <button
                 type="button"
-                className={`button ${styles.buttonQuiet}`}
+                className="button button-secondary"
                 disabled={record.isPending}
                 onClick={() => {
                   inline.close();
                 }}
               >
                 Cancel
+              </button>
+              <button
+                type="submit"
+                className="button button-primary"
+                disabled={record.isPending}
+                aria-busy={record.isPending}
+              >
+                {record.isPending ? 'Recording…' : 'Record rate'}
               </button>
             </div>
           </form>
@@ -327,8 +326,10 @@ export function ChargeRatesScreen() {
       </section>
 
       <section className={styles.listSection} aria-labelledby={historyTitleId}>
-        <ListToolbar filters={filters} />
-        <ListHeading id={historyTitleId} title="Rate history" total={history.total} />
+        <h2 id={historyTitleId} className="visually-hidden">
+          Rate history
+        </h2>
+        <ListToolbar count={countText(history.total, 'rate')} filters={filters} />
         {history.error ? (
           <Notice
             message={{
@@ -362,8 +363,18 @@ export function ChargeRatesScreen() {
               ],
             })}
           />
+          {!mobile && history.total ? (
+            <Pagination
+              page={history.page}
+              pageSize={history.pageSize}
+              total={history.total}
+              noun="rates"
+              onPage={list.setPage}
+              onPageSize={list.setPageSize}
+            />
+          ) : null}
         </div>
-        {history.total === null ? null : mobile ? (
+        {mobile && history.total !== null ? (
           <LoadMore
             shown={history.items.length}
             total={history.total}
@@ -372,16 +383,7 @@ export function ChargeRatesScreen() {
             loading={history.loadingMore}
             onLoadMore={history.fetchMore}
           />
-        ) : (
-          <Pagination
-            page={history.page}
-            pageSize={history.pageSize}
-            total={history.total}
-            noun="rates"
-            onPage={list.setPage}
-            onPageSize={list.setPageSize}
-          />
-        )}
+        ) : null}
       </section>
 
       <ConfirmDialog

@@ -14,13 +14,13 @@ import { ConfirmDialog } from './confirm-dialog';
 import { type CardContent, type Column, DataTable } from './data-table';
 import { type FilterField, type FilterValues, RECORD_STATUS_FIELD } from './filters/filter-model';
 import { useFilters } from './filters/use-filters';
-import { ListHeading } from './list-heading';
-import { ListToolbar } from './list-toolbar';
+import { countText, ListToolbar } from './list-toolbar';
 import { Notice } from './notice';
 import { clearErrorToasts, showInvalidFormToast, showToast } from '../toast/toast-store';
 import { LoadMore, Pagination } from './pagination';
 import styles from './records.module.css';
 import type { RowAction } from './row-actions-menu';
+import { columnSortOptions, SortMenu } from './sort-menu';
 import { useSectionAddHandler } from './section-frame';
 import { useInlineForm } from './use-inline-form';
 import { useIsMobile } from './use-is-mobile';
@@ -111,6 +111,8 @@ export function RecordWorkspace<
   const { filterFields } = props;
   const fields = useMemo(() => [RECORD_STATUS_FIELD, ...(filterFields ?? [])], [filterFields]);
   const filters = useFilters(fields);
+  const { columns } = props;
+  const sortOptions = useMemo(() => columnSortOptions(columns), [columns]);
 
   const form = useForm<TFormIn, unknown, TFormOut>({
     resolver: zodResolver(props.formSchema),
@@ -359,14 +361,32 @@ export function RecordWorkspace<
               {props.renderFields(form, { disabled: formDisabled, selected })}
             </div>
             <div className={styles.actions}>
-              <button
-                type="submit"
-                className="button button-primary"
-                disabled={formDisabled}
-                aria-busy={save.isPending}
-              >
-                {save.isPending ? 'Saving…' : selected ? 'Update' : 'Save'}
-              </button>
+              <div className={styles.actionsStart}>
+                {selected && !archived && !blockedReason ? (
+                  <button
+                    type="button"
+                    className={`button ${styles.buttonDanger}`}
+                    disabled={busy}
+                    onClick={() => {
+                      requestArchive(selected, 'archive');
+                    }}
+                  >
+                    Archive
+                  </button>
+                ) : null}
+                {selected && archived ? (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      requestArchive(selected, 'restore');
+                    }}
+                  >
+                    Restore
+                  </button>
+                ) : null}
+              </div>
               {target.kind === 'new' ? (
                 <button
                   type="button"
@@ -381,7 +401,7 @@ export function RecordWorkspace<
               ) : null}
               <button
                 type="button"
-                className={`button ${styles.buttonQuiet}`}
+                className="button button-secondary"
                 disabled={busy}
                 onClick={() => {
                   inline.close();
@@ -389,30 +409,14 @@ export function RecordWorkspace<
               >
                 Cancel
               </button>
-              {selected && !archived && !blockedReason ? (
-                <button
-                  type="button"
-                  className={`button ${styles.buttonDanger}`}
-                  disabled={busy}
-                  onClick={() => {
-                    requestArchive(selected, 'archive');
-                  }}
-                >
-                  Archive
-                </button>
-              ) : null}
-              {selected && archived ? (
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled={busy}
-                  onClick={() => {
-                    requestArchive(selected, 'restore');
-                  }}
-                >
-                  Restore
-                </button>
-              ) : null}
+              <button
+                type="submit"
+                className="button button-primary"
+                disabled={formDisabled}
+                aria-busy={save.isPending}
+              >
+                {save.isPending ? 'Saving…' : selected ? 'Update' : 'Save'}
+              </button>
             </div>
             {blockedReason ? <p className={styles.hint}>{blockedReason}</p> : null}
           </form>
@@ -420,13 +424,27 @@ export function RecordWorkspace<
       ) : null}
 
       <section className={styles.listSection} aria-labelledby={listTitleId}>
+        <h2 id={listTitleId} className="visually-hidden">
+          {capitalize(plural)}
+        </h2>
         <ListToolbar
+          count={countText(records.total, noun, plural)}
           search={list.state.search}
           onSearch={list.setSearch}
           searchLabel={props.searchLabel}
           filters={filters}
+          trailing={
+            <div className={styles.toolbarTrailing}>
+              <SortMenu
+                label={`Sort ${plural}`}
+                options={sortOptions}
+                sort={list.state.sort}
+                order={list.state.order}
+                onSort={list.setSort}
+              />
+            </div>
+          }
         />
-        <ListHeading id={listTitleId} title={capitalize(plural)} total={records.total} />
         {records.error ? (
           <Notice
             message={{
@@ -454,8 +472,18 @@ export function RecordWorkspace<
             layout={mobile ? 'cards' : 'table'}
             card={props.card}
           />
+          {!mobile && records.total ? (
+            <Pagination
+              page={records.page}
+              pageSize={records.pageSize}
+              total={records.total}
+              noun={plural}
+              onPage={list.setPage}
+              onPageSize={list.setPageSize}
+            />
+          ) : null}
         </div>
-        {records.total === null ? null : mobile ? (
+        {mobile && records.total !== null ? (
           <LoadMore
             shown={records.items.length}
             total={records.total}
@@ -464,16 +492,7 @@ export function RecordWorkspace<
             loading={records.loadingMore}
             onLoadMore={records.fetchMore}
           />
-        ) : (
-          <Pagination
-            page={records.page}
-            pageSize={records.pageSize}
-            total={records.total}
-            noun={plural}
-            onPage={list.setPage}
-            onPageSize={list.setPageSize}
-          />
-        )}
+        ) : null}
       </section>
 
       <ConfirmDialog

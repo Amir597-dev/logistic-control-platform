@@ -17,7 +17,6 @@ import { BuildingIcon, CloseIcon, DocumentLinesIcon, PlusIcon } from '../../../.
 import { ConfirmDialog } from '../../../../components/records/confirm-dialog';
 import { ArchivedBadge, type Column, DataTable } from '../../../../components/records/data-table';
 import { CheckboxField, SelectField, TextField } from '../../../../components/records/fields';
-import { ListHeading } from '../../../../components/records/list-heading';
 import { Notice } from '../../../../components/records/notice';
 import {
   clearErrorToasts,
@@ -32,7 +31,7 @@ import {
   RECORD_STATUS_FIELD,
 } from '../../../../components/records/filters/filter-model';
 import { useFilters } from '../../../../components/records/filters/use-filters';
-import { ListToolbar } from '../../../../components/records/list-toolbar';
+import { countText, ListToolbar } from '../../../../components/records/list-toolbar';
 import { useInlineForm } from '../../../../components/records/use-inline-form';
 import { useIsMobile } from '../../../../components/records/use-is-mobile';
 import { apiRequest } from '../../../../lib/api/client';
@@ -100,7 +99,7 @@ const COLUMNS: readonly Column<BankAccount>[] = [
     render: (row) => <code>{row.accountNumber}</code>,
   },
   { key: 'currency', header: 'Currency', render: (row) => row.currency },
-  { key: 'swift', header: 'SWIFT', render: (row) => row.swiftCode ?? '' },
+  { key: 'swift', header: 'SWIFT', render: (row) => row.swiftCode },
   {
     key: 'status',
     header: 'Status',
@@ -112,7 +111,7 @@ const COLUMNS: readonly Column<BankAccount>[] = [
  * Company bank accounts (printed on invoices in later phases). One active
  * account may be primary. Without company.manage the numbers arrive masked
  * from the API, except the last four characters. The form opens above the
- * list from "Add bank account", a row or its ⋯ menu.
+ * list from "New bank account", a row or its ⋯ menu.
  */
 export function BankAccountsPanel({ canManage }: { readonly canManage: boolean }) {
   const queryClient = useQueryClient();
@@ -299,8 +298,11 @@ export function BankAccountsPanel({ canManage }: { readonly canManage: boolean }
   return (
     <section className={`panel ${styles.formPanel}`} aria-labelledby={listTitleId}>
       <div className={styles.formHeader}>
-        <ListHeading id={listTitleId} title="Bank accounts" total={list.data?.length ?? null} />
-        <div className={styles.toolbar}>
+        <h2 id={listTitleId} className={styles.formTitle}>
+          Bank accounts
+        </h2>
+        <span className={styles.formMeta}>{countText(list.data?.length ?? null, 'account')}</span>
+        <div className={styles.panelTools}>
           <ListToolbar filters={filters} />
           {canManage ? (
             <button
@@ -312,7 +314,7 @@ export function BankAccountsPanel({ canManage }: { readonly canManage: boolean }
               }}
             >
               <PlusIcon size={18} />
-              Add bank account
+              New bank account
             </button>
           ) : null}
         </div>
@@ -403,6 +405,42 @@ export function BankAccountsPanel({ canManage }: { readonly canManage: boolean }
               />
             </div>
             <div className={styles.actions}>
+              <div className={styles.actionsStart}>
+                {selected && !archived ? (
+                  <button
+                    type="button"
+                    className={`button ${styles.buttonDanger}`}
+                    disabled={busy}
+                    onClick={() => {
+                      requestArchive(selected, 'archive');
+                    }}
+                  >
+                    Archive
+                  </button>
+                ) : null}
+                {selected && archived ? (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      requestArchive(selected, 'restore');
+                    }}
+                  >
+                    Restore
+                  </button>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={busy}
+                onClick={() => {
+                  inline.close();
+                }}
+              >
+                Cancel
+              </button>
               <button
                 type="submit"
                 className="button button-primary"
@@ -411,40 +449,6 @@ export function BankAccountsPanel({ canManage }: { readonly canManage: boolean }
               >
                 {save.isPending ? 'Saving…' : selected ? 'Update' : 'Save'}
               </button>
-              <button
-                type="button"
-                className={`button ${styles.buttonQuiet}`}
-                disabled={busy}
-                onClick={() => {
-                  inline.close();
-                }}
-              >
-                Cancel
-              </button>
-              {selected && !archived ? (
-                <button
-                  type="button"
-                  className={`button ${styles.buttonDanger}`}
-                  disabled={busy}
-                  onClick={() => {
-                    requestArchive(selected, 'archive');
-                  }}
-                >
-                  Archive
-                </button>
-              ) : null}
-              {selected && archived ? (
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled={busy}
-                  onClick={() => {
-                    requestArchive(selected, 'restore');
-                  }}
-                >
-                  Restore
-                </button>
-              ) : null}
             </div>
           </form>
         </div>

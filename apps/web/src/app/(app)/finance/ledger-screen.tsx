@@ -22,7 +22,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { type ReactNode, useId, useMemo } from 'react';
 
 import {
-  ChevronDownIcon,
+  CalendarIcon,
   ClockIcon,
   CloseIcon,
   CoinsIcon,
@@ -31,7 +31,6 @@ import {
   FileIcon,
   LayersIcon,
   PlusIcon,
-  SortIcon,
   UndoIcon,
   UserIcon,
   UsersIcon,
@@ -40,9 +39,12 @@ import { addDays, parseDayRange } from '../../../components/records/filters/date
 import { DateRangeButton } from '../../../components/records/filters/date-range-button';
 import type { FilterField } from '../../../components/records/filters/filter-model';
 import { useFilters } from '../../../components/records/filters/use-filters';
-import { ListToolbar } from '../../../components/records/list-toolbar';
+import { countText, ListToolbar } from '../../../components/records/list-toolbar';
 import { Notice } from '../../../components/records/notice';
+import { MobileList } from '../../../components/records/mobile-list';
 import { Pagination } from '../../../components/records/pagination';
+import recordStyles from '../../../components/records/records.module.css';
+import { SortMenu, type SortOption } from '../../../components/records/sort-menu';
 import { useParamWriter } from '../../../components/records/url-state';
 import { useDetailReveal } from '../../../components/records/use-detail-reveal';
 import { useIsMobile } from '../../../components/records/use-is-mobile';
@@ -50,7 +52,7 @@ import { useListState } from '../../../components/records/use-list-state';
 import { useRecordList } from '../../../components/records/use-record-list';
 import { apiRequest } from '../../../lib/api/client';
 import { describeApiError } from '../../../lib/api/form-errors';
-import { formatDate, formatDateTime } from '../../../lib/format';
+import { formatDate, formatDateTime, rateText } from '../../../lib/format';
 import { useHasPermission, useSession } from '../../../lib/session/session-provider';
 import orderStyles from '../orders/orders.module.css';
 import styles from './finance.module.css';
@@ -63,8 +65,6 @@ import {
   LEDGER_PATH,
   LEDGER_ROUTE,
   monthLabel,
-  rateShort,
-  rateText,
 } from './finance-display';
 import { FinanceHeader, InfoNote, LedgerStatusBadge, Pairs, useLedgerEntry } from './finance-parts';
 import { ScrollArea } from '../../../components/records/scroll-area';
@@ -75,7 +75,7 @@ const SORT_OPTIONS = [
   { value: 'number:desc', field: 'Transaction ID', direction: 'newest' },
   { value: 'amountUsd:desc', field: 'USD Value', direction: 'largest' },
   { value: 'amountUsd:asc', field: 'USD Value', direction: 'smallest' },
-] as const;
+] as const satisfies readonly SortOption[];
 const SORT_FIELDS = ['transactionDate', 'number', 'amountUsd'] as const;
 
 /**
@@ -89,7 +89,7 @@ export function LedgerScreen() {
   const write = useParamWriter();
   const mobile = useIsMobile();
   const canPost = useHasPermission('finance.post');
-  const ids = { heading: useId(), sort: useId() };
+  const ids = { heading: useId() };
 
   const list = useListState({ sort: 'transactionDate', order: 'desc', sortFields: SORT_FIELDS });
   const selectedId = params.get('selected');
@@ -170,7 +170,7 @@ export function LedgerScreen() {
     },
     page: list.state.page,
     pageSize: list.state.pageSize,
-    loadMore: false,
+    loadMore: mobile,
   });
 
   const select = (entry: LedgerEntrySummary) => {
@@ -180,15 +180,17 @@ export function LedgerScreen() {
       write({ selected: entry.id });
     }
   };
-  const sortOption =
-    SORT_OPTIONS.find((option) => option.value === `${list.state.sort}:${list.state.order}`) ??
-    SORT_OPTIONS[0];
+
+  const emptyText =
+    list.state.search || filters.count > 0 || range
+      ? 'No transaction matches these filters.'
+      : 'No transactions yet.';
 
   return (
     <div className="page-container">
       <FinanceHeader
-        title="Finance"
-        subtitle="Post deposits and expenses, reconcile balances and manage internal invoices"
+        title="Ledger"
+        subtitle="Post deposits and expenses and reconcile balances"
         actions={
           canPost ? (
             <>
@@ -256,12 +258,13 @@ export function LedgerScreen() {
 
       <div className={orderStyles.toolbarRow}>
         <ListToolbar
+          count={countText(entries.total, 'transaction')}
           search={list.state.search}
           onSearch={list.setSearch}
           searchLabel="Search transaction, customer or employee"
           filters={filters}
           trailing={
-            <div className={orderStyles.toolbarTrailing}>
+            <div className={recordStyles.toolbarTrailing}>
               <DateRangeButton
                 value={range}
                 subject="Transaction"
@@ -270,48 +273,16 @@ export function LedgerScreen() {
                   write({ from: next?.from ?? null, to: next?.to ?? null, page: null });
                 }}
               />
-              <div className={orderStyles.sortBox}>
-                <span className={orderStyles.sortFace} aria-hidden="true">
-                  <SortIcon size={20} />
-                  <span className={orderStyles.notMobile}>
-                    Sort: <strong>{sortOption.field}</strong> ({sortOption.direction})
-                  </span>
-                  <span className={orderStyles.mobileOnly}>Sort</span>
-                  <ChevronDownIcon size={18} />
-                </span>
-                <label htmlFor={ids.sort} className="visually-hidden">
-                  Sort transactions
-                </label>
-                <select
-                  id={ids.sort}
-                  className={orderStyles.sortSelect}
-                  value={sortOption.value}
-                  onChange={(event) => {
-                    const [sort = 'transactionDate', direction = 'desc'] =
-                      event.target.value.split(':');
-                    const isDefault = sort === 'transactionDate' && direction === 'desc';
-                    write({
-                      sort: isDefault ? null : sort,
-                      order: isDefault ? null : direction,
-                      page: null,
-                    });
-                  }}
-                >
-                  {SORT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.field} ({option.direction})
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <SortMenu
+                label="Sort transactions"
+                options={SORT_OPTIONS}
+                sort={list.state.sort}
+                order={list.state.order}
+                onSort={list.setSort}
+              />
             </div>
           }
         />
-        <p className={orderStyles.orderCount} aria-live="polite">
-          {entries.total === null
-            ? ''
-            : `${String(entries.total)} ${entries.total === 1 ? 'transaction' : 'transactions'}`}
-        </p>
       </div>
 
       <Notice
@@ -325,138 +296,147 @@ export function LedgerScreen() {
         }
       />
 
-      <section className={`panel ${orderStyles.tableCard}`} aria-labelledby={ids.heading}>
-        <h2 id={ids.heading} className="visually-hidden">
-          Ledger transactions
-        </h2>
-        <ScrollArea className={styles.tableScroll}>
-          <table className={`data-table ${styles.ledgerTable}`} aria-busy={entries.fetching}>
-            <thead>
-              <tr>
-                <th scope="col">
-                  <span className={styles.wideOnly}>Transaction ID</span>
-                  <span className={styles.narrowOnly}>
-                    Transaction /<br />
-                    Account
-                  </span>
-                </th>
-                <th scope="col" className={styles.wideOnly}>
-                  Account
-                </th>
-                <th scope="col" className={styles.wideOnly}>
-                  Type
-                </th>
-                <th scope="col">
-                  <span className={styles.wideOnly}>Date</span>
-                  <span className={styles.narrowOnly}>
-                    Date /<br />
-                    Original
-                  </span>
-                </th>
-                <th scope="col" className={`${styles.wideOnly} ${styles.numeric}`}>
-                  Original Amount
-                </th>
-                <th scope="col" className={styles.desktopOnly}>
-                  Rate Snapshot
-                </th>
-                <th scope="col" className={`${styles.wideOnly} ${styles.numeric}`}>
-                  USD Value
-                </th>
-                <th scope="col" className={styles.desktopOnly}>
-                  Reference
-                </th>
-                <th scope="col">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.items.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className={orderStyles.emptyCell}>
-                    {entries.fetching
-                      ? 'Loading…'
-                      : list.state.search || filters.count > 0 || range
-                        ? 'No transaction matches these filters.'
-                        : 'No transactions yet.'}
-                  </td>
-                </tr>
-              ) : (
-                entries.items.map((entry) => {
-                  const selected = entry.id === selectedId;
-                  return (
-                    <tr
-                      key={entry.id}
-                      className={`${orderStyles.clickableRow}${selected ? ' is-selected' : ''}`}
-                      onClick={(event) => {
-                        if ((event.target as Element).closest('a, button')) return;
-                        select(entry);
-                      }}
+      {mobile ? (
+        <MobileList
+          caption="Ledger transactions"
+          records={entries}
+          noun="transactions"
+          idPrefix={ids.heading}
+          emptyText={emptyText}
+          onSelect={select}
+          title={(entry) => entry.number}
+          card={(entry) => ({
+            leading: <LayersIcon size={26} />,
+            badge: <LedgerStatusBadge status={entry.status} />,
+            lines: [
+              { label: 'Account', icon: <UserIcon size={18} />, value: entry.account.name },
+              { label: 'Type', icon: <FileIcon size={18} />, value: entry.typeLabel },
+              {
+                label: 'Date',
+                icon: <CalendarIcon size={18} />,
+                value: formatDate(entry.transactionDate),
+              },
+              {
+                label: 'Amount',
+                icon: <CoinsIcon size={18} />,
+                value: (
+                  <>
+                    {entry.currency === 'USD'
+                      ? null
+                      : `${formatMoney(entry.currency, entry.amount)} · `}
+                    <span
+                      className={`${recordStyles.nowrap} ${isNegative(entry.signedUsd) ? styles.negative : styles.positive}`}
                     >
-                      <td>
-                        <span className={styles.stack}>
-                          <button
-                            type="button"
-                            className={styles.numberButton}
-                            aria-current={selected ? 'true' : undefined}
-                            onClick={() => {
-                              select(entry);
-                            }}
-                          >
-                            {entry.number}
-                          </button>
-                          <span className={styles.narrowOnly}>{entry.account.name}</span>
-                          <span className={`${styles.narrowOnly} ${styles.typeLine}`}>
-                            {entry.typeLabel}
-                          </span>
-                          <span
-                            className={`${styles.narrowOnly} ${isNegative(entry.signedUsd) ? styles.negative : styles.positive}`}
-                          >
-                            {formatSignedUsd(entry.signedUsd)}
-                          </span>
-                        </span>
-                      </td>
-                      <td className={styles.wideOnly}>{entry.account.name}</td>
-                      <td className={styles.wideOnly}>{entry.typeLabel}</td>
-                      <td className={orderStyles.dateCell}>
-                        <span className={styles.stack}>
-                          <span>{formatDate(entry.transactionDate)}</span>
-                          <span className={styles.narrowOnly}>
-                            {formatMoney(entry.currency, entry.amount)}
-                          </span>
-                        </span>
-                      </td>
-                      <td className={`${styles.wideOnly} ${styles.numeric}`}>
-                        {formatMoney(entry.currency, entry.amount)}
-                      </td>
-                      <td className={styles.desktopOnly}>
-                        {rateShort(entry.currency, entry.unitsPerUsd)}
-                      </td>
-                      <td
-                        className={`${styles.wideOnly} ${styles.numeric} ${isNegative(entry.signedUsd) ? styles.negative : styles.positive}`}
+                      {formatSignedUsd(entry.signedUsd)}
+                    </span>
+                  </>
+                ),
+              },
+            ],
+          })}
+        />
+      ) : (
+        <section className={`panel ${orderStyles.tableCard}`} aria-labelledby={ids.heading}>
+          <h2 id={ids.heading} className="visually-hidden">
+            Ledger transactions
+          </h2>
+          <ScrollArea className={styles.tableScroll}>
+            <table className={`data-table ${styles.ledgerTable}`} aria-busy={entries.fetching}>
+              <thead>
+                <tr>
+                  <th scope="col">Transaction ID</th>
+                  <th scope="col">Account</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Date</th>
+                  <th scope="col" className={styles.numeric}>
+                    Original Amount
+                  </th>
+                  <th scope="col" className={styles.desktopOnly}>
+                    Rate Snapshot
+                  </th>
+                  <th scope="col" className={styles.numeric}>
+                    USD Value
+                  </th>
+                  <th scope="col" className={styles.desktopOnly}>
+                    Reference
+                  </th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {entries.items.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className={orderStyles.emptyCell}>
+                      {entries.fetching ? 'Loading…' : emptyText}
+                    </td>
+                  </tr>
+                ) : (
+                  entries.items.map((entry) => {
+                    const selected = entry.id === selectedId;
+                    return (
+                      <tr
+                        key={entry.id}
+                        className={`${orderStyles.clickableRow}${selected ? ' is-selected' : ''}`}
+                        onClick={(event) => {
+                          if ((event.target as Element).closest('a, button')) return;
+                          select(entry);
+                        }}
                       >
-                        {formatSignedUsd(entry.signedUsd)}
-                      </td>
-                      <td className={styles.desktopOnly}>{entry.reference ?? '—'}</td>
-                      <td>
-                        <LedgerStatusBadge status={entry.status} />
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </ScrollArea>
-        {entries.total !== null && entries.total > 0 ? (
-          <Pagination
-            page={entries.page}
-            pageSize={entries.pageSize}
-            total={entries.total}
-            noun="transactions"
-            onPage={list.setPage}
-            onPageSize={list.setPageSize}
-          />
-        ) : null}
-      </section>
+                        <td>
+                          <span className={styles.stack}>
+                            <button
+                              type="button"
+                              className={styles.numberButton}
+                              aria-current={selected ? 'true' : undefined}
+                              onClick={() => {
+                                select(entry);
+                              }}
+                            >
+                              {entry.number}
+                            </button>
+                          </span>
+                        </td>
+                        <td>{entry.account.name}</td>
+                        <td>{entry.typeLabel}</td>
+                        <td className={orderStyles.dateCell}>
+                          <span className={styles.stack}>
+                            <span>{formatDate(entry.transactionDate)}</span>
+                          </span>
+                        </td>
+                        <td className={styles.numeric}>
+                          {formatMoney(entry.currency, entry.amount)}
+                        </td>
+                        <td className={styles.desktopOnly}>
+                          {rateText(entry.currency, entry.unitsPerUsd)}
+                        </td>
+                        <td
+                          className={`${styles.numeric} ${isNegative(entry.signedUsd) ? styles.negative : styles.positive}`}
+                        >
+                          {formatSignedUsd(entry.signedUsd)}
+                        </td>
+                        <td className={styles.desktopOnly}>{entry.reference ?? '—'}</td>
+                        <td>
+                          <LedgerStatusBadge status={entry.status} />
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </ScrollArea>
+          {entries.total !== null && entries.total > 0 ? (
+            <Pagination
+              page={entries.page}
+              pageSize={entries.pageSize}
+              total={entries.total}
+              noun="transactions"
+              onPage={list.setPage}
+              onPageSize={list.setPageSize}
+            />
+          ) : null}
+        </section>
+      )}
 
       {selectedId && !mobile ? (
         <div ref={detail.ref}>

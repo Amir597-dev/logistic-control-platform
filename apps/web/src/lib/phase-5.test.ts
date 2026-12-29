@@ -10,7 +10,6 @@ import {
   operationStateLabel,
   orderCargoText,
   postingPath,
-  rateText,
   signedAmount,
 } from '../app/(app)/operations/operation-display';
 import { checkPdfFile, operationTimeline } from '../app/(app)/operations/operation-parts';
@@ -67,7 +66,6 @@ describe('operation display', () => {
     expect(formatDjf('88500.5000')).toBe('DJF 88,500.5');
     expect(formatUsdCents('500.0000')).toBe('USD 500.00');
     expect(formatUsdCents('0.5627')).toBe('USD 0.5627');
-    expect(rateText('177.00000000')).toBe('177.00 DJF per USD');
     expect(formatFileSize(10 * 1024 * 1024)).toBe('10 MB');
     expect(formatFileSize(1.5 * 1024 * 1024)).toBe('1.5 MB');
     expect(formatFileSize(300)).toBe('1 KB');

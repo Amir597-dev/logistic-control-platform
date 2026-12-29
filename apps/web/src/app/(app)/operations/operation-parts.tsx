@@ -36,7 +36,7 @@ import { OrderStatusBadge } from '../../../components/status-badge';
 import { apiRequest } from '../../../lib/api/client';
 import { describeApiError } from '../../../lib/api/form-errors';
 import { ApiError } from '../../../lib/api/errors';
-import { formatDateTime } from '../../../lib/format';
+import { formatDateTime, rateText } from '../../../lib/format';
 import { useHasPermission } from '../../../lib/session/session-provider';
 import { PartyCombobox } from '../orders/party-combobox';
 import {
@@ -46,7 +46,6 @@ import {
   formatUsdCents,
   OPERATIONS_PATH,
   orderCargoText,
-  rateText,
 } from './operation-display';
 import styles from './operations.module.css';
 import { ScrollArea } from '../../../components/records/scroll-area';
@@ -455,7 +454,7 @@ export function operationTimeline(operation: OperationDetail): readonly Timeline
     entries.push({
       at: first.createdAt,
       title: 'Operation posted',
-      detail: `${formatDjf(first.amountDjf)} at the saved ${rateText(first.unitsPerUsd)} rate equals ${formatUsdCents(first.amountUsd)}.`,
+      detail: `${formatDjf(first.amountDjf)} at the saved rate (${rateText('DJF', first.unitsPerUsd)}) equals ${formatUsdCents(first.amountUsd)}.`,
     });
   }
   if (operation.statusEffect) {

@@ -7,33 +7,6 @@
 
 /* ------------------------------------------------------------ header */
 
-.pageHeader {
-  margin-bottom: var(--space-3);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.titleBlock {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2) var(--space-4);
-}
-
-.titleBlock h1 {
-  font-size: 34px;
-}
-
-.subtitle {
-  padding-left: var(--space-4);
-  color: var(--navy-800);
-  font-size: 17px;
-  border-left: 1px solid var(--gray-300);
-}
-
 .headerActions {
   display: flex;
   flex-wrap: wrap;
@@ -1142,10 +1115,6 @@
 
 /* ------------------------------------------------------------ responsive */
 
-.mobileOnly {
-  display: none;
-}
-
 @media (max-width: 1199px) {
   .split,
   .splitThree {
@@ -1166,16 +1135,6 @@
 }
 
 @media (max-width: 767px) {
-  .titleBlock h1 {
-    font-size: 28px;
-  }
-
-  .subtitle {
-    padding-left: 0;
-    font-size: 15px;
-    border-left: 0;
-  }
-
   .reportHeadTitle h2 {
     font-size: 22px;
   }
@@ -1235,10 +1194,6 @@
 
   .notMobile {
     display: none;
-  }
-
-  .mobileOnly {
-    display: initial;
   }
 
   .donut {

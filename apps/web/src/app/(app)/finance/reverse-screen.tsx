@@ -35,7 +35,7 @@ import {
 } from '../../../components/toast/toast-store';
 import { apiRequest } from '../../../lib/api/client';
 import { describeApiError } from '../../../lib/api/form-errors';
-import { businessToday, formatDate, formatDateTime } from '../../../lib/format';
+import { businessToday, formatDate, formatDateTime, rateText } from '../../../lib/format';
 import { useSession } from '../../../lib/session/session-provider';
 import styles from './finance.module.css';
 import {
@@ -48,7 +48,6 @@ import {
   isNegativeBalance,
   LEDGER_PATH,
   LEDGER_ROUTE,
-  rateText,
 } from './finance-display';
 import {
   apiFields,

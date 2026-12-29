@@ -31,7 +31,7 @@ import { DateRangeButton } from '../../../../components/records/filters/date-ran
 import { Notice } from '../../../../components/records/notice';
 import { Pagination } from '../../../../components/records/pagination';
 import { useListState } from '../../../../components/records/use-list-state';
-import { formatDate } from '../../../../lib/format';
+import { formatDate, rateText } from '../../../../lib/format';
 import { useHasPermission } from '../../../../lib/session/session-provider';
 import { Breadcrumb } from '../../finance/finance-parts';
 import orderStyles from '../../orders/orders.module.css';
@@ -41,7 +41,6 @@ import {
   formatSignedUsd,
   formatUsd,
   isNegative,
-  rateShort,
   REPORT_ROUTES,
   REPORTS_API,
 } from '../report-display';
@@ -151,7 +150,7 @@ function TransactionsScreen({ accountType }: { readonly accountType: AccountType
 
   return (
     <div className="page-container">
-      <ReportsHeader />
+      <ReportsHeader title="Financial reports" />
       <Breadcrumb
         items={[
           { label: 'Reports', href: REPORT_ROUTES.overview },
@@ -600,7 +599,7 @@ function EntryRow({ row }: { readonly row: TransactionReportRow }) {
       <td>{row.description}</td>
       <td className={styles.numeric}>{formatMoney(row.currency, row.amount)}</td>
       <td className={`${styles.numeric} ${styles.desktopOnly}`}>
-        {rateShort(row.currency, row.unitsPerUsd)}
+        {rateText(row.currency, row.unitsPerUsd)}
       </td>
       <td className={styles.notMobile}>
         {row.paymentMethod ? PAYMENT_METHOD_LABELS[row.paymentMethod] : '—'}

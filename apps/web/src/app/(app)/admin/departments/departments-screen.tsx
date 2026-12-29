@@ -13,8 +13,7 @@ import { ArchivedBadge, type Column, DataTable } from '../../../../components/re
 import { TextField } from '../../../../components/records/fields';
 import { RECORD_STATUS_FIELD } from '../../../../components/records/filters/filter-model';
 import { useFilters } from '../../../../components/records/filters/use-filters';
-import { ListHeading } from '../../../../components/records/list-heading';
-import { ListToolbar } from '../../../../components/records/list-toolbar';
+import { countText, ListToolbar } from '../../../../components/records/list-toolbar';
 import { Notice } from '../../../../components/records/notice';
 import {
   clearErrorToasts,
@@ -323,6 +322,42 @@ export function DepartmentsScreen() {
               />
             </div>
             <div className={styles.actions}>
+              <div className={styles.actionsStart}>
+                {selected && !archived && !selected.isSeeded ? (
+                  <button
+                    type="button"
+                    className={`button ${styles.buttonDanger}`}
+                    disabled={busy}
+                    onClick={() => {
+                      requestArchive(selected, 'archive');
+                    }}
+                  >
+                    Archive
+                  </button>
+                ) : null}
+                {selected && archived ? (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      requestArchive(selected, 'restore');
+                    }}
+                  >
+                    Restore
+                  </button>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={busy}
+                onClick={() => {
+                  inline.close();
+                }}
+              >
+                Cancel
+              </button>
               <button
                 type="submit"
                 className="button button-primary"
@@ -331,40 +366,6 @@ export function DepartmentsScreen() {
               >
                 {save.isPending ? 'Saving…' : selected ? 'Update' : 'Save'}
               </button>
-              <button
-                type="button"
-                className={`button ${styles.buttonQuiet}`}
-                disabled={busy}
-                onClick={() => {
-                  inline.close();
-                }}
-              >
-                Cancel
-              </button>
-              {selected && !archived && !selected.isSeeded ? (
-                <button
-                  type="button"
-                  className={`button ${styles.buttonDanger}`}
-                  disabled={busy}
-                  onClick={() => {
-                    requestArchive(selected, 'archive');
-                  }}
-                >
-                  Archive
-                </button>
-              ) : null}
-              {selected && archived ? (
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled={busy}
-                  onClick={() => {
-                    requestArchive(selected, 'restore');
-                  }}
-                >
-                  Restore
-                </button>
-              ) : null}
             </div>
             {selected?.isSeeded ? (
               <p className={styles.hint}>
@@ -376,13 +377,16 @@ export function DepartmentsScreen() {
       ) : null}
 
       <section className={styles.listSection} aria-labelledby={listTitleId}>
+        <h2 id={listTitleId} className="visually-hidden">
+          Departments
+        </h2>
         <ListToolbar
+          count={countText(list.data ? rows.length : null, 'department')}
           search={search}
           onSearch={listState.setSearch}
           searchLabel="Search by code or name"
           filters={filters}
         />
-        <ListHeading id={listTitleId} title="Departments" total={list.data ? rows.length : null} />
         {list.isError ? (
           <Notice
             message={{

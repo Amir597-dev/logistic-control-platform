@@ -18,11 +18,12 @@ import type { z } from 'zod';
 import { CloseIcon, FileIcon, InfoIcon, LockIcon, PlusIcon } from '../../../components/icons';
 import { describeApiError } from '../../../lib/api/form-errors';
 import { clearErrorToasts, showToast } from '../../../components/toast/toast-store';
+import { PageHeader } from '../../../components/records/page-header';
 import { FINANCE_TABS } from '../../../components/records/section-tab-model';
 import { SectionTabs } from '../../../components/records/section-tabs';
 import { apiRequest, apiRequestFile, queryString } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
-import { formatDate } from '../../../lib/format';
+import { formatDate, rateText } from '../../../lib/format';
 import orderStyles from '../orders/orders.module.css';
 import { PartyCombobox } from '../orders/party-combobox';
 import styles from './finance.module.css';
@@ -36,7 +37,6 @@ import {
   LEDGER_PATH,
   LEDGER_STATUS_CLASS,
   ledgerStatusLabel,
-  rateText,
 } from './finance-display';
 
 // ---------------------------------------------------------------------------
@@ -149,24 +149,18 @@ export function FinanceHeader({
   title,
   subtitle,
   actions,
-  tabs = true,
 }: {
   readonly title: string;
   readonly subtitle: string;
   readonly actions?: ReactNode;
-  readonly tabs?: boolean;
 }) {
   return (
-    <>
-      <header className={styles.pageHeader}>
-        <div className={styles.titleBlock}>
-          <h1>{title}</h1>
-          <p className={styles.subtitle}>{subtitle}</p>
-        </div>
-        {actions ? <div className={styles.headerActions}>{actions}</div> : null}
-      </header>
-      {tabs ? <SectionTabs label="Finance pages" tabs={FINANCE_TABS} /> : null}
-    </>
+    <PageHeader
+      title={title}
+      subtitle={subtitle}
+      actions={actions}
+      tabs={<SectionTabs label="Finance pages" tabs={FINANCE_TABS} />}
+    />
   );
 }
 
@@ -272,7 +266,7 @@ export function RateSnapshot({
           <dl className={styles.snapshotMeta}>
             <div>
               <dt>Effective date:</dt>
-              <dd>{formatDate(rate.effectiveDate)}</dd>
+              <dd>{formatDate(rate.effectiveDate) || '—'}</dd>
             </div>
             <div>
               <dt>Rate source:</dt>

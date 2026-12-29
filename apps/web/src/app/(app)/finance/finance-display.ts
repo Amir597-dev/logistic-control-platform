@@ -51,18 +51,6 @@ export function formatMoney(currency: Currency, value: string): string {
   return `${currency} ${formatCents(value)}`;
 }
 
-/** "154.25 ETB = USD 1.00" for a rate stated as units per 1 USD (templates). */
-export function rateText(currency: Currency, unitsPerUsd: string): string {
-  if (currency === 'USD') return 'USD 1.00 = USD 1.00';
-  return `${formatDecimal(unitsPerUsd, 2)} ${currency} = USD 1.00`;
-}
-
-/** The list's short rate: "154.25 ETB = USD 1", or "1.00" for USD (templates). */
-export function rateShort(currency: Currency, unitsPerUsd: string): string {
-  if (currency === 'USD') return '1.00';
-  return `${formatDecimal(unitsPerUsd, 2)} ${currency} = USD 1`;
-}
-
 export function isNegative(value: string): boolean {
   return value.startsWith('-') && !/^-0(\.0+)?$/.test(value);
 }

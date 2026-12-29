@@ -15,23 +15,28 @@ import { z } from 'zod';
 
 import {
   AlertCircleIcon,
+  CalendarIcon,
   CheckCircleSolidIcon,
-  ChevronDownIcon,
   ChevronRightIcon,
   CloseIcon,
+  CoinsIcon,
+  DocumentLinesIcon,
   ExternalLinkIcon,
   FileIcon,
   LayersIcon,
   PlusIcon,
-  SortIcon,
 } from '../../../components/icons';
 import { addDays, parseDayRange } from '../../../components/records/filters/date-range';
 import { DateRangeButton } from '../../../components/records/filters/date-range-button';
 import type { FilterField } from '../../../components/records/filters/filter-model';
 import { useFilters } from '../../../components/records/filters/use-filters';
-import { ListToolbar } from '../../../components/records/list-toolbar';
+import { countText, ListToolbar } from '../../../components/records/list-toolbar';
 import { Notice } from '../../../components/records/notice';
+import { PageHeader } from '../../../components/records/page-header';
+import { MobileList } from '../../../components/records/mobile-list';
 import { Pagination } from '../../../components/records/pagination';
+import recordStyles from '../../../components/records/records.module.css';
+import { SortMenu, type SortOption } from '../../../components/records/sort-menu';
 import { useParamWriter } from '../../../components/records/url-state';
 import { useDetailReveal } from '../../../components/records/use-detail-reveal';
 import { useIsMobile } from '../../../components/records/use-is-mobile';
@@ -68,7 +73,7 @@ const SORT_OPTIONS = [
   { value: 'fileNumber:asc', field: 'File No.', direction: 'A–Z' },
   { value: 'fileNumber:desc', field: 'File No.', direction: 'Z–A' },
   { value: 'createdAt:desc', field: 'Posted', direction: 'newest' },
-] as const;
+] as const satisfies readonly SortOption[];
 const SORT_FIELDS = ['operationDate', 'fileNumber', 'createdAt'] as const;
 
 /**
@@ -84,7 +89,7 @@ export function OperationsScreen() {
   const canManage = useHasPermission('operations.manage');
   const canOpenOrders =
     session.modules.includes('orders') && session.permissions.includes('orders.view');
-  const ids = { heading: useId(), sort: useId() };
+  const ids = { heading: useId() };
   const [changingOrder, setChangingOrder] = useState(false);
 
   const list = useListState({ sort: 'operationDate', order: 'desc', sortFields: SORT_FIELDS });
@@ -147,7 +152,7 @@ export function OperationsScreen() {
     },
     page: list.state.page,
     pageSize: list.state.pageSize,
-    loadMore: false,
+    loadMore: mobile,
   });
 
   const select = (operation: OperationSummary) => {
@@ -157,28 +162,32 @@ export function OperationsScreen() {
       write({ selected: operation.id });
     }
   };
-  const sortOption =
-    SORT_OPTIONS.find((option) => option.value === `${list.state.sort}:${list.state.order}`) ??
-    SORT_OPTIONS[0];
   const newHref = order.data?.acceptsOperations
     ? `/operations/new?orderId=${order.data.id}`
     : '/operations/new';
   const allOrders = orderId === null;
 
+  const emptyText =
+    list.state.search || filters.count > 0 || range
+      ? 'No operation matches these filters.'
+      : order.data
+        ? `Order ${order.data.orderNumber} has no operations yet.`
+        : 'No operations yet.';
+
   return (
     <div className="page-container">
-      <header className={orderStyles.listHeader}>
-        <div className={orderStyles.listTitleBlock}>
-          <h1>Operations</h1>
-          <p className={orderStyles.subtitle}>Manage order operations and documents</p>
-        </div>
-        {canManage ? (
-          <Link href={newHref} className={`button button-primary ${orderStyles.newOrder}`}>
-            <PlusIcon size={22} />
-            New operation
-          </Link>
-        ) : null}
-      </header>
+      <PageHeader
+        title="Operations"
+        subtitle="Manage order operations and documents"
+        actions={
+          canManage ? (
+            <Link href={newHref} className="button button-primary">
+              <PlusIcon size={22} />
+              New operation
+            </Link>
+          ) : null
+        }
+      />
 
       {changingOrder ? (
         <div className={styles.orderPickerRow}>
@@ -260,6 +269,7 @@ export function OperationsScreen() {
 
       <div className={orderStyles.toolbarRow}>
         <ListToolbar
+          count={countText(operations.total, 'operation')}
           search={list.state.search}
           onSearch={list.setSearch}
           searchLabel={
@@ -269,7 +279,7 @@ export function OperationsScreen() {
           }
           filters={filters}
           trailing={
-            <div className={orderStyles.toolbarTrailing}>
+            <div className={recordStyles.toolbarTrailing}>
               <DateRangeButton
                 value={range}
                 subject="Operation"
@@ -278,48 +288,16 @@ export function OperationsScreen() {
                   write({ from: next?.from ?? null, to: next?.to ?? null, page: null });
                 }}
               />
-              <div className={orderStyles.sortBox}>
-                <span className={orderStyles.sortFace} aria-hidden="true">
-                  <SortIcon size={20} />
-                  <span className={orderStyles.notMobile}>
-                    Sort: <strong>{sortOption.field}</strong> ({sortOption.direction})
-                  </span>
-                  <span className={orderStyles.mobileOnly}>Sort</span>
-                  <ChevronDownIcon size={18} />
-                </span>
-                <label htmlFor={ids.sort} className="visually-hidden">
-                  Sort operations
-                </label>
-                <select
-                  id={ids.sort}
-                  className={orderStyles.sortSelect}
-                  value={sortOption.value}
-                  onChange={(event) => {
-                    const [sort = 'operationDate', direction = 'desc'] =
-                      event.target.value.split(':');
-                    const isDefault = sort === 'operationDate' && direction === 'desc';
-                    write({
-                      sort: isDefault ? null : sort,
-                      order: isDefault ? null : direction,
-                      page: null,
-                    });
-                  }}
-                >
-                  {SORT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.field} ({option.direction})
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <SortMenu
+                label="Sort operations"
+                options={SORT_OPTIONS}
+                sort={list.state.sort}
+                order={list.state.order}
+                onSort={list.setSort}
+              />
             </div>
           }
         />
-        <p className={orderStyles.orderCount} aria-live="polite">
-          {operations.total === null
-            ? ''
-            : `${String(operations.total)} ${operations.total === 1 ? 'operation' : 'operations'}`}
-        </p>
       </div>
 
       <Notice
@@ -336,218 +314,216 @@ export function OperationsScreen() {
       <div
         className={`${orderStyles.listLayout}${selectedId ? ` ${orderStyles.listLayoutWithPreview}` : ''}`}
       >
-        <section className={`panel ${orderStyles.tableCard}`} aria-labelledby={ids.heading}>
-          <h2 id={ids.heading} className="visually-hidden">
-            {order.data
-              ? `Operations of order ${order.data.orderNumber}`
-              : 'Operations of all orders'}
-          </h2>
-          <ScrollArea className={styles.tableScroll}>
-            <table
-              className={`data-table ${styles.operationsTable}`}
-              aria-busy={operations.fetching}
-            >
-              <thead>
-                <tr>
-                  <th scope="col">
-                    <span className={orderStyles.notMobile}>File No.</span>
-                    <span className={orderStyles.mobileOnly}>
-                      File No.
-                      <br />
-                      Type
+        {mobile ? (
+          <MobileList
+            caption={
+              order.data
+                ? `Operations of order ${order.data.orderNumber}`
+                : 'Operations of all orders'
+            }
+            records={operations}
+            noun="operations"
+            idPrefix={ids.heading}
+            emptyText={emptyText}
+            onSelect={select}
+            title={(operation) => operation.fileNumber}
+            card={(operation) => ({
+              leading: <LayersIcon size={26} />,
+              badge: (
+                <span
+                  className={`${styles.stateBadge}${operation.version > 1 ? ` ${styles.stateCorrected}` : ''}`}
+                >
+                  {operationStateLabel(operation.version)}
+                </span>
+              ),
+              lines: [
+                ...(allOrders
+                  ? [
+                      {
+                        label: 'Order',
+                        icon: <FileIcon size={18} />,
+                        value: `${operation.order.orderNumber} · ${operation.customer.companyName}`,
+                      },
+                    ]
+                  : []),
+                {
+                  label: 'Operation',
+                  icon: <DocumentLinesIcon size={18} />,
+                  value: `${OPERATION_TYPE_LABELS[operation.operationType]} · ${operation.expenseType.name}`,
+                },
+                {
+                  label: 'Amount',
+                  icon: <CoinsIcon size={18} />,
+                  value: `${formatDjf(operation.amountDjf)} · ${formatUsdCents(operation.amountUsd)}`,
+                },
+                {
+                  label: 'Operation date',
+                  icon: <CalendarIcon size={18} />,
+                  value: formatDate(operation.operationDate),
+                },
+                {
+                  label: 'Documents',
+                  value: (
+                    <span className={styles.stack}>
+                      <span>{documentCountText(operation.documents)}</span>
+                      <InvoiceState ready={operation.documents.invoiceReady} />
                     </span>
-                  </th>
-                  <th scope="col" className={orderStyles.notMobile}>
-                    Type
-                  </th>
-                  {allOrders ? (
-                    <th scope="col" className={orderStyles.desktopOnly}>
-                      Order
-                    </th>
-                  ) : null}
-                  <th scope="col">
-                    <span className={orderStyles.notMobile}>Operation Date</span>
-                    <span className={orderStyles.mobileOnly}>
-                      Operation Date
-                      <br />
-                      Expense Type
-                    </span>
-                  </th>
-                  <th scope="col" className={orderStyles.notMobile}>
-                    Expense Type
-                  </th>
-                  <th scope="col" className={`${orderStyles.desktopOnly} ${styles.amountCell}`}>
-                    Original Amount
-                  </th>
-                  <th scope="col" className={`${orderStyles.desktopOnly} ${styles.amountCell}`}>
-                    Converted USD
-                  </th>
-                  <th scope="col" className={styles.compactOnly}>
-                    Amount
-                    <span className={orderStyles.mobileOnly}>
-                      <br />
-                      Status
-                    </span>
-                  </th>
-                  <th scope="col">Documents</th>
-                  <th scope="col" className={orderStyles.notMobile}>
-                    Status
-                  </th>
-                  <th scope="col" className={orderStyles.desktopOnly}>
-                    Created By
-                  </th>
-                  <th scope="col" className={orderStyles.notMobile}>
-                    <span className="visually-hidden">Open</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {operations.items.length === 0 ? (
+                  ),
+                },
+              ],
+            })}
+          />
+        ) : (
+          <section className={`panel ${orderStyles.tableCard}`} aria-labelledby={ids.heading}>
+            <h2 id={ids.heading} className="visually-hidden">
+              {order.data
+                ? `Operations of order ${order.data.orderNumber}`
+                : 'Operations of all orders'}
+            </h2>
+            <ScrollArea className={styles.tableScroll}>
+              <table
+                className={`data-table ${styles.operationsTable}`}
+                aria-busy={operations.fetching}
+              >
+                <thead>
                   <tr>
-                    <td colSpan={12} className={orderStyles.emptyCell}>
-                      {operations.fetching
-                        ? 'Loading…'
-                        : list.state.search || filters.count > 0 || range
-                          ? 'No operation matches these filters.'
-                          : order.data
-                            ? `Order ${order.data.orderNumber} has no operations yet.`
-                            : 'No operations yet.'}
-                    </td>
+                    <th scope="col">File No.</th>
+                    <th scope="col">Type</th>
+                    {allOrders ? (
+                      <th scope="col" className={orderStyles.desktopOnly}>
+                        Order
+                      </th>
+                    ) : null}
+                    <th scope="col">Operation Date</th>
+                    <th scope="col">Expense Type</th>
+                    <th scope="col" className={`${orderStyles.desktopOnly} ${styles.amountCell}`}>
+                      Original Amount
+                    </th>
+                    <th scope="col" className={`${orderStyles.desktopOnly} ${styles.amountCell}`}>
+                      Converted USD
+                    </th>
+                    <th scope="col" className={styles.compactOnly}>
+                      Amount
+                    </th>
+                    <th scope="col">Documents</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" className={orderStyles.desktopOnly}>
+                      Created By
+                    </th>
+                    <th scope="col">
+                      <span className="visually-hidden">Open</span>
+                    </th>
                   </tr>
-                ) : (
-                  operations.items.map((operation) => {
-                    const selected = operation.id === selectedId;
-                    return (
-                      <tr
-                        key={operation.id}
-                        className={`${orderStyles.clickableRow}${selected ? ' is-selected' : ''}`}
-                        onClick={(event) => {
-                          if ((event.target as Element).closest('a, button')) return;
-                          select(operation);
-                        }}
-                      >
-                        <td>
-                          <button
-                            type="button"
-                            className={styles.fileNumberButton}
-                            aria-current={selected ? 'true' : undefined}
-                            onClick={() => {
-                              select(operation);
-                            }}
-                          >
-                            {operation.fileNumber}
-                          </button>
-                          <span
-                            className={`${orderStyles.mobileOnly} ${orderStyles.secondaryLine}`}
-                          >
-                            {OPERATION_TYPE_LABELS[operation.operationType]}
-                          </span>
-                        </td>
-                        <td className={orderStyles.notMobile}>
-                          {OPERATION_TYPE_LABELS[operation.operationType]}
-                        </td>
-                        {allOrders ? (
-                          <td className={orderStyles.desktopOnly}>
+                </thead>
+                <tbody>
+                  {operations.items.length === 0 ? (
+                    <tr>
+                      <td colSpan={12} className={orderStyles.emptyCell}>
+                        {operations.fetching ? 'Loading…' : emptyText}
+                      </td>
+                    </tr>
+                  ) : (
+                    operations.items.map((operation) => {
+                      const selected = operation.id === selectedId;
+                      return (
+                        <tr
+                          key={operation.id}
+                          className={`${orderStyles.clickableRow}${selected ? ' is-selected' : ''}`}
+                          onClick={(event) => {
+                            if ((event.target as Element).closest('a, button')) return;
+                            select(operation);
+                          }}
+                        >
+                          <td>
+                            <button
+                              type="button"
+                              className={styles.fileNumberButton}
+                              aria-current={selected ? 'true' : undefined}
+                              onClick={() => {
+                                select(operation);
+                              }}
+                            >
+                              {operation.fileNumber}
+                            </button>
+                          </td>
+                          <td>{OPERATION_TYPE_LABELS[operation.operationType]}</td>
+                          {allOrders ? (
+                            <td className={orderStyles.desktopOnly}>
+                              <span className={styles.stack}>
+                                <span>{operation.order.orderNumber}</span>
+                                <span className={styles.secondary}>
+                                  {operation.customer.companyName}
+                                </span>
+                              </span>
+                            </td>
+                          ) : null}
+                          <td className={orderStyles.dateCell}>
+                            {formatDate(operation.operationDate)}
+                          </td>
+                          <td>{operation.expenseType.name}</td>
+                          <td className={`${orderStyles.desktopOnly} ${styles.amountCell}`}>
+                            {formatDjf(operation.amountDjf)}
+                          </td>
+                          <td className={`${orderStyles.desktopOnly} ${styles.amountCell}`}>
+                            {formatUsdCents(operation.amountUsd)}
+                          </td>
+                          <td className={styles.compactOnly}>
                             <span className={styles.stack}>
-                              <span>{operation.order.orderNumber}</span>
-                              <span className={styles.secondary}>
-                                {operation.customer.companyName}
+                              <span className={styles.amountLine}>
+                                {formatDjf(operation.amountDjf)}
+                              </span>
+                              <span className={styles.amountLine}>
+                                {formatUsdCents(operation.amountUsd)}
                               </span>
                             </span>
                           </td>
-                        ) : null}
-                        <td className={orderStyles.dateCell}>
-                          {formatDate(operation.operationDate)}
-                          <span
-                            className={`${orderStyles.mobileOnly} ${orderStyles.secondaryLine}`}
-                          >
-                            {operation.expenseType.name}
-                          </span>
-                        </td>
-                        <td className={orderStyles.notMobile}>{operation.expenseType.name}</td>
-                        <td className={`${orderStyles.desktopOnly} ${styles.amountCell}`}>
-                          {formatDjf(operation.amountDjf)}
-                        </td>
-                        <td className={`${orderStyles.desktopOnly} ${styles.amountCell}`}>
-                          {formatUsdCents(operation.amountUsd)}
-                        </td>
-                        <td className={styles.compactOnly}>
-                          <span className={styles.stack}>
-                            <span className={styles.amountLine}>
-                              {formatDjf(operation.amountDjf)}
-                            </span>
-                            <span className={styles.amountLine}>
-                              {formatUsdCents(operation.amountUsd)}
-                            </span>
-                            <span className={orderStyles.mobileOnly}>
-                              <span
-                                className={`${styles.stateBadge}${operation.version > 1 ? ` ${styles.stateCorrected}` : ''}`}
-                                title={operationStateLabel(operation.version)}
-                              >
-                                {operation.version > 1 ? `v${String(operation.version)}` : 'Posted'}
-                                <span className="visually-hidden">
-                                  {operation.version > 1 ? ' (corrected)' : ''}
-                                </span>
+                          <td>
+                            <span className={styles.stack}>
+                              <span className={styles.docSummary}>
+                                <FileIcon size={18} />
+                                {documentCountText(operation.documents)}
                               </span>
+                              <InvoiceState ready={operation.documents.invoiceReady} />
                             </span>
-                          </span>
-                        </td>
-                        <td>
-                          <span className={styles.stack}>
-                            <span className={styles.docSummary}>
-                              <FileIcon size={18} />
-                              {documentCountText(operation.documents)}
+                          </td>
+                          <td>
+                            <span
+                              className={`${styles.stateBadge}${operation.version > 1 ? ` ${styles.stateCorrected}` : ''}`}
+                            >
+                              {operationStateLabel(operation.version)}
                             </span>
-                            {operation.documents.invoiceReady ? (
-                              <span className={`${styles.docNote} ${styles.docReady}`}>
-                                <CheckCircleSolidIcon size={16} />
-                                Invoice PDF ready
-                              </span>
-                            ) : (
-                              <span className={`${styles.docNote} ${styles.docMissingNote}`}>
-                                <AlertCircleIcon size={16} />
-                                Invoice PDF missing
-                              </span>
-                            )}
-                          </span>
-                        </td>
-                        <td className={orderStyles.notMobile}>
-                          <span
-                            className={`${styles.stateBadge}${operation.version > 1 ? ` ${styles.stateCorrected}` : ''}`}
-                          >
-                            {operationStateLabel(operation.version)}
-                          </span>
-                        </td>
-                        <td className={orderStyles.desktopOnly}>
-                          {operation.createdBy.displayName}
-                        </td>
-                        <td className={`${orderStyles.chevronCell} ${orderStyles.notMobile}`}>
-                          <Link
-                            href={`/operations/${operation.id}`}
-                            className={orderStyles.chevronLink}
-                            aria-label={`Open operation ${operation.fileNumber}`}
-                          >
-                            <ChevronRightIcon size={20} />
-                          </Link>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </ScrollArea>
-          {operations.total !== null && operations.total > 0 ? (
-            <Pagination
-              page={operations.page}
-              pageSize={operations.pageSize}
-              total={operations.total}
-              noun="operations"
-              onPage={list.setPage}
-              onPageSize={list.setPageSize}
-            />
-          ) : null}
-        </section>
+                          </td>
+                          <td className={orderStyles.desktopOnly}>
+                            {operation.createdBy.displayName}
+                          </td>
+                          <td className={orderStyles.chevronCell}>
+                            <Link
+                              href={`/operations/${operation.id}`}
+                              className={orderStyles.chevronLink}
+                              aria-label={`Open operation ${operation.fileNumber}`}
+                            >
+                              <ChevronRightIcon size={20} />
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </ScrollArea>
+            {operations.total !== null && operations.total > 0 ? (
+              <Pagination
+                page={operations.page}
+                pageSize={operations.pageSize}
+                total={operations.total}
+                noun="operations"
+                onPage={list.setPage}
+                onPageSize={list.setPageSize}
+              />
+            ) : null}
+          </section>
+        )}
 
         {selectedId && !mobile ? (
           <div ref={detail.ref}>
@@ -561,6 +537,20 @@ export function OperationsScreen() {
         ) : null}
       </div>
     </div>
+  );
+}
+
+function InvoiceState({ ready }: { readonly ready: boolean }) {
+  return ready ? (
+    <span className={`${styles.docNote} ${styles.docReady}`}>
+      <CheckCircleSolidIcon size={16} />
+      Invoice PDF ready
+    </span>
+  ) : (
+    <span className={`${styles.docNote} ${styles.docMissingNote}`}>
+      <AlertCircleIcon size={16} />
+      Invoice PDF missing
+    </span>
   );
 }
 

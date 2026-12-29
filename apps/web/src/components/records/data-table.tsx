@@ -12,6 +12,8 @@ export interface Column<T> {
   readonly render: (row: T) => ReactNode;
   /** Set when the API can sort by this column (the value sent as `sort`). */
   readonly sortField?: string;
+  /** How the Sort button names the directions: "newest" for dates and running codes. */
+  readonly sortAs?: 'text' | 'newest';
   readonly numeric?: boolean;
   /**
    * The column that names the record. When rows are selectable its value is a
@@ -69,84 +71,160 @@ function isRowClick(event: MouseEvent<HTMLElement>): boolean {
   return (window.getSelection()?.toString() ?? '') === '';
 }
 
+/** The record's name: a button when rows can be opened, which is how keyboard users open one. */
+function RowTitle({
+  id,
+  selected,
+  onSelect,
+  children,
+}: {
+  readonly id: string;
+  readonly selected: boolean;
+  readonly onSelect?: () => void;
+  readonly children: ReactNode;
+}) {
+  if (!onSelect) return children;
+  return (
+    <button
+      type="button"
+      id={id}
+      className={styles.rowLink}
+      aria-current={selected ? 'true' : undefined}
+      onClick={onSelect}
+    >
+      {children}
+    </button>
+  );
+}
+
+export type RecordCardsProps<T extends { readonly id: string }> = Pick<
+  DataTableProps<T>,
+  | 'caption'
+  | 'rows'
+  | 'loading'
+  | 'emptyText'
+  | 'idPrefix'
+  | 'selectedId'
+  | 'onSelect'
+  | 'rowActions'
+  | 'describeRow'
+> & {
+  readonly title: (row: T) => ReactNode;
+  readonly card: (row: T) => CardContent;
+};
+
+/** One card per record: how every list looks on phones. */
+export function RecordCards<T extends { readonly id: string }>(props: RecordCardsProps<T>) {
+  const { rows, onSelect } = props;
+  return (
+    <div aria-busy={props.loading}>
+      {rows.length === 0 ? (
+        <p className={styles.empty}>{props.loading ? 'Loading…' : props.emptyText}</p>
+      ) : (
+        <ul className={styles.cards} aria-label={props.caption}>
+          {rows.map((row) => {
+            const content = props.card(row);
+            const actions = props.rowActions?.(row) ?? [];
+            const selected = props.selectedId === row.id;
+            const select = onSelect
+              ? () => {
+                  onSelect(row);
+                }
+              : undefined;
+            return (
+              <li
+                key={row.id}
+                className={`${styles.card}${selected ? ` ${styles.cardSelected}` : ''}${select ? ` ${styles.clickableRow}` : ''}`}
+                onClick={
+                  select
+                    ? (event) => {
+                        if (isRowClick(event)) select();
+                      }
+                    : undefined
+                }
+              >
+                {content.leading ? (
+                  <span className={styles.cardLeading} aria-hidden="true">
+                    {content.leading}
+                  </span>
+                ) : null}
+                <div className={styles.cardBody}>
+                  <div className={styles.cardTitle}>
+                    <RowTitle
+                      id={rowButtonId(props.idPrefix, row.id)}
+                      selected={selected}
+                      onSelect={select}
+                    >
+                      {props.title(row)}
+                    </RowTitle>
+                  </div>
+                  <dl className={styles.cardLines}>
+                    {content.lines.map((line) => (
+                      <div key={line.label} className={styles.cardLine}>
+                        <dt>
+                          {line.icon ? <span aria-hidden="true">{line.icon}</span> : null}
+                          <span className="visually-hidden">{line.label}</span>
+                        </dt>
+                        <dd>{line.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+                <div className={styles.cardSide}>
+                  {content.badge}
+                  <RowActionsMenu label={props.describeRow?.(row) ?? row.id} actions={actions} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Every empty value reads "—", so columns may return it as it is. */
+function cellContent(content: ReactNode): ReactNode {
+  return content === null || content === undefined || content === '' ? '—' : content;
+}
+
 /** Accessible list table (or cards on phones) with sortable headers and selectable rows. */
 export function DataTable<T extends { readonly id: string }>(props: DataTableProps<T>) {
   const { columns, rows, onSelect, rowActions, sort, onSort } = props;
   const primary = columns.find((column) => column.primary) ?? columns[0];
   const describeRow = props.describeRow ?? ((row: T) => row.id);
 
-  const primaryContent = (row: T) => {
-    const content = primary?.render(row);
-    if (!onSelect) return content;
-    const selected = props.selectedId === row.id;
-    return (
-      <button
-        type="button"
-        id={rowButtonId(props.idPrefix, row.id)}
-        className={styles.rowLink}
-        aria-current={selected ? 'true' : undefined}
-        onClick={() => {
-          onSelect(row);
-        }}
-      >
-        {content}
-      </button>
-    );
-  };
+  const primaryContent = (row: T) => (
+    <RowTitle
+      id={rowButtonId(props.idPrefix, row.id)}
+      selected={props.selectedId === row.id}
+      onSelect={
+        onSelect
+          ? () => {
+              onSelect(row);
+            }
+          : undefined
+      }
+    >
+      {primary?.render(row)}
+    </RowTitle>
+  );
 
   if (props.layout === 'cards' && props.card) {
-    const card = props.card;
     return (
-      <div aria-busy={props.loading}>
-        {rows.length === 0 ? (
-          <p className={styles.empty}>{props.loading ? 'Loading…' : props.emptyText}</p>
-        ) : (
-          <ul className={styles.cards} aria-label={props.caption}>
-            {rows.map((row) => {
-              const content = card(row);
-              const actions = rowActions?.(row) ?? [];
-              const selected = props.selectedId === row.id;
-              return (
-                <li
-                  key={row.id}
-                  className={`${styles.card}${selected ? ` ${styles.cardSelected}` : ''}${onSelect ? ` ${styles.clickableRow}` : ''}`}
-                  onClick={
-                    onSelect
-                      ? (event) => {
-                          if (isRowClick(event)) onSelect(row);
-                        }
-                      : undefined
-                  }
-                >
-                  {content.leading ? (
-                    <span className={styles.cardLeading} aria-hidden="true">
-                      {content.leading}
-                    </span>
-                  ) : null}
-                  <div className={styles.cardBody}>
-                    <div className={styles.cardTitle}>{primaryContent(row)}</div>
-                    <dl className={styles.cardLines}>
-                      {content.lines.map((line) => (
-                        <div key={line.label} className={styles.cardLine}>
-                          <dt>
-                            {line.icon ? <span aria-hidden="true">{line.icon}</span> : null}
-                            <span className="visually-hidden">{line.label}</span>
-                          </dt>
-                          <dd>{line.value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </div>
-                  <div className={styles.cardSide}>
-                    {content.badge}
-                    <RowActionsMenu label={describeRow(row)} actions={actions} />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
+      <RecordCards
+        caption={props.caption}
+        rows={rows}
+        loading={props.loading}
+        emptyText={props.emptyText}
+        idPrefix={props.idPrefix}
+        selectedId={props.selectedId}
+        onSelect={onSelect}
+        rowActions={rowActions}
+        describeRow={props.describeRow}
+        title={(row) => primary?.render(row)}
+        card={props.card}
+      />
     );
   }
 
@@ -225,7 +303,7 @@ export function DataTable<T extends { readonly id: string }>(props: DataTablePro
                 >
                   {columns.map((column) => (
                     <td key={column.key} className={column.numeric ? styles.numeric : undefined}>
-                      {column === primary ? primaryContent(row) : column.render(row)}
+                      {column === primary ? primaryContent(row) : cellContent(column.render(row))}
                     </td>
                   ))}
                   {rowActions ? (

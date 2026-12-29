@@ -137,7 +137,7 @@ export function EmployeesScreen() {
   );
 
   const columns: Column<Employee>[] = [
-    { key: 'code', header: 'Code', sortField: 'code', render: (row) => row.code },
+    { key: 'code', header: 'Code', sortField: 'code', sortAs: 'newest', render: (row) => row.code },
     {
       key: 'fullName',
       header: 'Full name',
@@ -146,11 +146,12 @@ export function EmployeesScreen() {
       render: (row) => row.fullName,
     },
     { key: 'department', header: 'Department', render: (row) => row.department.name },
-    { key: 'telephone', header: 'Telephone', render: (row) => row.telephone ?? '' },
+    { key: 'telephone', header: 'Telephone', render: (row) => row.telephone },
     {
       key: 'hiredDate',
       header: 'Hired',
       sortField: 'hiredDate',
+      sortAs: 'newest',
       render: (row) => formatDate(row.hiredDate),
     },
     ...(canSeeSalary

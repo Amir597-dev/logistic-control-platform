@@ -13,8 +13,9 @@ import {
 
 import { useSession } from '../../lib/session/session-provider';
 import { PlusIcon } from '../icons';
+import { PageHeader } from './page-header';
 import styles from './records.module.css';
-import { addActionFor, type SectionTab } from './section-tab-model';
+import { addActionFor, type SectionTab, tabForPath } from './section-tab-model';
 import { SectionTabs } from './section-tabs';
 import { useParamWriter } from './url-state';
 
@@ -49,21 +50,22 @@ export function useSectionAddHandler(handler: AddHandler): void {
 }
 
 /**
- * Section page frame from the approved template: title and subtitle, the
- * current tab's primary action ("Add customer") on the right, the section
- * tabs below, then the page.
+ * Section page frame: the current tab's name and subtitle, its primary action
+ * ("New customer") on the right, the section tabs below, then the page.
  */
 export function SectionFrame({
-  title,
-  subtitle,
+  label,
   tabs,
   children,
 }: {
-  readonly title: string;
-  readonly subtitle: string;
+  /** The section's name, for the tab bar. */
+  readonly label: string;
   readonly tabs: readonly SectionTab[];
   readonly children: ReactNode;
 }) {
+  const pathname = usePathname();
+  const session = useSession();
+  const current = tabForPath(tabs, pathname);
   const handler = useRef<AddHandler | null>(null);
   const registerAdd = useCallback((next: AddHandler) => {
     handler.current = next;
@@ -76,22 +78,22 @@ export function SectionFrame({
   return (
     <SectionActionsContext.Provider value={actions}>
       <div className="page-container">
-        <header className={styles.sectionHeader}>
-          <div className={styles.sectionTitleRow}>
-            <div>
-              <h1>{title}</h1>
-              <p className={styles.sectionSubtitle}>{subtitle}</p>
-            </div>
-            <SectionAddButton
-              tabs={tabs}
-              onAdd={() => {
-                handler.current?.();
-                return handler.current !== null;
-              }}
-            />
-          </div>
-          <SectionTabs label={title} tabs={tabs} />
-        </header>
+        <PageHeader
+          title={current?.label ?? label}
+          subtitle={current?.subtitle}
+          actions={
+            addActionFor(tabs, pathname, session) ? (
+              <SectionAddButton
+                tabs={tabs}
+                onAdd={() => {
+                  handler.current?.();
+                  return handler.current !== null;
+                }}
+              />
+            ) : null
+          }
+          tabs={<SectionTabs label={label} tabs={tabs} />}
+        />
         {children}
       </div>
     </SectionActionsContext.Provider>

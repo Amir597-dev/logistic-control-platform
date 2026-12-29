@@ -46,6 +46,15 @@ export function formatDecimal(value: string | null | undefined, minDecimals = 2)
   return `${negative ? '-' : ''}${grouped}${trimmed ? `.${trimmed}` : ''}`;
 }
 
+/**
+ * "1 USD = 154.25 ETB": the one way rates are written, as they are entered.
+ * US dollars need no conversion: "1.00".
+ */
+export function rateText(currency: string, unitsPerUsd: string): string {
+  if (currency === 'USD') return '1.00';
+  return `1 USD = ${formatDecimal(unitsPerUsd, 2)} ${currency}`;
+}
+
 /** Decimal for an input box: drops trailing fraction zeros, "1500.5000" → "1500.5". */
 export function toInputDecimal(value: string | null | undefined): string {
   if (value === null || value === undefined) return '';

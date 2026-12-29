@@ -19,6 +19,8 @@ interface ListToolbarProps {
   readonly leading?: ReactNode;
   /** After the Filters button, e.g. the order list's date range and sort. */
   readonly trailing?: ReactNode;
+  /** How many records the list holds, on the right, e.g. "48 customers" (see `countText`). */
+  readonly count?: string;
   /** The list's filters: a Filters button with a count, its panel and the applied chips. */
   readonly filters?: FiltersState;
   /** Main button of the Filters panel for the choices made so far, e.g. "Show 12 permissions". */
@@ -26,6 +28,12 @@ interface ListToolbarProps {
 }
 
 const SEARCH_DELAY_MS = 300;
+
+/** "1 order", "25,388 events"; empty while the first page is loading. */
+export function countText(total: number | null, noun: string, plural = `${noun}s`): string {
+  if (total === null) return '';
+  return `${total.toLocaleString('en-US')} ${total === 1 ? noun : plural}`;
+}
 
 /**
  * List toolbar from the approved template: search (applied after a short
@@ -41,49 +49,56 @@ export function ListToolbar(props: ListToolbarProps) {
 
   return (
     <div className={styles.toolbarArea}>
-      <div className={styles.toolbar} role="search">
-        {props.leading}
-        {onSearch ? (
-          <div className={styles.searchBox}>
-            <label htmlFor={searchId} className="visually-hidden">
-              {props.searchLabel}
-            </label>
-            <SearchIcon size={18} />
-            <input
-              id={searchId}
-              type="search"
-              className="form-control"
-              placeholder={props.searchLabel}
-              value={text}
-              maxLength={100}
-              onChange={(event) => {
-                setText(event.target.value);
+      <div className={styles.toolbarLine}>
+        <div className={styles.toolbar} role="search">
+          {props.leading}
+          {onSearch ? (
+            <div className={styles.searchBox}>
+              <label htmlFor={searchId} className="visually-hidden">
+                {props.searchLabel}
+              </label>
+              <SearchIcon size={18} />
+              <input
+                id={searchId}
+                type="search"
+                className="form-control"
+                placeholder={props.searchLabel}
+                value={text}
+                maxLength={100}
+                onChange={(event) => {
+                  setText(event.target.value);
+                }}
+              />
+            </div>
+          ) : null}
+          {filters && filters.fields.length > 0 ? (
+            <button
+              ref={filtersButtonRef}
+              type="button"
+              className={`button ${styles.toolbarButton}`}
+              aria-haspopup="dialog"
+              aria-expanded={filtersOpen}
+              onClick={() => {
+                setFiltersOpen(true);
               }}
-            />
-          </div>
-        ) : null}
-        {filters && filters.fields.length > 0 ? (
-          <button
-            ref={filtersButtonRef}
-            type="button"
-            className={`button ${styles.toolbarButton}`}
-            aria-haspopup="dialog"
-            aria-expanded={filtersOpen}
-            onClick={() => {
-              setFiltersOpen(true);
-            }}
-          >
-            <SlidersIcon size={20} />
-            <span>Filters</span>
-            {filters.count > 0 ? (
-              <span className={styles.filterBadge}>
-                {filters.count}
-                <span className="visually-hidden"> applied</span>
-              </span>
-            ) : null}
-          </button>
-        ) : null}
-        {props.trailing}
+            >
+              <SlidersIcon size={20} />
+              <span>Filters</span>
+              {filters.count > 0 ? (
+                <span className={styles.filterBadge}>
+                  {filters.count}
+                  <span className="visually-hidden"> applied</span>
+                </span>
+              ) : null}
+            </button>
+          ) : null}
+          {props.trailing}
+        </div>
+        {props.count === undefined ? null : (
+          <p className={styles.toolbarCount} aria-live="polite">
+            {props.count}
+          </p>
+        )}
       </div>
       {filters ? (
         <>

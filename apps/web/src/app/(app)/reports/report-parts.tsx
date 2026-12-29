@@ -39,6 +39,7 @@ import {
   type DayRange,
   parseDayRange,
 } from '../../../components/records/filters/date-range';
+import { PageHeader } from '../../../components/records/page-header';
 import { REPORT_TABS } from '../../../components/records/section-tab-model';
 import { SectionTabs } from '../../../components/records/section-tabs';
 import { useParamWriter } from '../../../components/records/url-state';
@@ -93,27 +94,23 @@ export function reportError(error: unknown, action: string): string {
 // Headers
 // ---------------------------------------------------------------------------
 
-/** Section header (templates): "Reports & Dashboards", the subtitle, actions and the tabs. */
+/** Section header: the page's name, the subtitle, actions and the tabs. */
 export function ReportsHeader({
-  title = 'Reports & Dashboards',
-  subtitle = 'Reconcile operational and financial results from one dataset.',
+  title,
+  subtitle = 'Reconcile operational and financial results from one dataset',
   actions,
 }: {
-  readonly title?: string;
+  readonly title: string;
   readonly subtitle?: string;
   readonly actions?: ReactNode;
 }) {
   return (
-    <>
-      <header className={styles.pageHeader}>
-        <div className={styles.titleBlock}>
-          <h1>{title}</h1>
-          <p className={styles.subtitle}>{subtitle}</p>
-        </div>
-        {actions ? <div className={styles.headerActions}>{actions}</div> : null}
-      </header>
-      <SectionTabs label="Report pages" tabs={REPORT_TABS} />
-    </>
+    <PageHeader
+      title={title}
+      subtitle={subtitle}
+      actions={actions}
+      tabs={<SectionTabs label="Report pages" tabs={REPORT_TABS} />}
+    />
   );
 }
 
@@ -857,27 +854,27 @@ export function DashboardHeader({
 }) {
   return (
     <>
-      <header className={styles.pageHeader}>
-        <div className={styles.titleBlock}>
-          <h1>{title}</h1>
-          <p className={styles.subtitle}>{subtitle}</p>
-        </div>
-        <div className={styles.headerActions}>
-          {generatedAt ? (
-            <span className={styles.updated}>Updated {timeOfDay(generatedAt)}</span>
-          ) : null}
-          <button
-            type="button"
-            className="button button-secondary"
-            onClick={onRefresh}
-            disabled={refreshing}
-          >
-            <UndoIcon size={20} />
-            {refreshing ? 'Refreshing…' : 'Refresh'}
-          </button>
-          {action}
-        </div>
-      </header>
+      <PageHeader
+        title={title}
+        subtitle={subtitle}
+        actions={
+          <>
+            {generatedAt ? (
+              <span className={styles.updated}>Updated {timeOfDay(generatedAt)}</span>
+            ) : null}
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={onRefresh}
+              disabled={refreshing}
+            >
+              <UndoIcon size={20} />
+              {refreshing ? 'Refreshing…' : 'Refresh'}
+            </button>
+            {action}
+          </>
+        }
+      />
       {switcher}
     </>
   );

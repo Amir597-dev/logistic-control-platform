@@ -14,7 +14,6 @@ export {
   formatSignedUsd,
   formatUsd,
   isNegative,
-  rateShort,
 } from '../finance/finance-display';
 
 /** API paths. */

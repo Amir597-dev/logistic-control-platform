@@ -407,11 +407,11 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
     <div className="page-container">
       <Breadcrumb current={base ? base.orderNumber : 'New order'} />
       <header className={styles.formPageHeader}>
-        <div className={styles.titleRow}>
+        <div className={styles.listTitleBlock}>
           <h1>{title}</h1>
           {base ? <OrderStatusBadge status={base.status} /> : null}
+          {isEdit ? null : <p className={styles.subtitle}>Enter order and shipment details</p>}
         </div>
-        {isEdit ? null : <p className={styles.subtitle}>Enter order and shipment details</p>}
       </header>
 
       {conflict ? (

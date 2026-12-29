@@ -8,11 +8,7 @@ import { requireAnyTab } from '../../../lib/session/require-section';
 export default async function MasterDataLayout({ children }: { readonly children: ReactNode }) {
   await requireAnyTab(MASTER_DATA_TABS);
   return (
-    <SectionFrame
-      title="Master data"
-      subtitle="Manage core reference records."
-      tabs={MASTER_DATA_TABS}
-    >
+    <SectionFrame label="Master data" tabs={MASTER_DATA_TABS}>
       {children}
     </SectionFrame>
   );
