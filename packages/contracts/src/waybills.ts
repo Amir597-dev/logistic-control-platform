@@ -13,6 +13,7 @@ import {
 import {
   BulkQuantitySchema,
   ContainerSizeSchema,
+  OrderCustomerRefSchema,
   type OrderStatus,
   OrderStatusSchema,
   OrderSummarySchema,
@@ -307,13 +308,14 @@ export const WaybillOrderSchema = OrderSummarySchema.pick({
   orderDate: true,
   status: true,
   shipmentType: true,
-  customer: true,
   goodsDescription: true,
   bulk: true,
   containerPlan: true,
   progress: true,
   version: true,
 }).extend({
+  /** With the telephone the waybill prints; null when the customer record has none. */
+  customer: OrderCustomerRefSchema.extend({ telephone: z.string().nullable() }),
   /** True while the order takes new waybills: Processing, Goods in Freezone, Partially Shipped. */
   acceptsWaybills: z.boolean(),
   /** The status the order returns to when nothing is shipped (ADR 0008). */

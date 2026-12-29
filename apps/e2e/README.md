@@ -57,11 +57,11 @@ each to replace the temporary password.
 The run can be repeated on the same staging database. Nothing is reset:
 
 - the reference records are found by their names and reused, and created only when missing: the
-  customer "E2E Sample Imports PLC", the agent "E2E Sample Shipping Agency", the
+  customers "E2E Sample Imports PLC" and "E2E Sample Without Telephone PLC", the agent "E2E Sample Shipping Agency", the
   employee "E2E Sample Clerk" and the expense type "E2E Port Clearance";
 - ETB and DJF rates are added only when a currency has none, so staging keeps its own rates. The
   tests compute their expected amounts from the rates and order charge rates in force;
-- each run adds its own uniquely numbered orders, operation, waybill and deposit under the sample
-  customer.
+- each run adds its own uniquely numbered orders, operations, waybill and deposit under the sample
+  customers.
 
 Use a staging database that may receive test data, never production.

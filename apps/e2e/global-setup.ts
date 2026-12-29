@@ -12,6 +12,7 @@ import { SEED_FILE, type SeedData } from './tests/support/seed-data.js';
  */
 const SAMPLE = {
   companyName: 'E2E Sample Imports PLC',
+  noTelephoneCompanyName: 'E2E Sample Without Telephone PLC',
   agent: 'E2E Sample Shipping Agency',
   employee: 'E2E Sample Clerk',
   expenseType: 'E2E Port Clearance',
@@ -25,11 +26,11 @@ const SAMPLE = {
  *
  * Sample records are then prepared through the public API, so it can run any
  * number of times on the same database:
- *  - reference records (a customer, an agent, an employee, an expense type)
+ *  - reference records (two customers, an agent, an employee, an expense type)
  *    are found by their E2E names and reused, and created only when missing;
  *  - ETB and DJF rates are added only when the currency has no rate yet, and
  *    the rates and order charge rates in force are recorded for the tests;
- *  - each run adds its own uniquely numbered orders, an operation, a waybill
+ *  - each run adds its own uniquely numbered orders, operations, a waybill
  *    and a deposit.
  */
 export default async function globalSetup(config: FullConfig): Promise<void> {
@@ -151,6 +152,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     code: string;
     companyName: string;
     initials: string;
+    telephone: string | null;
   }>('/customers', 'companyName', SAMPLE.companyName, () =>
     post('/customers', {
       customerName: 'Hana Bekele',
@@ -205,7 +207,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     },
     'invoiceAttachment',
   );
-  await post('/waybills', {
+  const waybill = await post<{ id: string; waybillNumber: string }>('/waybills', {
     orderId: bulk.id,
     shipmentType: 'BULK',
     quantity: '200',
@@ -219,6 +221,39 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     tariffDestinationUsd: '420',
     goodsDescription: 'Bulk wheat',
   });
+  const noTelephone = await findOrCreate<{ id: string; companyName: string }>(
+    '/customers',
+    'companyName',
+    SAMPLE.noTelephoneCompanyName,
+    () =>
+      post('/customers', {
+        customerName: 'Hana Bekele',
+        companyName: SAMPLE.noTelephoneCompanyName,
+        registrationDate: '2020-01-01',
+      }),
+  );
+  const noTelephoneOrder = await post<{ id: string; orderNumber: string }>('/orders', {
+    orderNumber: `BL-SEED-NOTEL-${run}`,
+    orderDate: today,
+    customerId: noTelephone.id,
+    agentId: agent.id,
+    goodsDescription: 'Bulk cement',
+    shipmentType: 'BULK',
+    bulk: { quantity: '100', quantityUnit: 'MT', weightTons: '100' },
+  });
+  await multipart(
+    '/operations',
+    'operation',
+    {
+      orderId: noTelephoneOrder.id,
+      operationType: 'DIRECT_SHIPMENT',
+      operationDate: today,
+      expenseTypeId: expenseType.id,
+      paidByEmployeeId: employee.id,
+      amountDjf: '17700',
+    },
+    'invoiceAttachment',
+  );
   // Written with dashes, so the tests can search it without them.
   const containerNumber = `MSCU-${run.slice(-7, -1).padStart(6, '0')}-${run.slice(-1)}`;
   const containerOrder = await post<{ id: string; orderNumber: string }>('/orders', {
@@ -257,6 +292,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
       code: customer.code,
       companyName: customer.companyName,
       initials: customer.initials,
+      telephone: customer.telephone ?? '—',
     },
     agent: { id: agent.id, name: agent.name },
     employee: { id: employee.id, fullName: employee.fullName },
@@ -267,6 +303,12 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
       bulkPerTon: chargeRate('SERVICE_CHARGE_BULK_TON'),
     },
     bulkOrder: bulk,
+    waybill: { id: waybill.id, waybillNumber: waybill.waybillNumber },
+    noTelephoneOrder: {
+      id: noTelephoneOrder.id,
+      orderNumber: noTelephoneOrder.orderNumber,
+      companyName: noTelephone.companyName,
+    },
     containerOrder: { ...containerOrder, containerNumber },
   };
   mkdirSync(path.dirname(SEED_FILE), { recursive: true });

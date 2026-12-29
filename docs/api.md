@@ -181,6 +181,10 @@ revision or a reversed waybill are marked across the page. Over-allocation answe
 on the order). A repeated `POST /waybills` with the same `Idempotency-Key` and content returns the
 waybill already committed with `Idempotent-Replayed: true`. See ADR 0008 for the business rules.
 
+The order of a waybill and both `order-options` answers give the customer's `telephone` (null when the
+customer has none). The PDF prints it beside the name, or "—". Both are read from the customer record
+when the copy is made, so a reprint shows the present name and number.
+
 Orders also changed: `editable.shipmentTotals` (false once a committed waybill ships part of the
 order), `progress.shipped` from committed waybills, and `containers[].waybillNumber` / `waybillId`.
 An order update that changes the planned containers or the bulk quantity or unit of a shipped order,

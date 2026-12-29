@@ -844,7 +844,12 @@ async function pdfContent(
   const waybill = await tx.waybill.findUniqueOrThrow({
     where: { id },
     include: {
-      order: { select: { orderNumber: true, customer: { select: { companyName: true } } } },
+      order: {
+        select: {
+          orderNumber: true,
+          customer: { select: { companyName: true, telephone: true } },
+        },
+      },
       lines: { orderBy: [{ containerNumber: 'asc' }, { id: 'asc' }] },
       revisions: { where: { revision } },
     },
@@ -861,6 +866,7 @@ async function pdfContent(
     waybillNumber: waybill.waybillNumber,
     orderNumber: waybill.order.orderNumber,
     customerName: waybill.order.customer.companyName,
+    customerTelephone: waybill.order.customer.telephone,
     revision,
     revisionCreatedAt: row.createdAt,
     details: {

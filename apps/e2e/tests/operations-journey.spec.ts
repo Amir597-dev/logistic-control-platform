@@ -89,6 +89,8 @@ test('commits a partial waybill and downloads its PDF', async ({ page }) => {
   const orderId = orderUrl.split('/').pop() ?? '';
   await signIn(page, 'operations', `/waybills/new?orderId=${orderId}`);
   await settled(page);
+  await expect(page.getByText('Customer telephone:')).toBeVisible();
+  await expect(page.getByText(seed.customer.telephone)).toBeVisible();
   await page.getByRole('textbox', { name: 'Quantity to ship' }).fill('40');
   await page.getByLabel('Driver Name').fill('Abdi Hassan');
   await page.getByLabel('Vehicle Plate Number').fill('DJ-4587');
@@ -107,6 +109,11 @@ test('commits a partial waybill and downloads its PDF', async ({ page }) => {
 
   await page.waitForURL(/\/waybills\/[0-9a-f-]{36}/);
   await settled(page);
+  // In the facts row, and beside the name on the waybill as its PDF prints it.
+  await expect(page.getByText(`Telephone: ${seed.customer.telephone}`)).toBeVisible();
+  await expect(page.getByRole('article', { name: /^Waybill WB-/ })).toContainText(
+    seed.customer.telephone,
+  );
   const download = page.waitForEvent('download');
   await page
     .getByRole('button', { name: /Download/ })

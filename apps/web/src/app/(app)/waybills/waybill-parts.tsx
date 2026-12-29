@@ -25,6 +25,7 @@ import {
   ContainerIcon,
   InfoIcon,
   LayersIcon,
+  PhoneIcon,
   TruckIcon,
 } from '../../../components/icons';
 import { clearErrorToasts, showToast } from '../../../components/toast/toast-store';
@@ -133,7 +134,7 @@ export function WaybillOrderPicker({
   );
 }
 
-/** "Cargo · Status · Planned · Waybilled · Remaining" strip (approved form templates). */
+/** "Cargo · Status · Planned · Waybilled · Remaining · Customer telephone" strip (approved form templates). */
 export function CargoStrip({ order }: { readonly order: WaybillOrder }) {
   const { progress } = order;
   const container = progress.unit === 'CONTAINER';
@@ -175,6 +176,13 @@ export function CargoStrip({ order }: { readonly order: WaybillOrder }) {
           Remaining:
         </dt>
         <dd>{amountText(progress.remaining, progress.unit)}</dd>
+      </div>
+      <div>
+        <dt>
+          <PhoneIcon size={22} />
+          Customer telephone:
+        </dt>
+        <dd>{order.customer.telephone ?? '—'}</dd>
       </div>
     </dl>
   );
@@ -268,9 +276,13 @@ export function WaybillDocument({
           <dt>Date:</dt>
           <dd>{formatDate(details.waybillDate)}</dd>
         </div>
-        <div>
+        <div className={styles.paperCustomer}>
           <dt>Customer:</dt>
           <dd>{waybill.customer.companyName}</dd>
+        </div>
+        <div>
+          <dt>Telephone:</dt>
+          <dd>{waybill.order.customer.telephone ?? '—'}</dd>
         </div>
         <div>
           <dt>Revision:</dt>
@@ -657,7 +669,12 @@ export function WaybillFacts({ waybill }: { readonly waybill: WaybillDetail }) {
       <div>
         <BuildingIcon size={26} />
         <dt>Customer</dt>
-        <dd>{waybill.customer.companyName}</dd>
+        <dd>
+          {waybill.customer.companyName}
+          <span className={styles.factDetail}>
+            Telephone: {waybill.order.customer.telephone ?? '—'}
+          </span>
+        </dd>
       </div>
       <div>
         <ContainerIcon size={26} />

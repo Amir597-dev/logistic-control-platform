@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { businessToday } from '../../src/lib/dates.js';
+import { pdfText } from '../pdf-text.js';
 import {
   type ApiClient,
   apiAs,
@@ -37,6 +38,7 @@ interface ProgressDto {
 }
 interface WaybillOrderDto {
   id: string;
+  customer: { companyName: string; telephone: string | null };
   orderNumber: string;
   status: string;
   progress: ProgressDto;
@@ -132,8 +134,9 @@ function containerOrder(count = 2) {
   });
 }
 
-function bulkOrder(quantity = '1000') {
+function bulkOrder(quantity = '1000', owner = customerId) {
   return createOrder({
+    customerId: owner,
     goodsDescription: 'Bulk cement',
     shipmentType: 'BULK',
     bulk: { quantity, quantityUnit: 'MT', weightTons: quantity },
@@ -636,6 +639,68 @@ describe('corrections and reprints (WB 05, WB 07)', () => {
     expect(
       marked.map((event) => (event.metadata as { watermark: string | null }).watermark),
     ).toEqual([null, null, null, 'SUPERSEDED BY REVISION 2']);
+  });
+});
+
+describe("the customer's telephone", () => {
+  async function customer(telephone?: string) {
+    const response = await admin
+      .post('/api/v1/customers', {
+        customerName: 'Hana Bekele',
+        companyName: `Telephone Imports ${randomUUID().slice(0, 8)}`,
+        registrationDate: today,
+        ...(telephone ? { telephone } : {}),
+      })
+      .expect(201);
+    return (response.body as Envelope<{ id: string }>).data;
+  }
+
+  it('is read from the customer record for the form, the detail and the PDF', async () => {
+    const owner = await customer('+251 911 000000');
+    const order = await bulkOrder('300', owner.id);
+    await postOperation(order.id);
+
+    expect((await allocation(order.id)).order.customer.telephone).toBe('+251 911 000000');
+    const options = (
+      await admin.get(`/api/v1/waybills/order-options?search=${order.orderNumber}`).expect(200)
+    ).body as Envelope<WaybillOrderDto[]>;
+    expect(options.data[0]?.customer.telephone).toBe('+251 911 000000');
+
+    const waybill = await commit(bulkBody(order.id, '300'));
+    expect(waybill.order.customer.telephone).toBe('+251 911 000000');
+    const issued = await output(waybill.id, { revision: 1, purpose: 'PRINT' }).expect(200);
+    expect(pdfText(issued.body as Buffer)).toContain('Telephone: +251 911 000000');
+
+    // Like the name, the telephone follows the customer record: a reprint has the new number.
+    // The first operation locked the customer's initials, which raised its version.
+    const { version } = (
+      (await admin.get(`/api/v1/customers/${owner.id}`).expect(200)).body as Envelope<{
+        version: number;
+      }>
+    ).data;
+    await admin
+      .patch(`/api/v1/customers/${owner.id}`, {
+        version,
+        telephone: '+251 911 111111',
+      })
+      .expect(200);
+    const reprint = await output(waybill.id, {
+      revision: 1,
+      purpose: 'PRINT',
+      reason: 'The customer changed their number',
+    }).expect(200);
+    expect(pdfText(reprint.body as Buffer)).toContain('Telephone: +251 911 111111');
+  });
+
+  it('does not block a waybill when the customer has none', async () => {
+    const order = await bulkOrder('300', (await customer()).id);
+    await postOperation(order.id);
+    expect((await allocation(order.id)).order.customer.telephone).toBeNull();
+
+    const waybill = await commit(bulkBody(order.id, '300'));
+    expect(waybill.order.customer.telephone).toBeNull();
+    const issued = await output(waybill.id, { revision: 1, purpose: 'PRINT' }).expect(200);
+    expect(pdfText(issued.body as Buffer)).toContain('Telephone: —');
   });
 });
 

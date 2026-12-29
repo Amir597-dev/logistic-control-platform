@@ -992,6 +992,7 @@
   grid-template-rows: auto auto;
   column-gap: var(--space-3);
   align-items: center;
+  align-content: center;
 }
 
 .facts > div + div {
@@ -1013,6 +1014,12 @@
   color: var(--navy-950);
   font-weight: 700;
   overflow-wrap: anywhere;
+}
+
+.factDetail {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
 }
 
 .detailLayout {
@@ -1146,6 +1153,11 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px 12px;
+}
+
+/* The name and the telephone share a row, as on the PDF. */
+.paperHead > .paperCustomer {
+  grid-column: span 2;
 }
 
 .paperHead > div,
@@ -1829,11 +1841,17 @@
     padding: var(--space-1) var(--space-2);
   }
 
-  .facts > div:nth-child(3n + 1) {
-    border-left: 1px solid var(--gray-300);
+  /* The customer takes a full row, so the telephone number stays on one line. */
+  .facts > div:first-child {
+    grid-column: 1 / -1;
   }
 
   .facts > div:nth-child(2n + 1) {
+    border-left: 1px solid var(--gray-300);
+  }
+
+  .facts > div:first-child,
+  .facts > div:nth-child(2n) {
     border-left: 0;
   }
 
@@ -1867,6 +1885,10 @@
   .paperHead,
   .paperPairs {
     grid-template-columns: 1fr;
+  }
+
+  .paperHead > .paperCustomer {
+    grid-column: auto;
   }
 
   .modeTabs {
