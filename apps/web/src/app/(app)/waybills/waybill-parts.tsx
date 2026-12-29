@@ -11,7 +11,7 @@ import {
   WaybillDetailSchema,
   type WaybillDetails,
   type WaybillOrder,
-  WaybillOrderSchema,
+  WaybillOrderMatchSchema,
   type WaybillOutputPurpose,
   type WaybillStatus,
 } from '@lcs/contracts';
@@ -35,6 +35,7 @@ import { ApiError } from '../../../lib/api/errors';
 import { describeApiError } from '../../../lib/api/form-errors';
 import { formatDate, formatDateTime } from '../../../lib/format';
 import { orderCargoText } from '../operations/operation-display';
+import { containerMatchText } from '../orders/order-display';
 import { PartyCombobox } from '../orders/party-combobox';
 import {
   amountText,
@@ -108,16 +109,17 @@ export function WaybillOrderPicker({
       id="field-orderId"
       label="Order"
       required
-      placeholder="Search B/L number or customer"
+      placeholder="Search B/L, customer or container"
       path={`${WAYBILLS_PATH}/order-options`}
       params={{ scope: 'open' }}
       emptyText="No order awaiting shipment matches"
-      schema={WaybillOrderSchema}
+      schema={WaybillOrderMatchSchema}
       toOption={(order) => {
         found.current.set(order.id, order);
         return {
           id: order.id,
           label: `${orderOptionLabel(order)} · ${ORDER_STATUS_LABELS[order.status]}`,
+          detail: containerMatchText(order),
         };
       }}
       value={value}

@@ -603,6 +603,12 @@ export const FinanceOrderOptionSchema = z.object({
 });
 export type FinanceOrderOption = z.infer<typeof FinanceOrderOptionSchema>;
 
+/** An order in the picker, with the container number that matched the search, if one did. */
+export const FinanceOrderMatchSchema = FinanceOrderOptionSchema.extend({
+  matchedContainer: z.string().nullable(),
+});
+export type FinanceOrderMatch = z.infer<typeof FinanceOrderMatchSchema>;
+
 export const FinanceOperationOptionSchema = z.object({
   id: z.uuid(),
   fileNumber: z.string(),

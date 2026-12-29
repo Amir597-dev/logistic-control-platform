@@ -9,6 +9,7 @@ import {
   type OperationExpenseTypeOption,
   type OperationFormDefaults,
   type OperationOrder,
+  type OperationOrderMatch,
   type OperationOrderOptionsQuery,
 } from '@lcs/contracts';
 
@@ -16,6 +17,7 @@ import { errors } from '../../lib/errors.js';
 import { containsText, moneyToString, rateToString } from '../../lib/persistence.js';
 import { Prisma, type PrismaClient } from '../../lib/prisma.js';
 import type { ExchangeRateService } from '../master-data/index.js';
+import { containerSearch, matchedContainers } from '../orders/index.js';
 import { djfToUsd } from './conversion.js';
 import { ORDER_SELECT, toOperationOrder } from './operation-mapping.js';
 
@@ -36,13 +38,13 @@ const MAX_EXPENSE_TYPE_OPTIONS = 200;
 export class OperationLookupService {
   constructor(private readonly deps: OperationLookupServiceDeps) {}
 
-  /** Orders by number or customer; `open` excludes Completed orders (ADR 0007). */
-  async orderOptions(query: OperationOrderOptionsQuery): Promise<OperationOrder[]> {
+  /** Orders by number, goods, customer or container; `open` excludes Completed orders (ADR 0007). */
+  async orderOptions(query: OperationOrderOptionsQuery): Promise<OperationOrderMatch[]> {
     const text = query.search ? containsText(query.search) : undefined;
     const rows = await this.deps.prisma.order.findMany({
       where: {
         ...(query.scope === 'open' ? { status: { not: 'COMPLETED' } } : {}),
-        ...(text
+        ...(query.search && text
           ? {
               OR: [
                 { orderNumber: text },
@@ -50,6 +52,7 @@ export class OperationLookupService {
                 { customer: { is: { code: text } } },
                 { customer: { is: { customerName: text } } },
                 { customer: { is: { companyName: text } } },
+                { containers: { some: containerSearch(query.search) } },
               ],
             }
           : {}),
@@ -58,7 +61,15 @@ export class OperationLookupService {
       take: MAX_OPERATION_OPTIONS,
       select: ORDER_SELECT,
     });
-    return rows.map(toOperationOrder);
+    const matched = await matchedContainers(
+      this.deps.prisma,
+      rows.map((row) => row.id),
+      query.search,
+    );
+    return rows.map((row) => ({
+      ...toOperationOrder(row),
+      matchedContainer: matched.get(row.id) ?? null,
+    }));
   }
 
   async order(id: string): Promise<OperationOrder> {

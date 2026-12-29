@@ -1,6 +1,12 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { settled, signIn } from './support/fixtures.js';
+import {
+  expectAccessible,
+  expectNoHorizontalOverflow,
+  settled,
+  signIn,
+} from './support/fixtures.js';
+import { seedData } from './support/seed-data.js';
 
 /** Makes every client-side page update slow, so typing continues while one is on its way. */
 async function slowPageUpdates(page: Page): Promise<void> {
@@ -49,3 +55,50 @@ test('the search box follows the address when it changes elsewhere', async ({ pa
   await page.goBack();
   await expect(box).toHaveValue('sample');
 });
+
+test('the order list finds a container number written without its dashes', async ({ page }) => {
+  const { containerOrder } = seedData();
+  await signIn(page, 'operations', '/orders');
+  await settled(page);
+  await page
+    .getByRole('main')
+    .getByRole('searchbox', { name: /container/ })
+    .fill(containerOrder.containerNumber.replaceAll('-', ''));
+  await expect(page.getByText('1 order', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main')).toContainText(containerOrder.orderNumber);
+});
+
+for (const [role, path, label] of [
+  ['operations', '/operations/new', 'Order'],
+  ['finance', '/finance/expenses/new', 'Related order'],
+] as const) {
+  test(`the order picker on ${path} finds a container and shows its number @mobile`, async ({
+    page,
+  }) => {
+    const { containerOrder } = seedData();
+    await signIn(page, role, path);
+    await settled(page);
+    const picker = page.getByRole('combobox', { name: label });
+    await picker.fill(containerOrder.containerNumber.replaceAll('-', '').toLowerCase());
+    const option = page.getByRole('option', { name: containerOrder.orderNumber });
+    await expect(option).toContainText(`Container ${containerOrder.containerNumber}`);
+    // Choosing the box may scroll the page; axe then measures links half under the header.
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
+    await expect(option).toBeVisible();
+    await expectAccessible(page, `${path} with matches`);
+    await expectNoHorizontalOverflow(page, `${path} with matches`);
+
+    await option.click();
+    // The form shows the order; the matched container only explains the match.
+    if (role === 'operations') {
+      await expect(
+        page.getByRole('region', { name: `Order ${containerOrder.orderNumber}` }),
+      ).toBeVisible();
+    } else {
+      await expect(picker).toHaveValue(new RegExp(`^${containerOrder.orderNumber}`));
+      await expect(picker).not.toHaveValue(/Container/);
+    }
+  });
+}

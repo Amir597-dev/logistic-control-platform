@@ -26,6 +26,7 @@ import { type AuditService, diffFields } from '../audit/index.js';
 import { assertNotInFuture, pageWindow } from '../master-data/index.js';
 import type { OrderChargeCalculator } from './charge-calculator.js';
 import type { OrderChargeLedger } from './charge-ledger.js';
+import { containerSearch } from './container-search.js';
 import type { ChargeBasis, ChargeLine } from './order-charges.js';
 import {
   type ContainerRow,
@@ -511,7 +512,7 @@ function searchConditions(search: string): Prisma.OrderWhereInput[] {
     { customer: { is: { customerName: text } } },
     { customer: { is: { companyName: text } } },
     { agent: { is: { name: text } } },
-    { containers: { some: { containerNumber: text, removedAt: null } } },
+    { containers: { some: containerSearch(search) } },
   ];
 }
 

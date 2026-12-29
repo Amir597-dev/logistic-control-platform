@@ -219,6 +219,8 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     tariffDestinationUsd: '420',
     goodsDescription: 'Bulk wheat',
   });
+  // Written with dashes, so the tests can search it without them.
+  const containerNumber = `MSCU-${run.slice(-7, -1).padStart(6, '0')}-${run.slice(-1)}`;
   const containerOrder = await post<{ id: string; orderNumber: string }>('/orders', {
     orderNumber: `BL-SEED-CTR-${run}`,
     orderDate: today,
@@ -229,7 +231,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     containerPlan: { planned20ft: 1, planned40ft: 0 },
     containers: [
       {
-        containerNumber: `MSCU${run.slice(-7).padStart(7, '0')}`,
+        containerNumber,
         sealNumber: 'S-1',
         size: 'FT20',
         weightKg: '19600',
@@ -265,7 +267,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
       bulkPerTon: chargeRate('SERVICE_CHARGE_BULK_TON'),
     },
     bulkOrder: bulk,
-    containerOrder,
+    containerOrder: { ...containerOrder, containerNumber },
   };
   mkdirSync(path.dirname(SEED_FILE), { recursive: true });
   // Results always go to the git-ignored seed file: an E2E_SEED_FILE given for

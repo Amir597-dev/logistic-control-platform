@@ -261,7 +261,7 @@ export function LedgerScreen() {
           count={countText(entries.total, 'transaction')}
           search={list.state.search}
           onSearch={list.setSearch}
-          searchLabel="Search transaction, customer or employee"
+          searchLabel="Search transaction, customer, employee, B/L or container"
           filters={filters}
           trailing={
             <div className={recordStyles.toolbarTrailing}>

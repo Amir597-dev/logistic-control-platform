@@ -27,6 +27,7 @@ import {
 } from '../../platform/idempotency.js';
 import type { AuditService } from '../audit/index.js';
 import { assertNotInFuture, type ExchangeRateService, pageWindow } from '../master-data/index.js';
+import { containerSearch } from '../orders/index.js';
 import {
   documentColumns,
   type LedgerAttachmentStore,
@@ -568,6 +569,7 @@ function searchConditions(search: string): Prisma.LedgerTransactionWhereInput[] 
     { bankReference: text },
     { remarks: text },
     { order: { is: { orderNumber: text } } },
+    { order: { is: { containers: { some: containerSearch(search) } } } },
     { operation: { is: { fileNumber: text } } },
   ];
 }

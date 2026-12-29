@@ -30,6 +30,13 @@ export function agentLabel(agent: Pick<OrderAgentRef, 'name'>): string {
   return agent.name;
 }
 
+/** "Container MSCU-663201-4": why an order picker found the order; undefined for other matches. */
+export function containerMatchText(match: {
+  readonly matchedContainer: string | null;
+}): string | undefined {
+  return match.matchedContainer === null ? undefined : `Container ${match.matchedContainer}`;
+}
+
 /** The plan in words: "2 × 20 ft, 1 × 40 ft" or "1,000 MT". */
 export function planText(order: Pick<OrderSummary, 'containerPlan' | 'bulk'>): string {
   if (order.containerPlan) {

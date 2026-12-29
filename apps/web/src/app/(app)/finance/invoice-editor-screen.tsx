@@ -5,7 +5,7 @@ import {
   type FinanceAccount,
   FinanceAccountSchema,
   type FinanceOrderOption,
-  FinanceOrderOptionSchema,
+  FinanceOrderMatchSchema,
   HEADERS,
   INVOICE_STATUS_LABELS,
   InvoiceDetailSchema,
@@ -39,6 +39,7 @@ import {
 import { apiRequest } from '../../../lib/api/client';
 import { describeApiError } from '../../../lib/api/form-errors';
 import { businessToday, formatDate, formatDecimal } from '../../../lib/format';
+import { containerMatchText } from '../orders/order-display';
 import { PartyCombobox } from '../orders/party-combobox';
 import styles from './finance.module.css';
 import { FINANCE_PATH, formatUsd, INVOICES_PATH, INVOICES_ROUTE } from './finance-display';
@@ -352,14 +353,18 @@ export function InvoiceEditorScreen() {
                 <PartyCombobox
                   id="field-orderId"
                   label="Linked order (optional)"
-                  placeholder={customer ? 'Search B/L number' : 'Select the customer first'}
+                  placeholder={customer ? 'Search B/L or container' : 'Select the customer first'}
                   path={`${FINANCE_PATH}/order-options`}
                   params={customer ? { customerId: customer.id } : {}}
                   emptyText="No order of this customer matches"
-                  schema={FinanceOrderOptionSchema}
+                  schema={FinanceOrderMatchSchema}
                   toOption={(item) => {
                     orders.current.set(item.id, item);
-                    return { id: item.id, label: item.orderNumber };
+                    return {
+                      id: item.id,
+                      label: item.orderNumber,
+                      detail: containerMatchText(item),
+                    };
                   }}
                   value={order?.id ?? ''}
                   selectedLabel={order?.orderNumber ?? ''}

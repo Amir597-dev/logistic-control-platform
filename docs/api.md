@@ -105,7 +105,10 @@ All require a session; writes also require the CSRF token. List endpoints return
 Employee salaries additionally need `employees.salary`: without it the salary is returned as
 `null` with `salaryHidden: true`, and sending one answers 403.
 
-Search uses case-insensitive "contains" matching; `%`, `_` and `\` are matched literally.
+Search uses case-insensitive "contains" matching; `%`, `_` and `\` are matched literally. The lists of
+orders, operations, waybills, invoices and ledger entries, and the three `order-options` endpoints,
+also match container numbers, with or without spaces and dashes; removed containers do not match. An
+order option names the container that matched in `matchedContainer` (null when none did).
 
 ## Phase 4 endpoints (`ENABLED_MODULES` must include `orders`; otherwise 404)
 

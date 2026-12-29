@@ -13,6 +13,7 @@ import {
   type OperationFormDefaults,
   OperationFormDefaultsSchema,
   type OperationOrder,
+  OperationOrderMatchSchema,
   OperationOrderSchema,
   ORDER_STATUS_LABELS,
   REQUIRED_DOCUMENT_CATEGORY,
@@ -38,6 +39,7 @@ import { describeApiError } from '../../../lib/api/form-errors';
 import { ApiError } from '../../../lib/api/errors';
 import { formatDateTime, rateText } from '../../../lib/format';
 import { useHasPermission } from '../../../lib/session/session-provider';
+import { containerMatchText } from '../orders/order-display';
 import { PartyCombobox } from '../orders/party-combobox';
 import {
   documentContentUrl,
@@ -162,16 +164,17 @@ export function OrderPicker({
       id={id}
       label={label}
       required={required}
-      placeholder="Search B/L number or customer"
+      placeholder="Search B/L, customer or container"
       path={`${OPERATIONS_PATH}/order-options`}
       params={{ scope }}
       emptyText={scope === 'open' ? 'No open order matches' : 'No order matches'}
-      schema={OperationOrderSchema}
+      schema={OperationOrderMatchSchema}
       toOption={(order) => {
         found.current.set(order.id, order);
         return {
           id: order.id,
           label: `${order.orderNumber} · ${order.customer.companyName} · ${ORDER_STATUS_LABELS[order.status]}`,
+          detail: containerMatchText(order),
         };
       }}
       value={value}

@@ -32,7 +32,12 @@ export interface SeedData {
   /** Order charge rates in force when the run started (USD). */
   readonly chargeRates: { readonly fileCost: string; readonly bulkPerTon: string };
   readonly bulkOrder: { readonly id: string; readonly orderNumber: string };
-  readonly containerOrder: { readonly id: string; readonly orderNumber: string };
+  readonly containerOrder: {
+    readonly id: string;
+    readonly orderNumber: string;
+    /** Written with dashes: "MSCU-123456-7". */
+    readonly containerNumber: string;
+  };
 }
 
 let cached: SeedData | undefined;

@@ -18,6 +18,7 @@ import {
   OperationFormDefaultsSchema,
   OperationListQuerySchema,
   OperationOrderOptionsQuerySchema,
+  OperationOrderMatchSchema,
   OperationOrderSchema,
   OperationSummarySchema,
   REQUIRED_DOCUMENT_CATEGORY,
@@ -166,10 +167,12 @@ export function operationsPaths(): Record<string, JsonSchema> {
       get: operation({
         tag: TAG,
         summary: 'Orders to pick on the operation screens (at most 50)',
-        description: '`scope=open` (default) leaves out Completed orders.',
+        description:
+          '`scope=open` (default) leaves out Completed orders. `search` also matches container numbers, ' +
+          'with or without spaces and dashes; `matchedContainer` is the one that matched.',
         permissions: ['operations.view', 'operations.manage'],
         query: OperationOrderOptionsQuerySchema,
-        response: z.array(OperationOrderSchema),
+        response: z.array(OperationOrderMatchSchema),
         errors: VALIDATION,
       }),
     },

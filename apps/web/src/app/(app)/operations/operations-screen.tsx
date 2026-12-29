@@ -274,7 +274,7 @@ export function OperationsScreen() {
           onSearch={list.setSearch}
           searchLabel={
             allOrders
-              ? 'Search file number, expense type, B/L or customer'
+              ? 'Search file number, expense type, B/L, customer or container'
               : 'Search file number or expense type'
           }
           filters={filters}

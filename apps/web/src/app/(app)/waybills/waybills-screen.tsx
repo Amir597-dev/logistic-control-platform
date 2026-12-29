@@ -187,7 +187,7 @@ export function WaybillsScreen() {
           count={countText(waybills.total, 'waybill')}
           search={list.state.search}
           onSearch={list.setSearch}
-          searchLabel="Search waybill, B/L, driver or vehicle"
+          searchLabel="Search waybill, B/L, container, driver or vehicle"
           filters={filters}
           trailing={
             <div className={recordStyles.toolbarTrailing}>

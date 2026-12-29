@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   chargeLineText,
+  containerMatchText,
   customerLabel,
   formatUsd,
   planText,
@@ -295,5 +296,14 @@ describe('status stepper', () => {
       'PARTIALLY_SHIPPED+',
       'COMPLETED*',
     ]);
+  });
+});
+
+describe('order pickers', () => {
+  it('names the container that matched, and nothing for other matches', () => {
+    expect(containerMatchText({ matchedContainer: 'MSCU-663201-4' })).toBe(
+      'Container MSCU-663201-4',
+    );
+    expect(containerMatchText({ matchedContainer: null })).toBeUndefined();
   });
 });

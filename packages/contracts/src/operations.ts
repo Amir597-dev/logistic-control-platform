@@ -217,6 +217,12 @@ export const OperationOrderSchema = OrderSummarySchema.pick({
 });
 export type OperationOrder = z.infer<typeof OperationOrderSchema>;
 
+/** An order in the picker, with the container number that matched the search, if one did. */
+export const OperationOrderMatchSchema = OperationOrderSchema.extend({
+  matchedContainer: z.string().nullable(),
+});
+export type OperationOrderMatch = z.infer<typeof OperationOrderMatchSchema>;
+
 export const OperationExpenseTypeRefSchema = z.object({
   id: z.uuid(),
   code: z.string(),
@@ -331,7 +337,7 @@ export type OperationSortField = (typeof OPERATION_SORT_FIELDS)[number];
  * Operation list: usually the operations of one order (spec OPS 01, "the
  * operations table under the selected order"). Dates are inclusive `from`
  * and exclusive `to` (spec 7.4). The search matches the File Number, the
- * expense type, the order number and the customer.
+ * expense type, the order number, its container numbers and the customer.
  */
 export const OperationListQuerySchema = PaginationQuerySchema.extend({
   orderId: z.uuid().optional(),

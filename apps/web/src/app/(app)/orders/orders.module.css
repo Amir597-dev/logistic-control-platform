@@ -898,6 +898,13 @@
   font-weight: 600;
 }
 
+.comboboxDetail {
+  display: block;
+  color: var(--gray-600);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
 .comboboxActive {
   background: var(--primary-50);
 }

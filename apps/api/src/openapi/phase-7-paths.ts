@@ -10,6 +10,7 @@ import {
   FinanceConversionSchema,
   FinanceExpenseTypeOptionSchema,
   FinanceOperationOptionSchema,
+  FinanceOrderMatchSchema,
   FinanceOrderOptionSchema,
   FinanceOrderOptionsQuerySchema,
   FinanceOverviewSchema,
@@ -155,9 +156,12 @@ export function financePaths(): Record<string, JsonSchema> {
       get: operation({
         tag: FINANCE,
         summary: 'Orders for order-related expenses and invoices (at most 20)',
+        description:
+          'Orders of any status. `search` also matches container numbers, with or without spaces ' +
+          'and dashes; `matchedContainer` is the one that matched.',
         permissions: ['finance.post', 'invoices.manage'],
         query: FinanceOrderOptionsQuerySchema,
-        response: z.array(FinanceOrderOptionSchema),
+        response: z.array(FinanceOrderMatchSchema),
       }),
     },
     '/finance/order-options/{id}': {

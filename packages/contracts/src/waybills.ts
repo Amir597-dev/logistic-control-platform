@@ -321,6 +321,12 @@ export const WaybillOrderSchema = OrderSummarySchema.pick({
 });
 export type WaybillOrder = z.infer<typeof WaybillOrderSchema>;
 
+/** An order in the picker, with the container number that matched the search, if one did. */
+export const WaybillOrderMatchSchema = WaybillOrderSchema.extend({
+  matchedContainer: z.string().nullable(),
+});
+export type WaybillOrderMatch = z.infer<typeof WaybillOrderMatchSchema>;
+
 /** A container of the order, with the committed waybill carrying it (null: available). */
 export const WaybillContainerOptionSchema = z.object({
   id: z.uuid(),

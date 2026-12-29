@@ -42,7 +42,7 @@ import {
   type ExchangeRateService,
   pageWindow,
 } from '../master-data/index.js';
-import type { OrderProgress } from '../orders/index.js';
+import { containerSearch, type OrderProgress } from '../orders/index.js';
 import { djfToUsd } from './conversion.js';
 import { type ValidatedDocument, validateDocuments } from './document-files.js';
 import {
@@ -515,6 +515,7 @@ function searchConditions(search: string): Prisma.OperationWhereInput[] {
     { fileNumber: text },
     { expenseType: { is: { name: text } } },
     { order: { is: { orderNumber: text } } },
+    { order: { is: { containers: { some: containerSearch(search) } } } },
     { customer: { is: { companyName: text } } },
     { customer: { is: { code: text } } },
     { remarks: text },

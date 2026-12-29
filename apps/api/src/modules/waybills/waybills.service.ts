@@ -34,7 +34,7 @@ import {
 } from '../../platform/idempotency.js';
 import type { AuditService } from '../audit/index.js';
 import { assertNotInFuture, pageWindow } from '../master-data/index.js';
-import type { LockedOrder, OrderProgress } from '../orders/index.js';
+import { containerSearchKey, type LockedOrder, type OrderProgress } from '../orders/index.js';
 import {
   DETAIL_INCLUDE,
   orderShipmentFacts,
@@ -595,8 +595,13 @@ export class WaybillService {
   }
 }
 
+/**
+ * The number as shipped, or without its spaces and dashes the number of the
+ * container shipped. Reversed waybills are found too: they stay on record.
+ */
 function searchConditions(search: string): Prisma.WaybillWhereInput[] {
   const text = containsText(search);
+  const key = containerSearchKey(search);
   return [
     { waybillNumber: text },
     { order: { is: { orderNumber: text } } },
@@ -605,6 +610,9 @@ function searchConditions(search: string): Prisma.WaybillWhereInput[] {
     { driverName: text },
     { vehiclePlate: text },
     { lines: { some: { containerNumber: text } } },
+    ...(key === undefined
+      ? []
+      : [{ lines: { some: { container: { is: { numberKey: { contains: key } } } } } }]),
   ];
 }
 

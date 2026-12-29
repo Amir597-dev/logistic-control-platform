@@ -195,7 +195,7 @@ export function InvoicesScreen() {
           count={countText(invoices.total, 'invoice')}
           search={list.state.search}
           onSearch={list.setSearch}
-          searchLabel="Search invoice, customer or B/L"
+          searchLabel="Search invoice, customer, B/L or container"
           filters={filters}
           trailing={
             <div className={recordStyles.toolbarTrailing}>
