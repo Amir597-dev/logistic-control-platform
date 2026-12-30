@@ -60,7 +60,9 @@ function operationJson(): string {
     operationDate: '2012-02-05',
     expenseTypeId,
     paidByEmployeeId: employeeId,
-    amountDjf: '1770',
+    supplierReference: 'SUP-1001',
+    quantity: '1',
+    unitCostDjf: '1770',
   });
 }
 

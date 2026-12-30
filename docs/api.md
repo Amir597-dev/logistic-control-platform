@@ -133,21 +133,23 @@ each status.
 
 ## Phase 5 endpoints (`ENABLED_MODULES` must include `operations`; otherwise 404)
 
-| Method | Path                                            | Permission                                  | Purpose                                                                                           |
-| ------ | ----------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| GET    | `/operations`                                   | `operations.view`                           | List; `orderId`, `operationType`, `expenseTypeId` (comma list), `from` / `to`, `search`, sort     |
-| GET    | `/operations/:id`                               | `operations.view`                           | Operation with its order, versions, documents in force, replaced documents and status effect      |
-| POST   | `/operations`                                   | `operations.manage`                         | **Multipart**: create and post with the PDF Invoice Attachment; optional `Idempotency-Key` header |
-| POST   | `/operations/:id/documents`                     | `operations.manage`                         | **Multipart**: upload documents still missing (409 when the category is already present)          |
-| POST   | `/operations/:id/corrections`                   | `operations.correct`                        | **Multipart**: next version (reason, amount, Free Time, remarks) and optional replacement PDFs    |
-| GET    | `/operations/:id/correction-preview`            | `operations.correct`                        | USD value and change from the current version for `amountDjf`, with the saved rate                |
-| GET    | `/operations/:id/documents/:documentId/content` | `operations.view`                           | Streams the PDF (`disposition=inline` to open it in the browser)                                  |
-| GET    | `/operations/order-options`                     | `operations.view` or `operations.manage`    | Up to 50 orders (`search`; `scope` open (default) or all)                                         |
-| GET    | `/operations/order-options/:id`                 | `operations.view` or `operations.manage`    | One order as the operation screens show it                                                        |
-| GET    | `/operations/expense-type-options`              | `operations.manage`                         | Active expense types                                                                              |
-| GET    | `/operations/employee-options`                  | `operations.manage`                         | Up to 50 active employees for Paid by (`search`)                                                  |
-| GET    | `/operations/form-defaults`                     | `operations.manage` or `operations.correct` | The signed-in user's employee (default Paid by) and the upload size limit                         |
-| GET    | `/operations/conversion`                        | `operations.manage` or `operations.correct` | DJF rate in force on `operationDate` and the USD value of `amountDjf`                             |
+| Method | Path                                            | Permission                                  | Purpose                                                                                                                                          |
+| ------ | ----------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GET    | `/operations`                                   | `operations.view`                           | List; `orderId`, `operationType`, `expenseTypeId` (comma list), `from` / `to`, `search`, sort                                                    |
+| GET    | `/operations/:id`                               | `operations.view`                           | Operation with its order, versions, documents in force, replaced documents and status effect                                                     |
+| POST   | `/operations`                                   | `operations.manage`                         | **Multipart**: create and post with the PDF Invoice Attachment; optional `Idempotency-Key` header                                                |
+| POST   | `/operations/:id/documents`                     | `operations.manage`                         | **Multipart**: upload documents still missing (409 when the category is already present)                                                         |
+| POST   | `/operations/:id/corrections`                   | `operations.correct`                        | **Multipart**: next version (reason, `supplierReference`, `paidTo`, `quantity`, `unitCostDjf`, Free Time, remarks) and optional replacement PDFs |
+| GET    | `/operations/:id/correction-preview`            | `operations.correct`                        | Amounts and change from the current version for `quantity` and `unitCostDjf`, with the saved rate                                                |
+| GET    | `/operations/:id/documents/:documentId/content` | `operations.view`                           | Streams the PDF (`disposition=inline` to open it in the browser)                                                                                 |
+| GET    | `/operations/order-options`                     | `operations.view` or `operations.manage`    | Up to 50 orders (`search`; `scope` open (default) or all)                                                                                        |
+| GET    | `/operations/order-options/:id`                 | `operations.view` or `operations.manage`    | One order as the operation screens show it                                                                                                       |
+| GET    | `/operations/expense-type-options`              | `operations.manage`                         | Active expense types                                                                                                                             |
+| GET    | `/operations/employee-options`                  | `operations.manage`                         | Up to 50 active employees for Paid by (`search`)                                                                                                 |
+| GET    | `/operations/form-defaults`                     | `operations.manage` or `operations.correct` | The signed-in user's employee (default Paid by) and the upload size limit                                                                        |
+| GET    | `/operations/conversion`                        | `operations.manage` or `operations.correct` | DJF rate in force on `operationDate`, and the DJF and USD amounts of `quantity` × `unitCostDjf`                                                  |
+| GET    | `/operations/paid-to-suggestions`               | `operations.manage` or `operations.correct` | Up to 20 names used before as Paid to (`search`)                                                                                                 |
+| GET    | `/operations/reference-matches`                 | `operations.manage` or `operations.correct` | Operations that already carry the supplier `reference` (`excludeId` leaves one out)                                                              |
 
 Multipart requests: the JSON body goes in the `operation` (create) or `correction` field; files in
 `invoiceAttachment`, `commercialInvoice`, `packingList` and `certificateOfOrigin`, one PDF each, at
@@ -156,7 +158,10 @@ or too large answers 422 with the message on its field (e.g. `fields.invoiceAtta
 that is not `multipart/form-data` answers 415. Uploads have their own per-IP rate limit
 (`UPLOAD_RATE_LIMIT_MAX_REQUESTS`). A repeated `POST /operations` with the same `Idempotency-Key`
 and content returns the operation already created with `Idempotent-Replayed: true`; the same key
-with other content answers 409. See ADR 0007 for the business rules.
+with other content answers 409. A new operation needs `supplierReference`, `quantity` and
+`unitCostDjf`; the API calculates `amountDjf` and refuses a request that sends it. A correction states
+every correctable value: an optional one left out is saved as empty. See ADR 0007 and ADR 0014 for the
+business rules.
 
 ## Phase 6 endpoints (`ENABLED_MODULES` must include `waybills`; otherwise 404)
 

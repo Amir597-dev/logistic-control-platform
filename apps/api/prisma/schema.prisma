@@ -549,7 +549,7 @@ model OperationFileCounter {
 
 /// An operation of an order (spec OPS 01-08; ADR 0007): created and posted in
 /// one step with its PDF Invoice Attachment. Holds the current version of the
-/// amount fields; every version, the first included, is in
+/// correctable fields; every version, the first included, is in
 /// operation_versions. The File Number, type, date, Expense Type and the DJF
 /// rate snapshot never change. Operations are never deleted.
 model Operation {
@@ -566,6 +566,13 @@ model Operation {
   paidByEmployeeId  String        @map("paid_by_employee_id") @db.Uuid
   /// Whole days; set exactly when the expense type is Delivery Order.
   freeTimeDays      Int?          @map("free_time_days")
+  /// The supplier's invoice number; null only on operations posted before ADR 0014.
+  supplierReference String?       @map("supplier_reference")
+  /// Who received the money (free text).
+  paidTo            String?       @map("paid_to")
+  quantity          Decimal       @db.Decimal(19, 4)
+  unitCostDjf       Decimal       @map("unit_cost_djf") @db.Decimal(19, 2)
+  /// quantity * unit_cost_djf, rounded half up to cents (ADR 0014).
   amountDjf         Decimal       @map("amount_djf") @db.Decimal(19, 2)
   /// The DJF rate in force on the operation date (snapshot, never changes).
   exchangeRateId    String        @map("exchange_rate_id") @db.Uuid
@@ -604,20 +611,24 @@ model Operation {
   @@map("operations")
 }
 
-/// Every version of an operation's amount fields, append-only: version 1 as
+/// Every version of an operation's correctable fields, append-only: version 1 as
 /// posted (no reason), then one row per correction with its reason.
 model OperationVersion {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  operationId     String   @map("operation_id") @db.Uuid
-  version         Int
-  amountDjf       Decimal  @map("amount_djf") @db.Decimal(19, 2)
-  unitsPerUsd     Decimal  @map("units_per_usd") @db.Decimal(19, 8)
-  amountUsd       Decimal  @map("amount_usd") @db.Decimal(19, 2)
-  freeTimeDays    Int?     @map("free_time_days")
-  remarks         String?
-  reason          String?
-  createdByUserId String   @map("created_by_user_id") @db.Uuid
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  operationId       String   @map("operation_id") @db.Uuid
+  version           Int
+  supplierReference String?  @map("supplier_reference")
+  paidTo            String?  @map("paid_to")
+  quantity          Decimal  @db.Decimal(19, 4)
+  unitCostDjf       Decimal  @map("unit_cost_djf") @db.Decimal(19, 2)
+  amountDjf         Decimal  @map("amount_djf") @db.Decimal(19, 2)
+  unitsPerUsd       Decimal  @map("units_per_usd") @db.Decimal(19, 8)
+  amountUsd         Decimal  @map("amount_usd") @db.Decimal(19, 2)
+  freeTimeDays      Int?     @map("free_time_days")
+  remarks           String?
+  reason            String?
+  createdByUserId   String   @map("created_by_user_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   operation Operation @relation(fields: [operationId], references: [id], onDelete: Restrict)
   createdBy User      @relation(fields: [createdByUserId], references: [id], onDelete: Restrict)

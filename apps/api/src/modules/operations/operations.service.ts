@@ -43,7 +43,7 @@ import {
   pageWindow,
 } from '../master-data/index.js';
 import { containerSearch, type OrderProgress } from '../orders/index.js';
-import { djfToUsd } from './conversion.js';
+import { djfToUsd, operationAmount } from './conversion.js';
 import { type ValidatedDocument, validateDocuments } from './document-files.js';
 import {
   type OperationDocumentStore,
@@ -86,6 +86,7 @@ const IDEMPOTENCY_SCOPE = 'operations.create';
 const FUTURE_DATE = 'The operation date cannot be in the future';
 const EARLIEST_DATE = '2000-01-01';
 const INVOICE_FIELD = DOCUMENT_UPLOAD_FIELDS[REQUIRED_DOCUMENT_CATEGORY];
+const REFERENCE_REQUIRED = 'Enter the supplier reference';
 const FREE_TIME_REQUIRED = 'Enter the Free Time for a Delivery Order';
 const FREE_TIME_NOT_APPLICABLE = 'Free Time applies to Delivery Order expenses only';
 
@@ -148,6 +149,7 @@ export class OperationService {
   ): Promise<CreateOperationResult> {
     const { prisma, audit, documents: store, idempotency } = this.deps;
     this.assertOperationDate(input.operationDate);
+    const amountDjf = operationAmount(input.quantity, input.unitCostDjf);
     const documents = this.validateUploads(uploads, { requireInvoice: true });
 
     const scope: IdempotencyScope | undefined = idempotencyKey
@@ -182,7 +184,11 @@ export class OperationService {
               'No Djiboutian Franc rate is in force on this date. Record one under Exchange rates',
           });
         }
-        const amountUsd = djfToUsd(input.amountDjf, rate.unitsPerUsd);
+        const amountUsd = djfToUsd(amountDjf, rate.unitsPerUsd);
+        // The ledger posts no empty entry (ledger_transactions_amounts_chk).
+        if (amountUsd.isZero()) {
+          throw errors.validation({ unitCostDjf: 'The amount is worth less than USD 0.01' });
+        }
 
         const initials = await this.deps.customerInitials.lockForFileNumber(
           tx,
@@ -198,8 +204,12 @@ export class OperationService {
           context,
         );
 
-        const amountFields = {
-          amountDjf: input.amountDjf,
+        const versionedFields = {
+          supplierReference: input.supplierReference,
+          paidTo: input.paidTo ?? null,
+          quantity: input.quantity,
+          unitCostDjf: input.unitCostDjf,
+          amountDjf,
           unitsPerUsd: rate.unitsPerUsd,
           amountUsd,
           freeTimeDays: input.freeTimeDays ?? null,
@@ -216,13 +226,13 @@ export class OperationService {
             expenseTypeId: input.expenseTypeId,
             paidByEmployeeId: input.paidByEmployeeId,
             exchangeRateId: rate.id,
-            ...amountFields,
+            ...versionedFields,
             orderStatusBefore: order.status,
             orderStatusAfter: statusAfter,
             createdByUserId: context.actor.id,
             updatedByUserId: context.actor.id,
             versions: {
-              create: { version: 1, ...amountFields, createdByUserId: context.actor.id },
+              create: { version: 1, ...versionedFields, createdByUserId: context.actor.id },
             },
             documents: {
               create: stored.map((document) => documentColumns(document, 1, context.actor.id)),
@@ -245,6 +255,10 @@ export class OperationService {
               operationDate: { from: null, to: input.operationDate },
               expenseType: { from: null, to: expenseType.code },
               paidBy: { from: null, to: input.paidByEmployeeId },
+              supplierReference: { from: null, to: operation.supplierReference },
+              paidTo: { from: null, to: operation.paidTo },
+              quantity: { from: null, to: operation.quantity.toFixed(4) },
+              unitCostDjf: { from: null, to: moneyToString(operation.unitCostDjf) },
               amountDjf: { from: null, to: moneyToString(operation.amountDjf) },
               amountUsd: { from: null, to: moneyToString(operation.amountUsd) },
               freeTimeDays: { from: null, to: operation.freeTimeDays },
@@ -341,8 +355,9 @@ export class OperationService {
 
   /**
    * Corrects a posted operation (spec OPS 08; ADR 0007): the next version with
-   * the reason, a new amount, Free Time or remarks (the USD amount uses the
-   * rate saved with the operation), and optionally replacement documents.
+   * the reason, new cost details, Free Time or remarks (the USD amount uses
+   * the rate saved with the operation), and optionally replacement documents.
+   * The ledger moves only when the amount does.
    * The previous version and replaced files stay in history.
    */
   async correct(
@@ -364,7 +379,14 @@ export class OperationService {
         assertVersion(current.version, input.version);
         assertFreeTime(current.expenseType.systemKey, input.freeTimeDays ?? null);
 
-        const amountDjf = new Prisma.Decimal(input.amountDjf);
+        const supplierReference = input.supplierReference ?? null;
+        if (supplierReference === null && current.supplierReference !== null) {
+          throw errors.validation({ supplierReference: REFERENCE_REQUIRED });
+        }
+        const paidTo = input.paidTo ?? null;
+        const quantity = new Prisma.Decimal(input.quantity);
+        const unitCostDjf = new Prisma.Decimal(input.unitCostDjf);
+        const amountDjf = operationAmount(input.quantity, input.unitCostDjf);
         const amountUsd = djfToUsd(amountDjf, current.unitsPerUsd);
         const freeTimeDays = input.freeTimeDays ?? null;
         const remarks = input.remarks ?? null;
@@ -373,6 +395,19 @@ export class OperationService {
           string,
           { from: string | number | null; to: string | number | null }
         > = {};
+        if (supplierReference !== current.supplierReference) {
+          changes.supplierReference = { from: current.supplierReference, to: supplierReference };
+        }
+        if (paidTo !== current.paidTo) changes.paidTo = { from: current.paidTo, to: paidTo };
+        if (!quantity.equals(current.quantity)) {
+          changes.quantity = { from: current.quantity.toFixed(4), to: quantity.toFixed(4) };
+        }
+        if (!unitCostDjf.equals(current.unitCostDjf)) {
+          changes.unitCostDjf = {
+            from: moneyToString(current.unitCostDjf),
+            to: moneyToString(unitCostDjf),
+          };
+        }
         if (amountChanged) {
           changes.amountDjf = {
             from: moneyToString(current.amountDjf),
@@ -389,21 +424,28 @@ export class OperationService {
         if (remarks !== current.remarks) changes.remarks = { from: current.remarks, to: remarks };
         if (Object.keys(changes).length === 0 && stored.length === 0) {
           throw errors.validation({
-            amountDjf: 'Change the amount, Free Time or remarks, or replace a document',
+            unitCostDjf: 'Change a cost detail, Free Time or the remarks, or replace a document',
           });
         }
 
         const version = current.version + 1;
+        const versionedFields = {
+          supplierReference,
+          paidTo,
+          quantity,
+          unitCostDjf,
+          amountDjf,
+          amountUsd,
+          freeTimeDays,
+          remarks,
+        };
         // One instant for the version and its documents, so they read as one correction.
         const correctedAt = clock.now();
         await updateVersioned(() =>
           tx.operation.update({
             where: { id, version: input.version },
             data: {
-              amountDjf,
-              amountUsd,
-              freeTimeDays,
-              remarks,
+              ...versionedFields,
               updatedByUserId: context.actor.id,
               version,
             },
@@ -413,11 +455,8 @@ export class OperationService {
           data: {
             operationId: id,
             version,
-            amountDjf,
+            ...versionedFields,
             unitsPerUsd: current.unitsPerUsd,
-            amountUsd,
-            freeTimeDays,
-            remarks,
             reason: input.reason,
             createdByUserId: context.actor.id,
             createdAt: correctedAt,
@@ -513,6 +552,7 @@ function searchConditions(search: string): Prisma.OperationWhereInput[] {
   const text = containsText(search);
   return [
     { fileNumber: text },
+    { supplierReference: text },
     { expenseType: { is: { name: text } } },
     { order: { is: { orderNumber: text } } },
     { order: { is: { containers: { some: containerSearch(search) } } } },

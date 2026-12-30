@@ -186,7 +186,9 @@ beforeAll(async () => {
               operationDate: date,
               expenseTypeId,
               paidByEmployeeId: employeeId,
-              amountDjf,
+              supplierReference: 'SUP-1001',
+              quantity: '1',
+              unitCostDjf: amountDjf,
             }),
           },
           files: [{ field: 'invoiceAttachment', content: pdf().content }],
@@ -199,7 +201,13 @@ beforeAll(async () => {
   await admin
     .multipart(`/api/v1/operations/${second}/corrections`, {
       fields: {
-        correction: JSON.stringify({ version: 1, reason: 'Wrong amount', amountDjf: '17700' }),
+        correction: JSON.stringify({
+          version: 1,
+          reason: 'Wrong amount',
+          supplierReference: 'SUP-1001',
+          quantity: '1',
+          unitCostDjf: '17700',
+        }),
       },
     })
     .expect(200);

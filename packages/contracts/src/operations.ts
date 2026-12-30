@@ -27,7 +27,9 @@ import {
  * Rules confirmed for Phase 5 are recorded in ADR 0007: no drafts (an
  * operation is created and posted in one step with its PDF Invoice
  * Attachment), DJF only, corrections change the amount, Free Time and
- * remarks (and replace documents) as a new version.
+ * remarks (and replace documents) as a new version. ADR 0014 adds the cost
+ * details: the supplier's reference, who was paid, and a quantity and unit
+ * cost from which the API calculates the amount.
  */
 
 // ---------------------------------------------------------------------------
@@ -141,8 +143,14 @@ export function formatFileNumber(initials: string, sequence: number): string {
   return `${initials}-${String(sequence).padStart(6, '0')}`;
 }
 
-/** The expense in Djiboutian Francs (ADR 0007), at most 2 decimal places. */
-export const AmountDjfSchema = positiveDecimal(2, '88500');
+/** How many units were paid for (ADR 0014); like every quantity, at most 4 decimals (ADR 0013). */
+export const OperationQuantitySchema = positiveDecimal(4, '3');
+
+/** The price of one unit in Djiboutian Francs (ADR 0007, ADR 0014), at most 2 decimal places. */
+export const UnitCostDjfSchema = positiveDecimal(2, '88500');
+
+export const MAX_SUPPLIER_REFERENCE_LENGTH = 100;
+export const MAX_PAID_TO_LENGTH = 100;
 
 /** Free Time in whole days, required for Delivery Order expenses (spec OPS 05). */
 export const MAX_FREE_TIME_DAYS = 365;
@@ -161,8 +169,8 @@ const optionalFreeTime = FreeTimeDaysSchema.nullable().optional();
 /**
  * New operation, sent as the `operation` field of a multipart request with
  * the PDF documents (at least the Invoice Attachment). Created and posted in
- * one step (ADR 0007); the File Number, rate, USD amount and creator come
- * from the API.
+ * one step (ADR 0007); the File Number, rate, amounts and creator come from
+ * the API.
  */
 export const CreateOperationRequestSchema = z.strictObject({
   orderId: z.uuid('Select an order'),
@@ -172,7 +180,13 @@ export const CreateOperationRequestSchema = z.strictObject({
   paidByEmployeeId: z.uuid('Select the employee who paid'),
   /** Required when the expense type is Delivery Order, refused otherwise. */
   freeTimeDays: optionalFreeTime,
-  amountDjf: AmountDjfSchema,
+  /** The supplier's invoice number (ADR 0014). */
+  supplierReference: requiredText(MAX_SUPPLIER_REFERENCE_LENGTH),
+  /** Who received the money, for example the port or a shipping line. */
+  paidTo: optionalText(MAX_PAID_TO_LENGTH),
+  /** The API calculates the amount: quantity × unit cost, rounded to cents. */
+  quantity: OperationQuantitySchema,
+  unitCostDjf: UnitCostDjfSchema,
   remarks: optionalText(1000, { multiline: true }),
 });
 export type CreateOperationRequest = z.input<typeof CreateOperationRequestSchema>;
@@ -182,12 +196,17 @@ export type CreateOperationCommand = z.output<typeof CreateOperationRequestSchem
  * Correction of a posted operation (spec OPS 08; ADR 0007), sent as the
  * `correction` field of a multipart request, optionally with replacement
  * documents. Creates the next version with the reason; the File Number,
- * type, date, Expense Type and saved rate never change.
+ * type, date, Expense Type and saved rate never change. The body states every
+ * correctable value: an optional one left out is saved as empty.
  */
 export const CorrectOperationRequestSchema = z.strictObject({
   version: VersionSchema,
   reason: requiredText(500),
-  amountDjf: AmountDjfSchema,
+  /** Empty only while the operation has none: one posted before ADR 0014. */
+  supplierReference: optionalText(MAX_SUPPLIER_REFERENCE_LENGTH),
+  paidTo: optionalText(MAX_PAID_TO_LENGTH),
+  quantity: OperationQuantitySchema,
+  unitCostDjf: UnitCostDjfSchema,
   freeTimeDays: optionalFreeTime,
   remarks: optionalText(1000, { multiline: true }),
 });
@@ -271,9 +290,21 @@ export const OperationStatusEffectSchema = z.object({
 });
 export type OperationStatusEffect = z.infer<typeof OperationStatusEffectSchema>;
 
-/** One version of the amount fields: version 1 as posted, then each correction. */
+/** The cost details of an operation or of one of its versions (ADR 0014). */
+const costDetailFields = {
+  /** The supplier's invoice number; null on operations posted before it was recorded. */
+  supplierReference: z.string().nullable(),
+  /** Who received the money. */
+  paidTo: z.string().nullable(),
+  quantity: z.string(),
+  unitCostDjf: z.string(),
+};
+
+/** One version of the correctable fields: version 1 as posted, then each correction. */
 export const OperationVersionSchema = z.object({
   version: z.number().int(),
+  ...costDetailFields,
+  /** quantity × unitCostDjf, rounded to cents. */
   amountDjf: z.string(),
   unitsPerUsd: z.string(),
   amountUsd: z.string(),
@@ -294,6 +325,8 @@ export const OperationSummarySchema = z.object({
   operationType: OperationTypeSchema,
   operationDate: DateOnlySchema,
   expenseType: OperationExpenseTypeRefSchema,
+  ...costDetailFields,
+  /** quantity × unitCostDjf, rounded to cents. */
   amountDjf: z.string(),
   /** DJF per 1 USD in force on the operation date, saved with the operation. */
   unitsPerUsd: z.string(),
@@ -337,7 +370,8 @@ export type OperationSortField = (typeof OPERATION_SORT_FIELDS)[number];
  * Operation list: usually the operations of one order (spec OPS 01, "the
  * operations table under the selected order"). Dates are inclusive `from`
  * and exclusive `to` (spec 7.4). The search matches the File Number, the
- * expense type, the order number, its container numbers and the customer.
+ * supplier reference, the expense type, the order number, its container
+ * numbers, the customer and the remarks.
  */
 export const OperationListQuerySchema = PaginationQuerySchema.extend({
   orderId: z.uuid().optional(),
@@ -385,13 +419,51 @@ export const OperationFormDefaultsSchema = z.object({
 });
 export type OperationFormDefaults = z.infer<typeof OperationFormDefaultsSchema>;
 
+/** The most Paid to suggestions returned; typing narrows them. */
+export const MAX_PAID_TO_SUGGESTIONS = 20;
+
+/** Names used before as "Paid to" (free text, no master list; ADR 0014). */
+export const PaidToSuggestionsQuerySchema = z.strictObject({ search: SearchSchema });
+export type PaidToSuggestionsQuery = z.infer<typeof PaidToSuggestionsQuerySchema>;
+
+/** The most operations named in the warning about a supplier reference used before. */
+export const MAX_REFERENCE_MATCHES = 5;
+
 /**
- * The DJF rate in force on a date and the USD value of an amount, as the API
- * will calculate it when the operation is posted.
+ * Operations that already carry a supplier reference, ignoring letter case.
+ * The forms warn with them; the same reference may still be saved (ADR 0014).
+ */
+export const ReferenceMatchesQuerySchema = z.strictObject({
+  reference: requiredText(MAX_SUPPLIER_REFERENCE_LENGTH),
+  /** The operation being corrected, which does not count as a match. */
+  excludeId: z.uuid('Invalid identifier').optional(),
+});
+export type ReferenceMatchesQuery = z.infer<typeof ReferenceMatchesQuerySchema>;
+
+export const ReferenceMatchSchema = z.object({
+  id: z.uuid(),
+  fileNumber: z.string(),
+  orderNumber: z.string(),
+  paidTo: z.string().nullable(),
+});
+export type ReferenceMatch = z.infer<typeof ReferenceMatchSchema>;
+
+export const ReferenceMatchesSchema = z.object({
+  /** All operations with the reference; `matches` holds the newest of them. */
+  total: z.number().int(),
+  matches: z.array(ReferenceMatchSchema),
+});
+export type ReferenceMatches = z.infer<typeof ReferenceMatchesSchema>;
+
+/**
+ * The DJF rate in force on a date, and the DJF amount and USD value of a
+ * quantity at a unit cost, as the API will calculate them when the operation
+ * is posted. The amounts need both the quantity and the unit cost.
  */
 export const OperationConversionQuerySchema = z.strictObject({
   operationDate: DateOnlySchema,
-  amountDjf: AmountDjfSchema.optional(),
+  quantity: OperationQuantitySchema.optional(),
+  unitCostDjf: UnitCostDjfSchema.optional(),
 });
 export type OperationConversionQuery = z.infer<typeof OperationConversionQuerySchema>;
 
@@ -399,6 +471,7 @@ export const OperationConversionSchema = z.object({
   operationDate: DateOnlySchema,
   /** Null when no DJF rate was in force on the date: the operation cannot be posted. */
   rate: z.object({ unitsPerUsd: z.string(), effectiveDate: DateOnlySchema }).nullable(),
+  amountDjf: z.string().nullable(),
   amountUsd: z.string().nullable(),
 });
 export type OperationConversion = z.infer<typeof OperationConversionSchema>;
@@ -416,8 +489,11 @@ export const DocumentContentQuerySchema = z.strictObject({
 });
 export type DocumentContentQuery = z.infer<typeof DocumentContentQuerySchema>;
 
-/** What a correction with this amount would record, using the operation's saved rate. */
-export const CorrectionPreviewQuerySchema = z.strictObject({ amountDjf: AmountDjfSchema });
+/** What a correction to this quantity and unit cost would record, using the operation's saved rate. */
+export const CorrectionPreviewQuerySchema = z.strictObject({
+  quantity: OperationQuantitySchema,
+  unitCostDjf: UnitCostDjfSchema,
+});
 export type CorrectionPreviewQuery = z.infer<typeof CorrectionPreviewQuerySchema>;
 
 export const CorrectionPreviewSchema = z.object({

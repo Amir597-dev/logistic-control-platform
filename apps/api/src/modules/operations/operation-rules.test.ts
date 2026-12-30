@@ -2,7 +2,7 @@ import { operationStatusPath } from '@lcs/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { Prisma } from '../../lib/prisma.js';
-import { djfToUsd } from './conversion.js';
+import { djfToUsd, operationAmount } from './conversion.js';
 import { displayFileName, validateDocuments } from './document-files.js';
 import { contentDisposition } from '../../http/content-disposition.js';
 
@@ -36,6 +36,20 @@ describe('djfToUsd', () => {
 
   it('refuses a zero rate', () => {
     expect(() => djfToUsd('1', '0')).toThrow(/positive/);
+  });
+});
+
+describe('operationAmount (ADR 0014)', () => {
+  it('multiplies and rounds half up to cents', () => {
+    expect(operationAmount('3', '3000').toFixed(2)).toBe('9000.00');
+    expect(operationAmount('0.5', '100.01').toFixed(2)).toBe('50.01');
+    expect(operationAmount('0.3333', '0.1').toFixed(2)).toBe('0.03');
+    expect(operationAmount('1', '999999999999999.99').toFixed(2)).toBe('999999999999999.99');
+  });
+
+  it('refuses an amount of zero and one too large to store', () => {
+    expect(() => operationAmount('0.0001', '1')).toThrow();
+    expect(() => operationAmount('2', '999999999999999.99')).toThrow();
   });
 });
 

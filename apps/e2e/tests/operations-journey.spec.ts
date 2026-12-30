@@ -64,7 +64,10 @@ test('posts an operation with its PDF Invoice Attachment and moves the order to 
   await settled(page);
   await page.getByLabel('Operation date').fill(seed.today);
   await page.getByLabel('Expense Type').selectOption({ label: seed.expenseType.name });
-  await page.getByLabel('Amount').fill('17700');
+  await page.getByLabel('Supplier reference').fill(`SUP-${orderId.slice(0, 8)}`);
+  await page.getByLabel('Quantity').fill('3');
+  await page.getByLabel('Unit cost (DJF)').fill('5900');
+  await expect(page.getByText('DJF 17,700', { exact: true })).toBeVisible();
   await choose(page, 'Paid by', seed.employee.fullName);
 
   const chooser = page.waitForEvent('filechooser');

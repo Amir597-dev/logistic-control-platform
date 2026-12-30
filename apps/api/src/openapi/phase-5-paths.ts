@@ -21,6 +21,9 @@ import {
   OperationOrderMatchSchema,
   OperationOrderSchema,
   OperationSummarySchema,
+  PaidToSuggestionsQuerySchema,
+  ReferenceMatchesQuerySchema,
+  ReferenceMatchesSchema,
   REQUIRED_DOCUMENT_CATEGORY,
 } from '@lcs/contracts';
 import { z } from 'zod';
@@ -135,7 +138,7 @@ export function operationsPaths(): Record<string, JsonSchema> {
         description:
           'Filters combine: `orderId`, `operationType`, `expenseTypeId` and the operation date ' +
           'from `from` (inclusive) to `to` (exclusive). The search matches the File Number, ' +
-          'expense type, order number, customer and remarks.',
+          'supplier reference, expense type, order number, container numbers, customer and remarks.',
         permissions: ['operations.view'],
         query: OperationListQuerySchema,
         response: OperationSummarySchema,
@@ -150,7 +153,8 @@ export function operationsPaths(): Record<string, JsonSchema> {
             `\`multipart/form-data\`: the \`${OPERATION_FORM_FIELD}\` field holds the JSON body; ` +
             'files go in `invoiceAttachment` (required), `commercialInvoice`, `packingList` and ' +
             '`certificateOfOrigin`, PDF only, within the configured size limit. Allocates the ' +
-            "customer's next File Number, converts the DJF amount with the rate in force on the " +
+            "customer's next File Number, calculates the DJF amount (`quantity` × `unitCostDjf`, " +
+            'rounded to cents), converts it with the rate in force on the ' +
             'operation date, and moves the order status (Pending to Processing; No9 Approved to ' +
             'Goods in Freezone) in the same transaction. Completed orders take no operations.',
           permissions: ['operations.manage'],
@@ -211,10 +215,33 @@ export function operationsPaths(): Record<string, JsonSchema> {
         response: OperationFormDefaultsSchema,
       }),
     },
+    '/operations/paid-to-suggestions': {
+      get: operation({
+        tag: TAG,
+        summary: 'Names used before as Paid to, most used first (at most 20)',
+        permissions: ['operations.manage', 'operations.correct'],
+        query: PaidToSuggestionsQuerySchema,
+        response: z.array(z.string()),
+        errors: VALIDATION,
+      }),
+    },
+    '/operations/reference-matches': {
+      get: operation({
+        tag: TAG,
+        summary: 'Operations that already carry a supplier reference',
+        description:
+          'Ignores letter case. The forms warn with the newest 5; the reference may still be saved.',
+        permissions: ['operations.manage', 'operations.correct'],
+        query: ReferenceMatchesQuerySchema,
+        response: ReferenceMatchesSchema,
+        errors: VALIDATION,
+      }),
+    },
     '/operations/conversion': {
       get: operation({
         tag: TAG,
-        summary: 'DJF rate in force on a date and the USD value of an amount',
+        summary: 'DJF rate in force on a date, and the DJF and USD amounts of a cost',
+        description: 'The amounts need both `quantity` and `unitCostDjf`.',
         permissions: ['operations.manage', 'operations.correct'],
         query: OperationConversionQuerySchema,
         response: OperationConversionSchema,
@@ -233,7 +260,7 @@ export function operationsPaths(): Record<string, JsonSchema> {
     '/operations/{id}/correction-preview': {
       get: operation({
         tag: TAG,
-        summary: 'USD value and change from the current version of a corrected amount',
+        summary: 'USD value and change from the current version of a corrected cost',
         description: 'Uses the DJF rate saved with the operation, as the correction will.',
         permissions: ['operations.correct'],
         withId: true,
@@ -267,7 +294,9 @@ export function operationsPaths(): Record<string, JsonSchema> {
           description:
             `\`multipart/form-data\`: the \`${CORRECTION_FORM_FIELD}\` field holds the JSON body ` +
             'with the `version` that was read and a reason; replacement PDFs are optional. Only ' +
-            'the amount, Free Time and remarks change; the USD amount uses the saved rate. The ' +
+            'the supplier reference, Paid to, quantity, unit cost, Free Time and remarks change, and ' +
+            'the body states all of them: an optional value left out is saved as empty. The USD ' +
+            'amount uses the saved rate; the ledger receives only the difference. The ' +
             'previous version and replaced documents stay in history.',
           permissions: ['operations.correct'],
           mutation: true,

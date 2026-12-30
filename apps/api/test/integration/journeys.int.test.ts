@@ -146,7 +146,9 @@ async function postOperation(
             operationDate: '2010-02-05',
             expenseTypeId: portClearanceId,
             paidByEmployeeId: employeeId,
-            amountDjf: '17700',
+            supplierReference: 'SUP-1001',
+            quantity: '1',
+            unitCostDjf: '17700',
             ...overrides,
           }),
         },
@@ -456,7 +458,9 @@ describe('container order journey (scenarios 3–5)', () => {
       operationDate: '2010-02-07',
       expenseTypeId: no9ApprovedId,
       paidByEmployeeId: employeeId,
-      amountDjf: '8850',
+      supplierReference: 'SUP-1002',
+      quantity: '1',
+      unitCostDjf: '8850',
     });
     await operations.multipart('/api/v1/operations', { fields: { operation: body } }).expect(422);
     await operations

@@ -15,6 +15,8 @@ import {
   OperationEmployeeOptionsQuerySchema,
   OperationListQuerySchema,
   OperationOrderOptionsQuerySchema,
+  PaidToSuggestionsQuerySchema,
+  ReferenceMatchesQuerySchema,
 } from '@lcs/contracts';
 import { type RequestHandler, Router } from 'express';
 
@@ -82,6 +84,22 @@ export function createOperationsRouter(deps: OperationsRouterDeps): Router {
     requireAnyPermission('operations.manage', 'operations.correct'),
     handle({}, async (_input, req, res) => {
       sendData(res, 200, await lookups.formDefaults(getAuth(req).user.id));
+    }),
+  );
+
+  router.get(
+    '/paid-to-suggestions',
+    requireAnyPermission('operations.manage', 'operations.correct'),
+    handle({ query: PaidToSuggestionsQuerySchema }, async ({ query }, _req, res) => {
+      sendData(res, 200, await lookups.paidToSuggestions(query));
+    }),
+  );
+
+  router.get(
+    '/reference-matches',
+    requireAnyPermission('operations.manage', 'operations.correct'),
+    handle({ query: ReferenceMatchesQuerySchema }, async ({ query }, _req, res) => {
+      sendData(res, 200, await lookups.referenceMatches(query));
     }),
   );
 

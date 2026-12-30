@@ -21,7 +21,7 @@ import { showToast } from '../../../components/toast/toast-store';
 import { Notice } from '../../../components/records/notice';
 import { OrderStatusBadge } from '../../../components/status-badge';
 import { describeApiError } from '../../../lib/api/form-errors';
-import { formatDate, formatDateTime, rateText } from '../../../lib/format';
+import { formatDate, formatDateTime, formatDecimal, rateText } from '../../../lib/format';
 import { useHasPermission, useSession } from '../../../lib/session/session-provider';
 import orderStyles from '../orders/orders.module.css';
 import { CorrectionDialog } from './correction-dialog';
@@ -193,7 +193,7 @@ function OperationDetailView({ operation }: { readonly operation: OperationDetai
               {[
                 'A reason is required for any correction.',
                 'Only authorized users can create a correction.',
-                'Only the amount, Free Time and remarks change; the saved rate is kept.',
+                'Only the cost details, Free Time and remarks change; the saved rate is kept.',
                 'Original operation values and files are preserved.',
                 'Every correction is a new version and is fully audited.',
               ].map((rule) => (
@@ -231,6 +231,14 @@ function OperationDetailView({ operation }: { readonly operation: OperationDetai
             <thead>
               <tr>
                 <th scope="col">Version</th>
+                <th scope="col">Supplier reference</th>
+                <th scope="col">Paid to</th>
+                <th scope="col" className={styles.amountCell}>
+                  Quantity
+                </th>
+                <th scope="col" className={styles.amountCell}>
+                  Unit cost
+                </th>
                 <th scope="col" className={styles.amountCell}>
                   Amount
                 </th>
@@ -253,6 +261,10 @@ function OperationDetailView({ operation }: { readonly operation: OperationDetai
                     v{version.version}
                     {version.version === operation.version ? ' (current)' : ''}
                   </td>
+                  <td className={styles.longText}>{version.supplierReference ?? '—'}</td>
+                  <td className={styles.longText}>{version.paidTo ?? '—'}</td>
+                  <td className={styles.amountCell}>{formatDecimal(version.quantity, 0)}</td>
+                  <td className={styles.amountCell}>{formatDjf(version.unitCostDjf)}</td>
                   <td className={styles.amountCell}>{formatDjf(version.amountDjf)}</td>
                   <td className={styles.amountCell}>{formatUsdCents(version.amountUsd)}</td>
                   <td>
@@ -344,7 +356,7 @@ function OperationDetailView({ operation }: { readonly operation: OperationDetai
   );
 }
 
-/** Operation date, expense, amounts, rate, people and remarks. */
+/** Operation date, expense, cost details, amounts, rate, people and remarks. */
 export function OperationSummaryList({ operation }: { readonly operation: OperationDetail }) {
   return (
     <dl className={styles.summary}>
@@ -353,6 +365,10 @@ export function OperationSummaryList({ operation }: { readonly operation: Operat
       {operation.freeTimeDays !== null ? (
         <SummaryRow label="Free Time" value={`${String(operation.freeTimeDays)} days`} />
       ) : null}
+      <SummaryRow label="Supplier reference" value={operation.supplierReference ?? '—'} />
+      <SummaryRow label="Paid to" value={operation.paidTo ?? '—'} />
+      <SummaryRow label="Quantity" value={formatDecimal(operation.quantity, 0)} />
+      <SummaryRow label="Unit cost" value={formatDjf(operation.unitCostDjf)} />
       <SummaryRow label="Amount" value={formatDjf(operation.amountDjf)} />
       <SummaryRow
         label="Saved rate"

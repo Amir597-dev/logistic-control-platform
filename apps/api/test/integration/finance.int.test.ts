@@ -162,7 +162,9 @@ async function postOperation(
           operationDate: TX_DATE,
           expenseTypeId,
           paidByEmployeeId: employeeId,
-          amountDjf,
+          supplierReference: 'SUP-1001',
+          quantity: '1',
+          unitCostDjf: amountDjf,
         }),
       },
       files: [{ field: 'invoiceAttachment', content: pdf().content }],
@@ -562,7 +564,13 @@ describe('automatic postings (ADR 0009)', () => {
     await admin
       .multipart(`/api/v1/operations/${operation.id}/corrections`, {
         fields: {
-          correction: JSON.stringify({ version: 1, reason: 'Wrong amount', amountDjf: '21240' }),
+          correction: JSON.stringify({
+            version: 1,
+            reason: 'Wrong amount',
+            supplierReference: 'SUP-1001',
+            quantity: '1',
+            unitCostDjf: '21240',
+          }),
         },
       })
       .expect(200);
@@ -580,7 +588,13 @@ describe('automatic postings (ADR 0009)', () => {
     await admin
       .multipart(`/api/v1/operations/${operation.id}/corrections`, {
         fields: {
-          correction: JSON.stringify({ version: 2, reason: 'Back to quote', amountDjf: '8850' }),
+          correction: JSON.stringify({
+            version: 2,
+            reason: 'Back to quote',
+            supplierReference: 'SUP-1001',
+            quantity: '1',
+            unitCostDjf: '8850',
+          }),
         },
       })
       .expect(200);

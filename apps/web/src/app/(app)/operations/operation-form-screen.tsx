@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  AmountDjfSchema,
   type CreateOperationRequest,
   CreateOperationRequestSchema,
   DOCUMENT_CATEGORIES,
@@ -10,6 +9,8 @@ import {
   type DocumentCategory,
   documentCategoryForField,
   HEADERS,
+  MAX_PAID_TO_LENGTH,
+  MAX_SUPPLIER_REFERENCE_LENGTH,
   OPERATION_FORM_FIELD,
   OPERATION_TYPE_LABELS,
   OPERATION_TYPES,
@@ -52,7 +53,14 @@ import { businessToday, rateText } from '../../../lib/format';
 import { useSession } from '../../../lib/session/session-provider';
 import orderStyles from '../orders/orders.module.css';
 import { PartyCombobox } from '../orders/party-combobox';
-import { formatFileSize, formatUsdCents, OPERATIONS_PATH, postingPath } from './operation-display';
+import { costToCalculate, PaidToOptions, ReferenceWarning } from './cost-detail-parts';
+import {
+  formatDjf,
+  formatFileSize,
+  formatUsdCents,
+  OPERATIONS_PATH,
+  postingPath,
+} from './operation-display';
 import {
   checkPdfFile,
   maxUploadBytes,
@@ -76,7 +84,10 @@ interface OperationFormValues {
   expenseTypeId: string;
   /** Whole days as typed; sent only for Delivery Order. */
   freeTimeDays: string;
-  amountDjf: string;
+  supplierReference: string;
+  paidTo: string;
+  quantity: string;
+  unitCostDjf: string;
   paidByEmployeeId: string;
   remarks: string;
 }
@@ -88,7 +99,10 @@ const FORM_FIELDS: readonly FormField[] = [
   'operationDate',
   'expenseTypeId',
   'freeTimeDays',
-  'amountDjf',
+  'supplierReference',
+  'paidTo',
+  'quantity',
+  'unitCostDjf',
   'paidByEmployeeId',
   'remarks',
 ];
@@ -121,7 +135,10 @@ function buildRequest(values: OperationFormValues, deliveryOrder: boolean): Crea
     paidByEmployeeId: values.paidByEmployeeId,
     freeTimeDays:
       deliveryOrder && freeTime !== '' ? (/^\d+$/.test(freeTime) ? Number(freeTime) : NaN) : null,
-    amountDjf: values.amountDjf,
+    supplierReference: values.supplierReference,
+    paidTo: values.paidTo,
+    quantity: values.quantity,
+    unitCostDjf: values.unitCostDjf,
     remarks: values.remarks,
   };
 }
@@ -162,7 +179,13 @@ export function OperationFormScreen() {
   const queryClient = useQueryClient();
   const session = useSession();
   const today = businessToday();
-  const ids = { form: useId(), details: useId(), documents: useId(), fileInput: useId() };
+  const ids = {
+    form: useId(),
+    details: useId(),
+    documents: useId(),
+    fileInput: useId(),
+    paidTo: useId(),
+  };
 
   const [order, setOrder] = useState<OperationOrder | null>(null);
   const [changingOrder, setChangingOrder] = useState(false);
@@ -196,7 +219,10 @@ export function OperationFormScreen() {
       operationDate: today,
       expenseTypeId: '',
       freeTimeDays: '',
-      amountDjf: '',
+      supplierReference: '',
+      paidTo: '',
+      quantity: '1',
+      unitCostDjf: '',
       paidByEmployeeId: '',
       remarks: '',
     },
@@ -230,12 +256,11 @@ export function OperationFormScreen() {
     }
   }, [defaults.data, form, setValue]);
 
-  // Rate and USD value, calculated by the API exactly as posting will.
+  // Rate, amount and USD value, calculated by the API exactly as posting will.
+  const cost = costToCalculate(values.quantity, values.unitCostDjf);
   const conversionParams = useDebounced({
     operationDate: values.operationDate,
-    amountDjf: AmountDjfSchema.safeParse(values.amountDjf).success
-      ? values.amountDjf.replace(/,/g, '')
-      : undefined,
+    ...cost,
   });
   const conversion = useQuery({
     queryKey: [OPERATIONS_PATH, 'conversion', conversionParams],
@@ -541,28 +566,57 @@ export function OperationFormScreen() {
                 </FieldFrame>
               ) : null}
 
-              <div className={styles.amountRow}>
-                <FieldFrame
-                  id="field-amountDjf"
-                  label="Amount"
+              <TextField
+                form={form}
+                name="supplierReference"
+                label="Supplier reference"
+                required
+                maxLength={MAX_SUPPLIER_REFERENCE_LENGTH}
+                hint="The number on the supplier's invoice"
+              />
+              <ReferenceWarning reference={values.supplierReference} />
+
+              <FieldFrame
+                id="field-paidTo"
+                label="Paid to"
+                hint="Who received the money, for example the port or a shipping line"
+                error={errors.paidTo?.message}
+              >
+                <input
+                  id="field-paidTo"
+                  className="form-control"
+                  autoComplete="off"
+                  list={ids.paidTo}
+                  maxLength={MAX_PAID_TO_LENGTH}
+                  aria-invalid={errors.paidTo ? true : undefined}
+                  aria-describedby={errors.paidTo ? 'field-paidTo-error' : 'field-paidTo-hint'}
+                  {...register('paidTo')}
+                />
+                <PaidToOptions id={ids.paidTo} typed={values.paidTo} />
+              </FieldFrame>
+
+              <div className={styles.costRow}>
+                <TextField
+                  form={form}
+                  name="quantity"
+                  label="Quantity"
+                  inputMode="decimal"
                   required
-                  error={errors.amountDjf?.message}
-                >
-                  <input
-                    id="field-amountDjf"
-                    className="form-control"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    aria-required
-                    aria-invalid={errors.amountDjf ? true : undefined}
-                    aria-describedby={errors.amountDjf ? 'field-amountDjf-error' : undefined}
-                    {...register('amountDjf')}
-                  />
-                </FieldFrame>
-                <div className={orderStyles.fixedUnit}>
-                  <span className="form-label">Currency</span>
-                  <p aria-label="Currency: Djiboutian Franc">DJF</p>
-                </div>
+                />
+                <TextField
+                  form={form}
+                  name="unitCostDjf"
+                  label="Unit cost (DJF)"
+                  inputMode="decimal"
+                  required
+                />
+              </div>
+
+              <div>
+                <span className="form-label">Amount (quantity × unit cost)</span>
+                <p className={styles.readonlyValue} aria-live="polite">
+                  {cost && conversion.data?.amountDjf ? formatDjf(conversion.data.amountDjf) : '—'}
+                </p>
               </div>
 
               <div>
@@ -578,7 +632,9 @@ export function OperationFormScreen() {
               <div>
                 <span className="form-label">Converted USD</span>
                 <p className={styles.readonlyValue} aria-live="polite">
-                  {conversion.data?.amountUsd ? formatUsdCents(conversion.data.amountUsd) : '—'}
+                  {cost && conversion.data?.amountUsd
+                    ? formatUsdCents(conversion.data.amountUsd)
+                    : '—'}
                 </p>
               </div>
 

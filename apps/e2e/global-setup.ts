@@ -203,7 +203,10 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
       operationDate: today,
       expenseTypeId: expenseType.id,
       paidByEmployeeId: employee.id,
-      amountDjf: '17700',
+      supplierReference: `SEED-${run}`,
+      paidTo: 'Doraleh Port',
+      quantity: '1',
+      unitCostDjf: '17700',
     },
     'invoiceAttachment',
   );
@@ -250,7 +253,10 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
       operationDate: today,
       expenseTypeId: expenseType.id,
       paidByEmployeeId: employee.id,
-      amountDjf: '17700',
+      supplierReference: `SEED-${run}`,
+      paidTo: 'Doraleh Port',
+      quantity: '1',
+      unitCostDjf: '17700',
     },
     'invoiceAttachment',
   );
