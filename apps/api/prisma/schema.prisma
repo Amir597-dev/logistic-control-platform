@@ -1050,6 +1050,7 @@ model LedgerTransaction {
   postedBy     User               @relation(fields: [postedByUserId], references: [id], onDelete: Restrict)
   document     LedgerDocument?
   payment      InvoicePayment?
+  invoiceLines InvoiceLine[]
 
   @@index([customerId, sequence])
   @@index([employeeId, sequence])
@@ -1135,24 +1136,35 @@ model Invoice {
 }
 
 /// A line of an internal invoice (spec FIN 06): quantity × unit price in USD,
-/// rounded half up to cents (ADR 0013). A prefilled line keeps the order charge or
-/// operation it came from. Append-only.
+/// rounded half up to cents (ADR 0013). A line that bills a cost of the order keeps the
+/// charge, operation or Finance expense it came from, at that cost's exact amount, and
+/// how it was paid as it was when issued (ADR 0015). Append-only.
 model InvoiceLine {
-  id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  invoiceId     String  @map("invoice_id") @db.Uuid
-  lineNumber    Int     @map("line_number")
-  description   String
-  quantity      Decimal @db.Decimal(19, 4)
-  unitPriceUsd  Decimal @map("unit_price_usd") @db.Decimal(19, 2)
-  amountUsd     Decimal @map("amount_usd") @db.Decimal(19, 2)
-  orderChargeId String? @map("order_charge_id") @db.Uuid
-  operationId   String? @map("operation_id") @db.Uuid
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoiceId           String   @map("invoice_id") @db.Uuid
+  lineNumber          Int      @map("line_number")
+  description         String
+  quantity            Decimal  @db.Decimal(19, 4)
+  unitPriceUsd        Decimal  @map("unit_price_usd") @db.Decimal(19, 2)
+  amountUsd           Decimal  @map("amount_usd") @db.Decimal(19, 2)
+  orderChargeId       String?  @map("order_charge_id") @db.Uuid
+  operationId         String?  @map("operation_id") @db.Uuid
+  /// The customer's EXPENSE entry, for a Finance expense without an operation.
+  ledgerTransactionId String?  @map("ledger_transaction_id") @db.Uuid
+  supplierReference   String?  @map("supplier_reference")
+  /// Quantity and unit cost in DJF of a cost paid in DJF; both or neither.
+  costQuantity        Decimal? @map("cost_quantity") @db.Decimal(19, 4)
+  unitCostDjf         Decimal? @map("unit_cost_djf") @db.Decimal(19, 2)
 
-  invoice     Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
-  orderCharge OrderCharge? @relation(fields: [orderChargeId], references: [id], onDelete: Restrict)
-  operation   Operation?   @relation(fields: [operationId], references: [id], onDelete: Restrict)
+  invoice           Invoice            @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  orderCharge       OrderCharge?       @relation(fields: [orderChargeId], references: [id], onDelete: Restrict)
+  operation         Operation?         @relation(fields: [operationId], references: [id], onDelete: Restrict)
+  ledgerTransaction LedgerTransaction? @relation(fields: [ledgerTransactionId], references: [id], onDelete: Restrict)
 
   @@unique([invoiceId, lineNumber])
+  @@index([orderChargeId])
+  @@index([operationId])
+  @@index([ledgerTransactionId])
   @@map("invoice_lines")
 }
 

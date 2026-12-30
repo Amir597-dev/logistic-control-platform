@@ -288,6 +288,15 @@ export class LedgerService {
     const stored = await attachments.put(attachment);
     try {
       await prisma.$transaction(async (tx) => {
+        // An order's expense may be invoiced: the order is locked, as when issuing,
+        // so an invoice and a reversal cannot both go through (ADR 0015).
+        const billable = await tx.ledgerTransaction.findUnique({
+          where: { id },
+          select: { kind: true, customerId: true, orderId: true },
+        });
+        if (billable?.kind === 'EXPENSE' && billable.customerId && billable.orderId) {
+          await lockRow(tx, 'orders', billable.orderId, 'update');
+        }
         // Entries never change, so they are not locked: the unique reverses_id
         // index lets only one of two concurrent reversals commit.
         const original = await tx.ledgerTransaction.findUnique({
@@ -481,6 +490,7 @@ export function reversalRefusal(row: {
   readonly reversedBy: { readonly number: string } | null;
   readonly order: { readonly orderNumber: string } | null;
   readonly operation: { readonly fileNumber: string } | null;
+  readonly invoiceLines: readonly { readonly invoice: { readonly number: string } }[];
 }): string | null {
   if (row.kind === 'REVERSAL') return 'A reversal is final and cannot be reversed';
   if (row.reversedBy) return `This transaction is already reversed by ${row.reversedBy.number}`;
@@ -489,6 +499,10 @@ export function reversalRefusal(row: {
   }
   if (!isManualEntryKind(row.kind)) {
     return `Operation entries follow their operation. Correct operation ${row.operation?.fileNumber ?? ''} to change them`.trim();
+  }
+  const invoice = row.invoiceLines[0]?.invoice.number;
+  if (invoice) {
+    return `This expense is on invoice ${invoice}. Cancel the invoice before reversing the expense`;
   }
   return null;
 }

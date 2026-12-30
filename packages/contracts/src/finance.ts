@@ -382,16 +382,21 @@ export const ReverseLedgerEntryRequestSchema = z.strictObject({
 export type ReverseLedgerEntryRequest = z.input<typeof ReverseLedgerEntryRequestSchema>;
 export type ReverseLedgerEntryCommand = z.output<typeof ReverseLedgerEntryRequestSchema>;
 
-/** At most this many lines on one invoice. */
-export const MAX_INVOICE_LINES = 50;
+/** At most this many lines on one invoice (ADR 0015; `invoice_lines_line_number_chk`). */
+export const MAX_INVOICE_LINES = 200;
 
 export const InvoiceLineRequestSchema = z.strictObject({
   description: requiredText(200),
   quantity: InvoiceQuantitySchema,
   unitPriceUsd: UnitPriceUsdSchema,
-  /** Set when the line was prefilled from one of the order's charges or operations. */
+  /**
+   * Set when the line bills one of the order's costs: a charge, an operation or
+   * a Finance expense (its ledger entry). Its quantity and price must then be
+   * those of the draft; the API refuses any other amount (ADR 0015).
+   */
   orderChargeId: z.uuid().nullable().optional(),
   operationId: z.uuid().nullable().optional(),
+  ledgerTransactionId: z.uuid().nullable().optional(),
 });
 export type InvoiceLineRequest = z.input<typeof InvoiceLineRequestSchema>;
 
@@ -408,20 +413,19 @@ export const CreateInvoiceRequestSchema = z
       .max(MAX_INVOICE_LINES, `At most ${String(MAX_INVOICE_LINES)} lines`),
   })
   .superRefine((value, ctx) => {
+    const billed = new Set<string>();
     value.lines.forEach((line, index) => {
-      if (line.orderChargeId && line.operationId) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['lines', index, 'description'],
-          message: 'A line comes from a charge or an operation, not both',
-        });
-      }
-      if ((line.orderChargeId || line.operationId) && !value.orderId) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['lines', index, 'description'],
-          message: 'Charge and operation lines need the linked order',
-        });
+      const sources = [line.orderChargeId, line.operationId, line.ledgerTransactionId].filter(
+        (id) => id !== null && id !== undefined,
+      );
+      const refuse = (message: string) => {
+        ctx.addIssue({ code: 'custom', path: ['lines', index, 'description'], message });
+      };
+      if (sources.length > 1) refuse('A line bills one charge, operation or expense, not several');
+      if (sources.length > 0 && !value.orderId) refuse("An order's costs need the linked order");
+      for (const id of sources) {
+        if (billed.has(id)) refuse('This cost is already on another line of this invoice');
+        billed.add(id);
       }
     });
   });
@@ -762,15 +766,59 @@ export const InvoiceSummarySchema = z.object({
 });
 export type InvoiceSummary = z.infer<typeof InvoiceSummarySchema>;
 
-export const INVOICE_LINE_SOURCES = ['FILE_COST', 'SERVICE_CHARGE', 'OPERATION', 'OTHER'] as const;
+export const INVOICE_LINE_SOURCES = [
+  'FILE_COST',
+  'SERVICE_CHARGE',
+  'OPERATION',
+  'EXPENSE',
+  'OTHER',
+] as const;
 export type InvoiceLineSource = (typeof INVOICE_LINE_SOURCES)[number];
 
 export const INVOICE_LINE_SOURCE_LABELS: Readonly<Record<InvoiceLineSource, string>> = {
   FILE_COST: 'File cost',
   SERVICE_CHARGE: 'Service charge',
   OPERATION: 'Operations expenses',
+  EXPENSE: 'Finance expenses',
   OTHER: 'Other charges',
 };
+
+const operationRef = z.object({ id: z.uuid(), fileNumber: z.string() });
+const ledgerEntryRef = z.object({ id: z.uuid(), number: z.string() });
+
+/** How a cost was paid, kept on the line as it was when the invoice was issued (ADR 0015). */
+const costDetails = {
+  supplierReference: z.string().nullable(),
+  /** The quantity and unit cost in DJF; both null for a charge or a cost paid in ETB or USD. */
+  costQuantity: z.string().nullable(),
+  unitCostDjf: z.string().nullable(),
+};
+
+/**
+ * How a cost was paid, as printed under its line: "Supplier ref: INV-77 · 3 × 3,000 DJF".
+ * Null when there is nothing to add, as for a charge or a hand-typed line.
+ */
+export function costDetailText(line: {
+  readonly supplierReference: string | null;
+  readonly costQuantity: string | null;
+  readonly unitCostDjf: string | null;
+}): string | null {
+  const parts = [
+    line.supplierReference ? `Supplier ref: ${line.supplierReference}` : null,
+    line.costQuantity && line.unitCostDjf
+      ? `${groupedDecimal(line.costQuantity, 0)} × ${groupedDecimal(line.unitCostDjf, 2)} DJF`
+      : null,
+  ].filter((part) => part !== null);
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+/** "3000.5000" as "3,000.50"; a whole number has no decimals. */
+function groupedDecimal(value: string, minDecimals: number): string {
+  const [whole = '0', fraction = ''] = value.split('.');
+  const trimmed = fraction.replace(/0+$/, '');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return trimmed === '' ? grouped : `${grouped}.${trimmed.padEnd(minDecimals, '0')}`;
+}
 
 export const InvoiceLineSchema = z.object({
   lineNumber: z.number().int(),
@@ -779,8 +827,10 @@ export const InvoiceLineSchema = z.object({
   unitPriceUsd: z.string(),
   amountUsd: z.string(),
   source: z.enum(INVOICE_LINE_SOURCES),
+  ...costDetails,
   orderChargeId: z.uuid().nullable(),
-  operation: z.object({ id: z.uuid(), fileNumber: z.string() }).nullable(),
+  operation: operationRef.nullable(),
+  ledgerEntry: ledgerEntryRef.nullable(),
 });
 export type InvoiceLine = z.infer<typeof InvoiceLineSchema>;
 
@@ -816,20 +866,56 @@ export const InvoiceDetailSchema = InvoiceSummarySchema.extend({
 });
 export type InvoiceDetail = z.infer<typeof InvoiceDetailSchema>;
 
-/** A suggested invoice line from the linked order. */
+/** A cost of the order that is not invoiced yet, as the invoice line that bills it. */
 export const InvoiceDraftLineSchema = z.object({
   description: z.string(),
   quantity: z.string(),
   unitPriceUsd: z.string(),
   amountUsd: z.string(),
+  source: z.enum(INVOICE_LINE_SOURCES),
+  ...costDetails,
   orderChargeId: z.uuid().nullable(),
-  operationId: z.uuid().nullable(),
+  operation: operationRef.nullable(),
+  ledgerEntry: ledgerEntryRef.nullable(),
 });
 export type InvoiceDraftLine = z.infer<typeof InvoiceDraftLineSchema>;
 
+/**
+ * Why an invoiced cost needs attention (ADR 0015; a warning, the invoice never changes):
+ *  - AMOUNT_CHANGED: the operation was corrected or the charge recalculated;
+ *  - NOT_APPLICABLE: the order no longer has this charge;
+ *  - OTHER_CUSTOMER: the order moved to another customer after the invoice.
+ */
+export const INVOICED_COST_ISSUES = ['AMOUNT_CHANGED', 'NOT_APPLICABLE', 'OTHER_CUSTOMER'] as const;
+export type InvoicedCostIssue = (typeof INVOICED_COST_ISSUES)[number];
+
+/** A cost of the order on an invoice that is not cancelled. */
+export const InvoicedCostSchema = z.object({
+  description: z.string(),
+  source: z.enum(INVOICE_LINE_SOURCES),
+  invoice: z.object({
+    id: z.uuid(),
+    number: z.string(),
+    status: InvoiceStatusSchema,
+    customerName: z.string(),
+  }),
+  /** The amount on that invoice, and what the cost is now (null when it no longer applies). */
+  invoicedUsd: z.string(),
+  currentUsd: z.string().nullable(),
+  issue: z.enum(INVOICED_COST_ISSUES).nullable(),
+  operation: operationRef.nullable(),
+  ledgerEntry: ledgerEntryRef.nullable(),
+});
+export type InvoicedCost = z.infer<typeof InvoicedCostSchema>;
+
 export const InvoiceDraftSchema = z.object({
   order: FinanceOrderOptionSchema,
+  /**
+   * Every cost not invoiced yet. One invoice takes at most MAX_INVOICE_LINES
+   * of them; the rest wait for the next invoice.
+   */
   lines: z.array(InvoiceDraftLineSchema),
+  alreadyInvoiced: z.array(InvoicedCostSchema),
   /** Invoices of the order that are not cancelled (the editor warns about them). */
   existingInvoices: z.array(
     z.object({

@@ -371,6 +371,10 @@ export class OperationService {
     const stored = await store.put(documents);
     try {
       await prisma.$transaction(async (tx) => {
+        // The order first, as issuing an invoice does: the two then wait for each
+        // other, and an invoice never bills an amount that is being corrected.
+        const { orderId } = await operationOrder(tx, id);
+        await lockRow(tx, 'orders', orderId, 'share');
         await lockOperation(tx, id);
         const current = await tx.operation.findUniqueOrThrow({
           where: { id },
@@ -560,6 +564,13 @@ function searchConditions(search: string): Prisma.OperationWhereInput[] {
     { customer: { is: { code: text } } },
     { remarks: text },
   ];
+}
+
+/** An operation keeps its order, so this needs no lock. */
+async function operationOrder(tx: DbClient, id: string) {
+  const operation = await tx.operation.findUnique({ where: { id }, select: { orderId: true } });
+  if (!operation) throw errors.notFound();
+  return operation;
 }
 
 async function lockOperation(tx: DbClient, id: string) {

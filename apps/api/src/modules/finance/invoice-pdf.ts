@@ -1,4 +1,5 @@
 import {
+  costDetailText,
   INVOICE_STATUS_LABELS,
   type InvoiceStatus,
   PAYMENT_METHOD_LABELS,
@@ -34,6 +35,10 @@ export interface InvoicePdfLine {
   readonly quantity: string;
   readonly unitPriceUsd: string;
   readonly amountUsd: string;
+  /** How a cost was paid, printed under the description (ADR 0015); null on other lines. */
+  readonly supplierReference: string | null;
+  readonly costQuantity: string | null;
+  readonly unitCostDjf: string | null;
 }
 
 export interface InvoicePdfPayment {
@@ -121,6 +126,9 @@ function formatPrice(value: string): string {
 }
 
 type Doc = PDFKit.PDFDocument;
+
+/** Font size of the cost details under a line's description. */
+const DETAIL_SIZE = 8;
 
 const COLUMNS = [
   { title: '#', share: 0.06, align: 'left' },
@@ -280,8 +288,15 @@ function drawLines(doc: Doc, content: InvoicePdfContent): void {
   doc.font('Helvetica').fontSize(9.5);
   for (const line of content.lines) {
     const descriptionWidth = width * COLUMNS[1].share - 12;
-    const height =
-      Math.max(doc.heightOfString(line.description, { width: descriptionWidth }), 11) + 7;
+    const descriptionHeight = Math.max(
+      doc.heightOfString(line.description, { width: descriptionWidth }),
+      11,
+    );
+    const detail = costDetailText(line);
+    doc.fontSize(DETAIL_SIZE);
+    const detailHeight = detail ? doc.heightOfString(detail, { width: descriptionWidth }) + 1 : 0;
+    doc.fontSize(9.5);
+    const height = descriptionHeight + detailHeight + 7;
     if (y + height > pageBottom(doc)) {
       doc.addPage();
       y = header(PAGE_MARGIN);
@@ -305,6 +320,15 @@ function drawLines(doc: Doc, content: InvoicePdfContent): void {
       });
       columnX += width * column.share;
     });
+    if (detail) {
+      doc
+        .fontSize(DETAIL_SIZE)
+        .fillColor(MUTED)
+        .text(detail, x + 6 + width * COLUMNS[0].share, y + 4 + descriptionHeight, {
+          width: descriptionWidth,
+        })
+        .fontSize(9.5);
+    }
     y += height;
     doc
       .moveTo(x, y)

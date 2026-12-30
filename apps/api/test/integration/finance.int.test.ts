@@ -87,7 +87,7 @@ interface DraftDto {
     unitPriceUsd: string;
     amountUsd: string;
     orderChargeId: string | null;
-    operationId: string | null;
+    operation: { id: string } | null;
   }[];
   existingInvoices: { number: string }[];
 }
@@ -665,7 +665,7 @@ describe('invoices and payments (FIN 06, FIN 07)', () => {
                 quantity: line.quantity,
                 unitPriceUsd: line.unitPriceUsd,
                 orderChargeId: line.orderChargeId,
-                operationId: line.operationId,
+                operationId: line.operation?.id ?? null,
               })),
               { description: 'Freezone handling', quantity: '1', unitPriceUsd: '120' },
             ],

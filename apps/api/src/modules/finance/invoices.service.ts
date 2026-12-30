@@ -1,13 +1,11 @@
 import {
   type CancelInvoiceCommand,
   type CreateInvoiceCommand,
-  CONTAINER_SIZE_LABELS,
   formatInvoiceNumber,
   formatPaymentNumber,
   INVOICE_LINE_SOURCES,
   type InvoiceDetail,
   type InvoiceDraft,
-  type InvoiceDraftLine,
   type InvoiceLineSource,
   type InvoiceListQuery,
   type InvoiceOverview,
@@ -23,7 +21,7 @@ import type { UploadedFile } from '../../http/multipart.js';
 import type { Clock } from '../../lib/clock.js';
 import { businessToday, dateOnlyFromDb, dateOnlyToDb } from '../../lib/dates.js';
 import { errors } from '../../lib/errors.js';
-import { containsText, isUniqueViolation, moneyToString } from '../../lib/persistence.js';
+import { containsText, isUniqueViolation, lockRow, moneyToString } from '../../lib/persistence.js';
 import { type DbClient, Prisma, type PrismaClient } from '../../lib/prisma.js';
 import {
   type IdempotencyScope,
@@ -47,6 +45,7 @@ import { INVOICE_FALLBACK_BRAND, renderInvoicePdf } from './invoice-pdf.js';
 import { assertActiveAccount } from './ledger.service.js';
 import { toDocument } from './ledger-mapping.js';
 import type { LedgerWriter } from './ledger-writer.js';
+import { billedCosts, chargeSource, orderCosts, toDraftLine } from './order-costs.js';
 import { requireRate } from './rates.js';
 
 interface InvoiceServiceDeps {
@@ -90,6 +89,7 @@ const DETAIL_INCLUDE = {
     include: {
       orderCharge: { select: { kind: true } },
       operation: { select: { id: true, fileNumber: true } },
+      ledgerTransaction: { select: { id: true, number: true } },
     },
   },
   payments: {
@@ -199,9 +199,9 @@ export class InvoiceService {
   }
 
   /**
-   * Prefill of a new invoice from its order (ADR 0009): the charge lines in
-   * force and every operation at its current USD amount, plus the order's
-   * invoices that are not cancelled, so the editor can warn.
+   * What an order's customer owes and is not invoiced yet, line by line (ADR
+   * 0015), the costs already invoiced with what changed since, and the
+   * order's invoices that are not cancelled.
    */
   async draft(orderId: string): Promise<InvoiceDraft> {
     const { prisma } = this.deps;
@@ -209,20 +209,6 @@ export class InvoiceService {
       where: { id: orderId },
       select: {
         ...ORDER_OPTION_SELECT,
-        shipmentType: true,
-        charges: {
-          where: { supersededAt: null },
-          select: { id: true, kind: true, quantity: true, rateUsd: true, amountUsd: true },
-        },
-        operations: {
-          orderBy: { fileSequence: 'asc' },
-          select: {
-            id: true,
-            fileNumber: true,
-            amountUsd: true,
-            expenseType: { select: { name: true } },
-          },
-        },
         invoices: {
           where: { status: { not: 'CANCELLED' } },
           orderBy: { sequence: 'asc' },
@@ -231,36 +217,11 @@ export class InvoiceService {
       },
     });
     if (!order) throw errors.notFound();
-    const chargeOrder = [
-      'FILE_COST',
-      'SERVICE_CHARGE_20FT',
-      'SERVICE_CHARGE_40FT',
-      'SERVICE_CHARGE_BULK_TON',
-    ];
-    const charges = [...order.charges].sort(
-      (a, b) => chargeOrder.indexOf(a.kind) - chargeOrder.indexOf(b.kind),
-    );
-    const lines: InvoiceDraftLine[] = [
-      ...charges.map((charge) => ({
-        description: chargeDescription(charge.kind, charge.quantity),
-        quantity: charge.quantity.toFixed(4),
-        unitPriceUsd: moneyToString(charge.rateUsd),
-        amountUsd: moneyToString(charge.amountUsd),
-        orderChargeId: charge.id,
-        operationId: null,
-      })),
-      ...order.operations.map((operation) => ({
-        description: `${operation.expenseType.name} — ${operation.fileNumber}`,
-        quantity: '1.0000',
-        unitPriceUsd: moneyToString(operation.amountUsd),
-        amountUsd: moneyToString(operation.amountUsd),
-        orderChargeId: null,
-        operationId: operation.id,
-      })),
-    ];
+    const costs = await orderCosts(prisma, { id: order.id, customerId: order.customer.id });
     return {
       order: toOrderOption(order),
-      lines,
+      lines: costs.open.map(toDraftLine),
+      alreadyInvoiced: [...costs.invoiced],
       existingInvoices: order.invoices.map((invoice) => ({
         id: invoice.id,
         number: invoice.number,
@@ -278,16 +239,14 @@ export class InvoiceService {
   ): Promise<IssueResult> {
     const { prisma, audit, idempotency } = this.deps;
     this.assertDate(input.issueDate, 'issueDate', 'The issue date');
-    const lines = input.lines.map((line, index) => ({
+    const typed = input.lines.map((line, index) => ({
       lineNumber: index + 1,
       description: line.description,
       quantity: new Prisma.Decimal(line.quantity),
       unitPriceUsd: new Prisma.Decimal(line.unitPriceUsd),
       amountUsd: new Prisma.Decimal(lineAmount(line.quantity, line.unitPriceUsd)),
-      orderChargeId: line.orderChargeId ?? null,
-      operationId: line.operationId ?? null,
     }));
-    const totalUsd = lines.reduce((total, line) => total.plus(line.amountUsd), ZERO);
+    const totalUsd = typed.reduce((total, line) => total.plus(line.amountUsd), ZERO);
     if (!totalUsd.greaterThan(0)) {
       throw errors.validation({ lines: 'The invoice total must be greater than zero' });
     }
@@ -304,10 +263,25 @@ export class InvoiceService {
     let id: string;
     try {
       id = await prisma.$transaction(async (tx) => {
-        await assertActiveAccount(tx, 'CUSTOMER', input.customerId, 'customerId');
         const orderId = input.orderId ?? null;
-        if (orderId) await assertInvoiceOrder(tx, input.customerId, orderId);
-        await assertLineSources(tx, orderId, input);
+        // The order first, as an order update does.
+        const order = orderId ? await lockInvoiceOrder(tx, input.customerId, orderId) : null;
+        await assertActiveAccount(tx, 'CUSTOMER', input.customerId, 'customerId');
+        const costs = await billedCosts(tx, order, input.lines);
+        // A cost's amount was checked against the ledger; how it was paid is copied
+        // now, so a later correction does not change the invoice.
+        const lines = typed.map((line, index) => {
+          const cost = costs[index];
+          return {
+            ...line,
+            orderChargeId: cost?.orderChargeId ?? null,
+            operationId: cost?.operation?.id ?? null,
+            ledgerTransactionId: cost?.ledgerEntry?.id ?? null,
+            supplierReference: cost?.supplierReference ?? null,
+            costQuantity: cost?.costQuantity ?? null,
+            unitCostDjf: cost?.unitCostDjf ?? null,
+          };
+        });
 
         const sequence = await allocateSequence(tx, 'INVOICE');
         const number = formatInvoiceNumber(sequence);
@@ -617,70 +591,23 @@ export class InvoiceService {
   }
 }
 
-function chargeDescription(kind: string, quantity: Prisma.Decimal): string {
-  switch (kind) {
-    case 'FILE_COST':
-      return 'File Cost';
-    case 'SERVICE_CHARGE_20FT':
-      return `Service Charge — ${quantity.toFixed()} × ${CONTAINER_SIZE_LABELS.FT20}`;
-    case 'SERVICE_CHARGE_40FT':
-      return `Service Charge — ${quantity.toFixed()} × ${CONTAINER_SIZE_LABELS.FT40}`;
-    default:
-      return `Service Charge — bulk, ${quantity.toFixed()} t`;
-  }
-}
-
-async function assertInvoiceOrder(
+/** Locks the order (ADR 0015) and checks that it is the customer's. */
+async function lockInvoiceOrder(
   tx: DbClient,
   customerId: string,
   orderId: string,
-): Promise<void> {
-  const order = await tx.order.findUnique({
+): Promise<{ readonly id: string; readonly customerId: string }> {
+  if (!(await lockRow(tx, 'orders', orderId, 'update'))) {
+    throw errors.validation({ orderId: 'Select an existing order' });
+  }
+  const order = await tx.order.findUniqueOrThrow({
     where: { id: orderId },
-    select: { customerId: true, orderNumber: true },
+    select: { id: true, customerId: true, orderNumber: true },
   });
-  if (!order) throw errors.validation({ orderId: 'Select an existing order' });
   if (order.customerId !== customerId) {
     throw errors.validation({ orderId: `Order ${order.orderNumber} belongs to another customer` });
   }
-}
-
-/** Prefilled lines must come from the linked order; a charge line must still be in force. */
-async function assertLineSources(
-  tx: DbClient,
-  orderId: string | null,
-  input: CreateInvoiceCommand,
-): Promise<void> {
-  const chargeIds = input.lines.flatMap((line) => (line.orderChargeId ? [line.orderChargeId] : []));
-  const operationIds = input.lines.flatMap((line) => (line.operationId ? [line.operationId] : []));
-  if (chargeIds.length === 0 && operationIds.length === 0) return;
-  const [charges, operations] = await Promise.all([
-    tx.orderCharge.findMany({
-      where: { id: { in: chargeIds } },
-      select: { id: true, orderId: true, supersededAt: true },
-    }),
-    tx.operation.findMany({
-      where: { id: { in: operationIds } },
-      select: { id: true, orderId: true },
-    }),
-  ]);
-  const chargeById = new Map(charges.map((charge) => [charge.id, charge]));
-  const operationById = new Map(operations.map((operation) => [operation.id, operation]));
-  const fields: Record<string, string> = {};
-  input.lines.forEach((line, index) => {
-    const field = `lines.${String(index)}.description`;
-    if (line.orderChargeId) {
-      const charge = chargeById.get(line.orderChargeId);
-      if (charge?.orderId !== orderId) fields[field] = 'This charge belongs to another order';
-      else if (charge.supersededAt !== null) {
-        fields[field] = "This charge was recalculated. Reload the order's lines";
-      }
-    }
-    if (line.operationId && operationById.get(line.operationId)?.orderId !== orderId) {
-      fields[field] = 'This operation belongs to another order';
-    }
-  });
-  if (Object.keys(fields).length > 0) throw errors.validation(fields);
+  return order;
 }
 
 function searchConditions(search: string): Prisma.InvoiceWhereInput[] {
@@ -724,9 +651,9 @@ function toSummary(row: SummaryRow): InvoiceSummary {
 }
 
 function lineSource(line: DetailRow['lines'][number]): InvoiceLineSource {
-  if (line.orderCharge)
-    return line.orderCharge.kind === 'FILE_COST' ? 'FILE_COST' : 'SERVICE_CHARGE';
+  if (line.orderCharge) return chargeSource(line.orderCharge.kind);
   if (line.operation) return 'OPERATION';
+  if (line.ledgerTransaction) return 'EXPENSE';
   return 'OTHER';
 }
 
@@ -738,8 +665,12 @@ function toDetail(row: DetailRow): InvoiceDetail {
     unitPriceUsd: moneyToString(line.unitPriceUsd),
     amountUsd: moneyToString(line.amountUsd),
     source: lineSource(line),
+    supplierReference: line.supplierReference,
+    costQuantity: line.costQuantity?.toFixed(4) ?? null,
+    unitCostDjf: line.unitCostDjf ? moneyToString(line.unitCostDjf) : null,
     orderChargeId: line.orderChargeId,
     operation: line.operation,
+    ledgerEntry: line.ledgerTransaction,
   }));
   const bySource = new Map<InvoiceLineSource, Prisma.Decimal>();
   for (const line of row.lines) {

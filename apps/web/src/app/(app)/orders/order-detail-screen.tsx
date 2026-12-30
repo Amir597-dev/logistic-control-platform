@@ -15,6 +15,7 @@ import { OrderStatusBadge } from '../../../components/status-badge';
 import { describeApiError } from '../../../lib/api/form-errors';
 import { formatDate, formatDateTime, formatDecimal } from '../../../lib/format';
 import { useHasPermission } from '../../../lib/session/session-provider';
+import { OrderCostsSection } from '../finance/order-costs';
 import { OrderOperationsSection } from '../operations/order-operations-section';
 import { OrderWaybillsSection } from '../waybills/order-waybills-section';
 import { agentLabel, customerLabel } from './order-display';
@@ -164,6 +165,10 @@ function OrderDetailView({ order }: { readonly order: OrderDetail }) {
               orderNumber={order.orderNumber}
               status={order.status}
             />
+          </div>
+
+          <div className={`${styles.detailSection} ${styles.detailRecords}`}>
+            <OrderCostsSection orderId={order.id} orderNumber={order.orderNumber} />
           </div>
 
           <div className={`${styles.detailSection} ${styles.detailRecords}`}>

@@ -15,7 +15,7 @@ import { type RequestHandler, Router } from 'express';
 import { commandContext } from '../../http/auth-context.js';
 import { contentDisposition } from '../../http/content-disposition.js';
 import { handle } from '../../http/handler.js';
-import { requirePermission } from '../../http/middleware/require-auth.js';
+import { requireAnyPermission, requirePermission } from '../../http/middleware/require-auth.js';
 import { multipartForm } from '../../http/multipart.js';
 import { sendData, sendPage } from '../../http/respond.js';
 import { readIdempotencyKey } from '../../platform/idempotency.js';
@@ -43,7 +43,7 @@ export function createInvoicesRouter(deps: InvoicesRouterDeps): Router {
 
   router.get(
     '/draft',
-    requirePermission('invoices.manage'),
+    requireAnyPermission('invoices.view', 'invoices.manage'),
     handle({ query: InvoiceDraftQuerySchema }, async ({ query }, _req, res) => {
       sendData(res, 200, await invoices.draft(query.orderId));
     }),

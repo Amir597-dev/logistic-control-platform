@@ -2,6 +2,7 @@
 
 - Status: accepted (decisions confirmed with the project lead on 2026-12-12)
 - Date: 2026-12-12
+- Amended by: ADR 0015 (order costs on invoices, each once; reversal of invoiced expenses)
 
 ## Context
 

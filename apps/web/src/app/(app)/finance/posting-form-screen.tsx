@@ -61,6 +61,7 @@ import {
   formatMoney,
   formatSignedUsd,
   formatUsd,
+  INVOICES_PATH,
   isNegative,
   isNegativeBalance,
   LEDGER_PATH,
@@ -286,6 +287,7 @@ export function PostingFormScreen({ mode }: { readonly mode: Mode }) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: [LEDGER_PATH] }),
         queryClient.invalidateQueries({ queryKey: [FINANCE_PATH] }),
+        queryClient.invalidateQueries({ queryKey: [INVOICES_PATH] }),
         queryClient.invalidateQueries({ queryKey: ['/customers'] }),
         queryClient.invalidateQueries({ queryKey: ['/employees'] }),
       ]);

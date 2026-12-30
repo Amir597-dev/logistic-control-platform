@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CreateDepositRequestSchema,
   CreateExpenseRequestSchema,
+  costDetailText,
   CreateInvoiceRequestSchema,
   formatInvoiceNumber,
   formatLedgerNumber,
@@ -147,6 +148,33 @@ describe('request rules', () => {
     expect(
       ReverseLedgerEntryRequestSchema.safeParse({ ...body, reason: 'SOURCE_CORRECTED' }).success,
     ).toBe(false);
+  });
+
+  it('takes up to 200 lines, each billing at most one cost, and a cost only once', () => {
+    const invoice = { customerId: ID, orderId: ID, issueDate: '2026-12-11' };
+    const line = { description: 'Handling', quantity: '1', unitPriceUsd: '30' };
+    const accepts = (lines: unknown[]) =>
+      CreateInvoiceRequestSchema.safeParse({ ...invoice, lines }).success;
+    expect(accepts(Array.from({ length: 200 }, () => line))).toBe(true);
+    expect(accepts(Array.from({ length: 201 }, () => line))).toBe(false);
+    expect(accepts([{ ...line, ledgerTransactionId: ID }])).toBe(true);
+    expect(accepts([{ ...line, operationId: ID, ledgerTransactionId: ID }])).toBe(false);
+    expect(accepts([1, 2].map(() => ({ ...line, operationId: ID })))).toBe(false);
+  });
+
+  it('describes how a cost was paid, or nothing for a charge', () => {
+    const none = { supplierReference: null, costQuantity: null, unitCostDjf: null };
+    expect(costDetailText(none)).toBeNull();
+    expect(costDetailText({ ...none, costQuantity: '3.0000', unitCostDjf: '3000.0000' })).toBe(
+      '3 × 3,000 DJF',
+    );
+    expect(
+      costDetailText({
+        supplierReference: 'INV-77',
+        costQuantity: '1.2500',
+        unitCostDjf: '1234567.5000',
+      }),
+    ).toBe('Supplier ref: INV-77 · 1.25 × 1,234,567.50 DJF');
   });
 
   it('needs at least one invoice line and the linked order for prefilled lines', () => {

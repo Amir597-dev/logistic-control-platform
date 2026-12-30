@@ -170,18 +170,19 @@ test('records two costs on one order @mobile', async ({ page }, info) => {
   ]);
   expect((await balance(page, 'CUSTOMER', customer.id)) - before.customer).toBeCloseTo(-70, 2);
   expect((await balance(page, 'EMPLOYEE', employee.id)) - before.employee).toBeCloseTo(-70, 2);
-  const draft = await apiData<{ lines: { operationId: string | null }[] }>(
+  const draft = await apiData<{ lines: { operation: { id: string } | null }[] }>(
     page,
     `/invoices/draft?orderId=${containerOrder.id}`,
   );
-  const drafted = draft.lines.map((line) => line.operationId);
+  const drafted = draft.lines.map((line) => line.operation?.id);
   for (const operation of operations) expect(drafted).toContain(operation.id);
 
   // And from the order, which now lists both costs.
   await page.goto(`/orders/${containerOrder.id}`);
   await settled(page);
   for (const operation of operations) {
-    await expect(page.getByRole('link', { name: operation.fileNumber })).toBeVisible();
+    // Under Operations, and again under the costs not yet invoiced.
+    await expect(page.getByRole('link', { name: operation.fileNumber })).toHaveCount(2);
   }
   await expectNoHorizontalOverflow(page, 'order with the Quick payment button');
   await page.getByRole('link', { name: 'Quick payment' }).click();

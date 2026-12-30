@@ -84,6 +84,7 @@ import {
   useInvoice,
   useInvoicePdf,
 } from './finance-parts';
+import { CostNotes } from './order-costs';
 
 /** Brand shown on the on-screen invoice (the PDF prints the company profile). */
 const BRAND = 'Sora General';
@@ -434,7 +435,10 @@ function InvoicePaper({ invoice }: { readonly invoice: InvoiceDetail }) {
           {invoice.lines.map((line) => (
             <tr key={line.lineNumber}>
               <td>{line.lineNumber}</td>
-              <td>{line.description}</td>
+              <td>
+                {line.description}
+                <CostNotes cost={line} />
+              </td>
               <td>{formatDecimal(line.quantity, 0)}</td>
               <td>{formatDecimal(line.unitPriceUsd, 2)}</td>
               <td>{formatCents(line.amountUsd)}</td>
