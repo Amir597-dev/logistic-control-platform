@@ -75,13 +75,22 @@ function OperationsTable({
       <div className={styles.packageHeader}>
         <h2 id={headingId}>Operations ({operations.total === null ? '…' : String(total)})</h2>
         {canManage && acceptsOperations(status) ? (
-          <Link
-            href={`/operations/new?orderId=${orderId}`}
-            className={`button button-secondary ${styles.smallButton}`}
-          >
-            <PlusIcon size={18} />
-            New operation
-          </Link>
+          <>
+            <Link
+              href={`/operations/quick?orderId=${orderId}`}
+              className={`button button-primary ${styles.smallButton}`}
+            >
+              <PlusIcon size={18} />
+              Quick payment
+            </Link>
+            <Link
+              href={`/operations/new?orderId=${orderId}`}
+              className={`button button-secondary ${styles.smallButton}`}
+            >
+              <PlusIcon size={18} />
+              New operation
+            </Link>
+          </>
         ) : null}
         <Link href={`/operations?orderId=${orderId}`} className={styles.smallButton}>
           Open in Operations

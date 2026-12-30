@@ -13,6 +13,7 @@ import {
   signedAmount,
 } from '../app/(app)/operations/operation-display';
 import { checkPdfFile, operationTimeline } from '../app/(app)/operations/operation-parts';
+import { valuesForNextCost } from '../app/(app)/operations/new-operation-form';
 import type { SectionAccess } from '../components/records/section-tab-model';
 import {
   createItemsFor,
@@ -45,12 +46,15 @@ describe('operations navigation', () => {
     ).toBe('unavailable');
   });
 
-  it('offers "Operation" in the Create menu only with operations.manage and operations.view', () => {
+  it('offers "Quick payment" and "Operation" in the Create menu only with operations.manage and operations.view', () => {
     const labels = (permissions: PermissionCode[]) =>
       createItemsFor(access(permissions)).map((item) => item.label);
-    expect(labels(['operations.manage', 'operations.view'])).toContain('Operation');
-    expect(labels(['operations.manage'])).not.toContain('Operation');
-    expect(labels(['operations.view'])).not.toContain('Operation');
+    expect(labels(['operations.manage', 'operations.view'])).toEqual([
+      'Quick payment',
+      'Operation',
+    ]);
+    expect(labels(['operations.manage'])).toEqual([]);
+    expect(labels(['operations.view'])).toEqual([]);
   });
 
   it('keeps Operations out of "More" (it has its own bottom-bar entry)', () => {
@@ -119,6 +123,38 @@ describe('operation display', () => {
     expect(checkPdfFile(file('a.pdf', 'application/pdf', 0), 100)).toBe('The file is empty');
     expect(checkPdfFile(file('a.pdf', 'application/pdf', 200), 100)).toMatch(/larger than/);
     expect(checkPdfFile(file('a.png', 'image/png', 10), 100)).toBe('Choose a PDF file');
+  });
+});
+
+describe('quick payment', () => {
+  it('keeps the order, type, date and Paid by for the next cost and clears the rest', () => {
+    expect(
+      valuesForNextCost({
+        orderId: 'order',
+        operationType: 'FREE_ZONE_SHIPMENT',
+        operationDate: '2026-12-29',
+        expenseTypeId: 'delivery-order',
+        freeTimeDays: '7',
+        supplierReference: 'INV-1',
+        paidTo: 'Port',
+        quantity: '3',
+        unitCostDjf: '3000',
+        paidByEmployeeId: 'employee',
+        remarks: 'Note',
+      }),
+    ).toEqual({
+      orderId: 'order',
+      operationType: 'FREE_ZONE_SHIPMENT',
+      operationDate: '2026-12-29',
+      expenseTypeId: '',
+      freeTimeDays: '',
+      supplierReference: '',
+      paidTo: '',
+      quantity: '1',
+      unitCostDjf: '',
+      paidByEmployeeId: 'employee',
+      remarks: '',
+    });
   });
 });
 

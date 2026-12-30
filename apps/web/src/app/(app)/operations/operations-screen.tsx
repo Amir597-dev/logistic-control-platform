@@ -165,6 +165,9 @@ export function OperationsScreen() {
   const newHref = order.data?.acceptsOperations
     ? `/operations/new?orderId=${order.data.id}`
     : '/operations/new';
+  const quickHref = order.data?.acceptsOperations
+    ? `/operations/quick?orderId=${order.data.id}`
+    : '/operations/quick';
   const allOrders = orderId === null;
 
   const emptyText =
@@ -181,10 +184,17 @@ export function OperationsScreen() {
         subtitle="Manage order operations and documents"
         actions={
           canManage ? (
-            <Link href={newHref} className="button button-primary">
-              <PlusIcon size={22} />
-              New operation
-            </Link>
+            <>
+              {/* Also the way in on a phone, where the header has no Create menu. */}
+              <Link href={quickHref} className="button button-secondary">
+                <PlusIcon size={22} />
+                Quick payment
+              </Link>
+              <Link href={newHref} className="button button-primary">
+                <PlusIcon size={22} />
+                New operation
+              </Link>
+            </>
           ) : null
         }
       />

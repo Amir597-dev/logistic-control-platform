@@ -123,7 +123,8 @@ export function PartyCombobox<T>(props: PartyComboboxProps<T>) {
   };
 
   const describedBy = props.error ? `${id}-error` : props.hint ? `${id}-hint` : undefined;
-  const activeOption = active >= 0 ? options[active] : undefined;
+  // Only while the list is open: closed, there is no option element to refer to.
+  const activeOption = open && active >= 0 ? options[active] : undefined;
 
   return (
     <FieldFrame

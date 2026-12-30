@@ -70,6 +70,7 @@ test('the order list finds a container number written without its dashes', async
 
 for (const [role, path, label] of [
   ['operations', '/operations/new', 'Order'],
+  ['operations', '/operations/quick', 'Order'],
   ['finance', '/finance/expenses/new', 'Related order'],
 ] as const) {
   test(`the order picker on ${path} finds a container and shows its number @mobile`, async ({

@@ -109,6 +109,13 @@ export const CREATE_ITEMS: readonly CreateItem[] = [
     module: 'orders',
   },
   {
+    label: 'Quick payment',
+    href: '/operations/quick',
+    permission: 'operations.manage',
+    alsoNeeds: 'operations.view',
+    module: 'operations',
+  },
+  {
     label: 'Operation',
     href: '/operations/new',
     permission: 'operations.manage',

@@ -23,6 +23,7 @@ function routes(): Record<Role, string[]> {
       `/orders/${seed.bulkOrder.id}`,
       '/operations',
       '/operations/new',
+      '/operations/quick',
       '/waybills',
       '/waybills/new',
       '/master-data/customers',
