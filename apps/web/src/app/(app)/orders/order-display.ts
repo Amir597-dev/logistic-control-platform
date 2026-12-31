@@ -1,8 +1,14 @@
 import {
   BULK_QUANTITY_UNIT_LABELS,
+  NOT_SET_LABEL,
+  ORDER_CATEGORY_CODES,
+  ORDER_CATEGORY_FIELD_LABELS,
+  ORDER_CATEGORY_LABELS,
   type OrderAgentRef,
+  type OrderCategory,
   type OrderChargeLine,
   type OrderCustomerRef,
+  type OrderDetail,
   type OrderStatus,
   type OrderSummary,
   type ShipmentProgress,
@@ -28,6 +34,47 @@ export function customerLabel(customer: Omit<OrderCustomerRef, 'id'>): string {
 
 export function agentLabel(agent: Pick<OrderAgentRef, 'name'>): string {
   return agent.name;
+}
+
+/** "Multimodal" on lists, or "Not set". */
+export function categoryLabel(category: OrderCategory | null): string {
+  return category === null ? NOT_SET_LABEL : ORDER_CATEGORY_LABELS[category];
+}
+
+/** "Multimodal (ATD)": the name with the code the staff use. */
+export function categoryWithCode(category: OrderCategory): string {
+  return `${ORDER_CATEGORY_LABELS[category]} (${ORDER_CATEGORY_CODES[category]})`;
+}
+
+/** The category and only the fields that category has, for the detail screen and the preview. */
+export function categoryRows(
+  order: Pick<OrderDetail, 'category' | 'atdRtaOperation' | 'eslOperation' | 'partialShipment'>,
+): readonly { readonly label: string; readonly value: string }[] {
+  const rows = [
+    {
+      label: 'Category',
+      value: order.category === null ? NOT_SET_LABEL : categoryWithCode(order.category),
+    },
+  ];
+  if (order.category === 'MULTIMODAL') {
+    rows.push(
+      {
+        label: ORDER_CATEGORY_FIELD_LABELS.atdRtaOperation,
+        value: order.atdRtaOperation ?? NOT_SET_LABEL,
+      },
+      {
+        label: ORDER_CATEGORY_FIELD_LABELS.eslOperation,
+        value: order.eslOperation ?? NOT_SET_LABEL,
+      },
+    );
+  }
+  if (order.category === 'EXPORT') {
+    rows.push({
+      label: ORDER_CATEGORY_FIELD_LABELS.partialShipment,
+      value: order.partialShipment === null ? NOT_SET_LABEL : order.partialShipment ? 'Yes' : 'No',
+    });
+  }
+  return rows;
 }
 
 /** "Container MSCU-663201-4": why an order picker found the order; undefined for other matches. */

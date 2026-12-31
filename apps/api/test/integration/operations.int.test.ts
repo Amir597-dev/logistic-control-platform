@@ -133,6 +133,7 @@ async function createOrder(customerId: string): Promise<string> {
       customerId,
       agentId: agent.id,
       goodsDescription: 'Packaging materials',
+      category: 'IMPORT',
       shipmentType: 'CONTAINER',
       containerPlan: { planned20ft: 0, planned40ft: 2 },
     })
@@ -527,6 +528,7 @@ describe('posting an operation (spec OPS 01-07, ADR 0007)', () => {
         agentId: (await container.prisma.order.findUniqueOrThrow({ where: { id: orderId } }))
           .agentId,
         goodsDescription: 'Packaging materials',
+        category: 'IMPORT',
         shipmentType: 'CONTAINER',
         containerPlan: { planned20ft: 0, planned40ft: 2 },
       })

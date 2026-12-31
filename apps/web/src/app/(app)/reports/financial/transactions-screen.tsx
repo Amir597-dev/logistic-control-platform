@@ -642,7 +642,7 @@ function TotalsPanel({
             <tbody>
               {orderGroup.orders.map((order) => (
                 <tr key={order.order.id}>
-                  <td>{order.order.orderNumber}</td>
+                  <td className={styles.breakable}>{order.order.orderNumber}</td>
                   <td className={styles.numeric}>{order.count}</td>
                   <td className={`${styles.numeric} ${signedClass(order.totalUsd)}`}>
                     {formatSignedUsd(order.totalUsd)}

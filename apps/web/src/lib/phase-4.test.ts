@@ -2,6 +2,8 @@ import type { OrderDetail, PermissionCode } from '@lcs/contracts';
 import { describe, expect, it } from 'vitest';
 
 import {
+  categoryLabel,
+  categoryRows,
   chargeLineText,
   containerMatchText,
   customerLabel,
@@ -15,6 +17,7 @@ import {
 } from '../app/(app)/orders/order-display';
 import {
   buildOrderRequest,
+  droppedCategoryFields,
   emptyContainerRow,
   emptyOrderValues,
   formFieldForPath,
@@ -152,6 +155,7 @@ describe('order form model', () => {
     customerId: CUSTOMER_ID,
     agentId: AGENT_ID,
     goodsDescription: 'Fertilizer',
+    category: 'IMPORT',
     planned20ft: 2,
     planned40ft: 0,
     containers: [
@@ -212,6 +216,55 @@ describe('order form model', () => {
     expect(validateOrderForm(filled(), null)).toEqual({ valid: true, fields: {} });
   });
 
+  it('requires a category on a new order only', () => {
+    expect(validateOrderForm(filled({ category: '' }), null).fields).toEqual({
+      category: 'Select a category',
+    });
+    expect(validateOrderForm(filled({ category: '' }), 3).valid).toBe(true);
+    expect(buildOrderRequest(filled({ category: '' }), 3).body.category).toBeNull();
+  });
+
+  it('sends only the fields of the chosen category and names the ones saving clears', () => {
+    const values = filled({
+      category: 'EXPORT',
+      atdRtaOperation: 'ATD-7',
+      eslOperation: ' ',
+      partialShipment: 'NO',
+    });
+    const { body } = buildOrderRequest(values, null);
+    expect(body).toMatchObject({ category: 'EXPORT', partialShipment: false });
+    expect(body).not.toHaveProperty('atdRtaOperation');
+    expect(droppedCategoryFields(values)).toEqual(['atdRtaOperation']);
+    expect(droppedCategoryFields({ ...values, category: 'MULTIMODAL' })).toEqual([
+      'partialShipment',
+    ]);
+    // Not answered is sent as nothing, never as No.
+    expect(buildOrderRequest({ ...values, partialShipment: '' }, null).body.partialShipment).toBe(
+      null,
+    );
+  });
+
+  it('shows the category with only its own fields', () => {
+    const none = { atdRtaOperation: null, eslOperation: null, partialShipment: null };
+    const rows = (order: Parameters<typeof categoryRows>[0]) =>
+      categoryRows(order).map((row) => `${row.label}: ${row.value}`);
+    expect(categoryLabel(null)).toBe('Not set');
+    expect(rows({ ...none, category: null })).toEqual(['Category: Not set']);
+    expect(rows({ ...none, category: 'LOCAL' })).toEqual(['Category: Local (LOC)']);
+    expect(rows({ ...none, category: 'EXPORT' })).toEqual([
+      'Category: Export (EXP)',
+      'Partial Shipment: Not set',
+    ]);
+    expect(rows({ ...none, category: 'EXPORT', partialShipment: false })[1]).toBe(
+      'Partial Shipment: No',
+    );
+    expect(rows({ ...none, category: 'MULTIMODAL', atdRtaOperation: 'ATD-7' })).toEqual([
+      'Category: Multimodal (ATD)',
+      'ATD/RTA Operation: ATD-7',
+      'ESL Operation: Not set',
+    ]);
+  });
+
   it('validates bulk details and the plan', () => {
     const bulk = validateOrderForm(
       filled({ shipmentType: 'BULK', bulkQuantity: '0', bulkWeightTons: '1.2345' }),
@@ -230,6 +283,10 @@ describe('order form model', () => {
       agent: { id: AGENT_ID, code: 'AGT-00001', name: 'Blue Nile Agency' },
       goodsDescription: 'Industrial equipment',
       remarks: null,
+      category: null,
+      atdRtaOperation: null,
+      eslOperation: null,
+      partialShipment: null,
       shipmentType: 'CONTAINER',
       bulk: null,
       containerPlan: { planned20ft: 0, planned40ft: 2 },
@@ -246,6 +303,8 @@ describe('order form model', () => {
     } as unknown as OrderDetail;
     const values = orderToValues(order);
     expect(values.remarks).toBe('');
+    // No answer is preselected, and an order without a category can be saved as it is.
+    expect([values.category, values.partialShipment]).toEqual(['', '']);
     expect(values.containers).toEqual([
       {
         containerId: CONTAINER_ID,

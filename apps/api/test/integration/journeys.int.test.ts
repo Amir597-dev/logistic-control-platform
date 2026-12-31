@@ -320,6 +320,7 @@ describe('bulk order journey (scenario 2)', () => {
       customerId,
       agentId,
       goodsDescription: 'Bulk wheat',
+      category: 'IMPORT',
       shipmentType: 'BULK',
       bulk: { quantity: '1000', quantityUnit: 'MT', weightTons: '1000' },
     };
@@ -385,6 +386,7 @@ describe('container order journey (scenarios 3–5)', () => {
       customerId,
       agentId,
       goodsDescription: 'Fertilizer',
+      category: 'IMPORT',
       shipmentType: 'CONTAINER',
       containerPlan: { planned20ft: 1, planned40ft: 1 },
       containers: [

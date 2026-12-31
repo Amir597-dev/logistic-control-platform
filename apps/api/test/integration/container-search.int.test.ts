@@ -88,6 +88,7 @@ async function createOrder(numbers: readonly string[]): Promise<OrderDto> {
       customerId,
       agentId,
       goodsDescription: 'Fertilizer',
+      category: 'IMPORT',
       shipmentType: 'CONTAINER',
       containerPlan: { planned20ft: numbers.length, planned40ft: 0 },
       containers: numbers.map((number, index) => ({
@@ -276,6 +277,7 @@ describe('find a file by container number', () => {
         customerId,
         agentId,
         goodsDescription: 'Fertilizer',
+        category: 'IMPORT',
         shipmentType: 'CONTAINER',
         containerPlan: { planned20ft: 2, planned40ft: 0 },
         containers: order.containers

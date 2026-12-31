@@ -112,16 +112,16 @@ order option names the container that matched in `matchedContainer` (null when n
 
 ## Phase 4 endpoints (`ENABLED_MODULES` must include `orders`; otherwise 404)
 
-| Method | Path                          | Permission                       | Purpose                                                                                                  |
-| ------ | ----------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| GET    | `/orders`                     | `orders.view`                    | Search; `status` (comma list), `shipmentType`, `customerId`, `agentId` (comma list), `from` / `to`, sort |
-| GET    | `/orders/:id`                 | `orders.view`                    | Order with active containers, charges in force, status history, `editable`                               |
-| POST   | `/orders`                     | `orders.manage`                  | Create (Pending) with containers and automatic charges                                                   |
-| PUT    | `/orders/:id`                 | `orders.manage`                  | Save the whole order with `version`; containers reconciled; charges recalculated                         |
-| GET    | `/orders/number-availability` | `orders.manage`                  | Whether a (normalised) order number is free; `exceptId` for an edit                                      |
-| GET    | `/orders/charge-preview`      | `orders.manage`                  | Charges for `orderDate`, `shipmentType`, `planned20ft`, `planned40ft`, `weightTons`                      |
-| GET    | `/orders/customer-options`    | `orders.view` or `orders.manage` | Up to 50 customers (`search`; `status` active or all)                                                    |
-| GET    | `/orders/agent-options`       | `orders.view` or `orders.manage` | Up to 50 agents (`search`; `status` active or all)                                                       |
+| Method | Path                          | Permission                       | Purpose                                                                                                                                               |
+| ------ | ----------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/orders`                     | `orders.view`                    | Search; `status` (comma list), `category` (comma list; `NOT_SET` for none), `shipmentType`, `customerId`, `agentId` (comma list), `from` / `to`, sort |
+| GET    | `/orders/:id`                 | `orders.view`                    | Order with active containers, charges in force, status history, `editable`                                                                            |
+| POST   | `/orders`                     | `orders.manage`                  | Create (Pending) with containers and automatic charges                                                                                                |
+| PUT    | `/orders/:id`                 | `orders.manage`                  | Save the whole order with `version`; containers reconciled; charges recalculated                                                                      |
+| GET    | `/orders/number-availability` | `orders.manage`                  | Whether a (normalised) order number is free; `exceptId` for an edit                                                                                   |
+| GET    | `/orders/charge-preview`      | `orders.manage`                  | Charges for `orderDate`, `shipmentType`, `planned20ft`, `planned40ft`, `weightTons`                                                                   |
+| GET    | `/orders/customer-options`    | `orders.view` or `orders.manage` | Up to 50 customers (`search`; `status` active or all)                                                                                                 |
+| GET    | `/orders/agent-options`       | `orders.view` or `orders.manage` | Up to 50 agents (`search`; `status` active or all)                                                                                                    |
 
 The request body's `shipmentType` selects the detail structure: `bulk: { quantity, quantityUnit,
 weightTons }` or `containerPlan: { planned20ft, planned40ft }` with `containers: [{ id?,
@@ -130,6 +130,11 @@ an `id` are kept or changed, those without are added, and active ones left out a
 history). Conflicts answer 409 with field-level messages, e.g. `orderNumber` or
 `containers.0.containerNumber` (`Already on open order BL-…`). See ADR 0006 for what may change in
 each status.
+
+`category` is `LOCAL`, `IMPORT`, `MULTIMODAL`, `EXPORT` or `TRANSPORT`: required on `POST`. On `PUT` it may be
+`null` only for an order that never had one. `atdRtaOperation` and `eslOperation` (`MULTIMODAL`) and
+`partialShipment` (`EXPORT`: true, false, or null while not answered) are optional and refused for every
+other category; a field left out is cleared. See ADR 0016.
 
 ## Phase 5 endpoints (`ENABLED_MODULES` must include `operations`; otherwise 404)
 

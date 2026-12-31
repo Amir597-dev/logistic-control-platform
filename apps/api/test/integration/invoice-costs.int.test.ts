@@ -111,6 +111,7 @@ const orderBody = (planned20ft: number, planned40ft: number, customer: string) =
   customerId: customer,
   agentId,
   goodsDescription: 'Fertilizer',
+  category: 'IMPORT',
   shipmentType: 'CONTAINER',
   containerPlan: { planned20ft, planned40ft },
   containers: [],

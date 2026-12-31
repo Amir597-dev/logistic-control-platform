@@ -391,6 +391,17 @@ enum BulkQuantityUnit {
   @@map("bulk_quantity_unit")
 }
 
+/// What kind of file an order is (ADR 0016). Client codes: LOC, IMP, ATD, EXP, TR.
+enum OrderCategory {
+  LOCAL
+  IMPORT
+  MULTIMODAL
+  EXPORT
+  TRANSPORT
+
+  @@map("order_category")
+}
+
 /// Order identified by the manually entered Bill of Lading number (spec ORD 01).
 /// Bulk orders carry quantity and weight; container orders the planned 20-foot
 /// and 40-foot quantities, with the actual containers in order_containers.
@@ -405,6 +416,13 @@ model Order {
   orderDate        DateTime          @map("order_date") @db.Date
   goodsDescription String            @map("goods_description")
   remarks          String?
+  /// Null only on orders created before ADR 0016; required on new ones and never cleared (trigger).
+  category         OrderCategory?
+  /// Multimodal orders only (check constraint).
+  atdRtaOperation  String?           @map("atd_rta_operation")
+  eslOperation     String?           @map("esl_operation")
+  /// Export orders only; null means not answered, never No.
+  partialShipment  Boolean?          @map("partial_shipment")
   shipmentType     ShipmentType      @map("shipment_type")
   status           OrderStatus       @default(PENDING)
   bulkQuantity     Decimal?          @map("bulk_quantity") @db.Decimal(19, 4)

@@ -191,6 +191,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     customerId: customer.id,
     agentId: agent.id,
     goodsDescription: 'Bulk wheat',
+    category: 'IMPORT',
     shipmentType: 'BULK',
     bulk: { quantity: '500', quantityUnit: 'MT', weightTons: '500' },
   });
@@ -241,6 +242,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     customerId: noTelephone.id,
     agentId: agent.id,
     goodsDescription: 'Bulk cement',
+    category: 'IMPORT',
     shipmentType: 'BULK',
     bulk: { quantity: '100', quantityUnit: 'MT', weightTons: '100' },
   });
@@ -268,6 +270,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     customerId: customer.id,
     agentId: agent.id,
     goodsDescription: 'Fertilizer',
+    category: 'IMPORT',
     shipmentType: 'CONTAINER',
     containerPlan: { planned20ft: 1, planned40ft: 0 },
     containers: [

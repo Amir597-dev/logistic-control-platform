@@ -223,6 +223,17 @@
   white-space: nowrap;
 }
 
+/* A long order number wraps instead of pushing the table past a phone screen. */
+.breakable {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  .breakable {
+    width: 100%;
+  }
+}
+
 .muted {
   color: var(--gray-600);
 }

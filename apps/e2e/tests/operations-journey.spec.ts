@@ -31,6 +31,7 @@ test('creates a bulk order with the File Cost and per-ton Service Charge', async
   await settled(page);
   await page.getByLabel('B/L No. / Order No.').fill(orderNumber);
   await page.getByLabel('Order Date').fill(seed.today);
+  await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('IMPORT');
   await choose(page, 'Customer', seed.customer.companyName);
   await choose(page, 'Agent', seed.agent.name);
   await page.getByLabel('Goods description').fill('Bulk wheat in bags');

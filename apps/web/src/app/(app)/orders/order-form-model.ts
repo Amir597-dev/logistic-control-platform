@@ -2,6 +2,10 @@ import {
   type BulkQuantityUnit,
   type ContainerSize,
   CreateOrderRequestSchema,
+  ORDER_CATEGORY_FIELD_OWNER,
+  ORDER_CATEGORY_FIELDS,
+  type OrderCategory,
+  type OrderCategoryField,
   type OrderDetail,
   type ShipmentType,
   UpdateOrderRequestSchema,
@@ -32,6 +36,12 @@ export interface OrderFormValues {
   agentId: string;
   goodsDescription: string;
   remarks: string;
+  /** Empty until one is chosen, also for a saved order without a category. */
+  category: OrderCategory | '';
+  atdRtaOperation: string;
+  eslOperation: string;
+  /** Empty while not answered: never sent as No. */
+  partialShipment: '' | 'YES' | 'NO';
   shipmentType: ShipmentType;
   bulkQuantity: string;
   bulkQuantityUnit: BulkQuantityUnit;
@@ -48,6 +58,8 @@ export const ORDER_FORM_FIELDS = [
   'agentId',
   'goodsDescription',
   'remarks',
+  'category',
+  ...ORDER_CATEGORY_FIELDS,
   'shipmentType',
   'bulkQuantity',
   'bulkQuantityUnit',
@@ -68,6 +80,10 @@ export function emptyOrderValues(today: string): OrderFormValues {
     agentId: '',
     goodsDescription: '',
     remarks: '',
+    category: '',
+    atdRtaOperation: '',
+    eslOperation: '',
+    partialShipment: '',
     shipmentType: 'CONTAINER',
     bulkQuantity: '',
     bulkQuantityUnit: 'MT',
@@ -89,6 +105,10 @@ export function orderToValues(order: OrderDetail): OrderFormValues {
     agentId: order.agent.id,
     goodsDescription: order.goodsDescription,
     remarks: order.remarks ?? '',
+    category: order.category ?? '',
+    atdRtaOperation: order.atdRtaOperation ?? '',
+    eslOperation: order.eslOperation ?? '',
+    partialShipment: order.partialShipment === null ? '' : order.partialShipment ? 'YES' : 'NO',
     shipmentType: order.shipmentType,
     bulkQuantity: toInputDecimal(order.bulk?.quantity),
     bulkQuantityUnit: order.bulk?.quantityUnit ?? 'MT',
@@ -154,6 +174,37 @@ export function filledContainerCount(values: Pick<OrderFormValues, 'containers'>
   return values.containers.filter((row) => !isBlankContainerRow(row)).length;
 }
 
+/**
+ * Fields of another category that still hold a value. The form keeps them, so
+ * changing the category back loses nothing, but they are not sent: saving
+ * clears them, after the user confirms.
+ */
+export function droppedCategoryFields(values: OrderFormValues): OrderCategoryField[] {
+  return ORDER_CATEGORY_FIELDS.filter(
+    (field) => values[field].trim() !== '' && values.category !== ORDER_CATEGORY_FIELD_OWNER[field],
+  );
+}
+
+/** The chosen category with its own fields only. */
+function categoryRequest(values: OrderFormValues): Record<string, unknown> {
+  const category = values.category === '' ? null : values.category;
+  switch (category) {
+    case 'MULTIMODAL':
+      return {
+        category,
+        atdRtaOperation: values.atdRtaOperation,
+        eslOperation: values.eslOperation,
+      };
+    case 'EXPORT':
+      return {
+        category,
+        partialShipment: values.partialShipment === '' ? null : values.partialShipment === 'YES',
+      };
+    default:
+      return { category };
+  }
+}
+
 export interface OrderRequestDraft {
   readonly body: Record<string, unknown>;
   /** Form row index of each container sent, by its position in the request. */
@@ -173,6 +224,7 @@ export function buildOrderRequest(
     agentId: values.agentId,
     goodsDescription: values.goodsDescription,
     remarks: values.remarks,
+    ...categoryRequest(values),
   };
   if (values.shipmentType === 'BULK') {
     return {

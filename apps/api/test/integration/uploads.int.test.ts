@@ -129,6 +129,7 @@ beforeAll(async () => {
           customerId,
           agentId,
           goodsDescription: 'Bulk cement',
+          category: 'IMPORT',
           shipmentType: 'BULK',
           bulk: { quantity: '10', quantityUnit: 'MT', weightTons: '10' },
         })

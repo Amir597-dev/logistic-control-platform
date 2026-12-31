@@ -100,6 +100,7 @@ export function toSummary(
     orderNumber: row.orderNumber,
     orderDate: dateOnlyFromDb(row.orderDate),
     status: row.status,
+    category: row.category,
     shipmentType: row.shipmentType,
     customer: { ...row.customer },
     agent: { ...row.agent },
@@ -160,6 +161,9 @@ export function toDetail(
   return {
     ...toSummary(row, new Prisma.Decimal(charges.totalUsd), shipped),
     remarks: row.remarks,
+    atdRtaOperation: row.atdRtaOperation,
+    eslOperation: row.eslOperation,
+    partialShipment: row.partialShipment,
     editable: orderEditRules(row.status, shipped !== undefined && !shipped.isZero()),
     containers: row.containers.map((container) => {
       const waybill = containerWaybills.get(container.id);

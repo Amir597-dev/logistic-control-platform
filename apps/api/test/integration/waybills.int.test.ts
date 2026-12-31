@@ -115,6 +115,7 @@ async function createOrder(body: Record<string, unknown>): Promise<OrderDto> {
       customerId,
       agentId,
       goodsDescription: 'Fertilizer',
+      category: 'IMPORT',
       ...body,
     })
     .expect(201);
@@ -821,6 +822,7 @@ describe('order locks while shipped (ADR 0008)', () => {
       customerId: current.customer.id,
       agentId: current.agent.id,
       goodsDescription: 'Fertilizer',
+      category: 'IMPORT',
       remarks: current.remarks,
       shipmentType: 'CONTAINER',
       containerPlan: current.containerPlan,

@@ -6,7 +6,11 @@ import {
   CONTAINER_SIZE_LABELS,
   CONTAINER_SIZES,
   MAX_PLANNED_CONTAINERS,
+  MAX_CATEGORY_TEXT,
   normalizeOrderNumber,
+  NOT_SET_LABEL,
+  ORDER_CATEGORIES,
+  ORDER_CATEGORY_FIELD_LABELS,
   ORDER_NUMBER_PATTERN,
   OrderAgentOptionSchema,
   OrderChargesSchema,
@@ -57,9 +61,16 @@ import { apiRequest, queryString } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { describeApiError } from '../../../lib/api/form-errors';
 import { businessToday, formatDateTime } from '../../../lib/format';
-import { agentLabel, customerLabel, planText } from './order-display';
+import {
+  agentLabel,
+  categoryLabel,
+  categoryWithCode,
+  customerLabel,
+  planText,
+} from './order-display';
 import {
   buildOrderRequest,
+  droppedCategoryFields,
   emptyOrderValues,
   filledContainerCount,
   formFieldForPath,
@@ -185,6 +196,9 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
   const [conflict, setConflict] = useState<OrderDetail | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const leaving = useRef(false);
+  // Values of another category that saving clears: asked once per save.
+  const [confirmClear, setConfirmClear] = useState(false);
+  const clearConfirmed = useRef(false);
 
   const editable = base?.editable ?? {
     order: true,
@@ -294,8 +308,14 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
 
   const onSubmit = form.handleSubmit(async (submittedValues) => {
     clearErrorToasts();
+    const clearAllowed = clearConfirmed.current;
+    clearConfirmed.current = false;
     if (numberTaken) {
       showInvalidFormToast();
+      return;
+    }
+    if (!clearAllowed && droppedCategoryFields(submittedValues).length > 0) {
+      setConfirmClear(true);
       return;
     }
     const { body, rowIndexes } = buildOrderRequest(submittedValues, versionRef.current);
@@ -354,6 +374,17 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
 
   // ---------------------------------------------------------------- checks
   const errors = formState.errors;
+  const dropped = droppedCategoryFields(values)
+    .map((field) => {
+      const value =
+        field === 'partialShipment'
+          ? values.partialShipment === 'YES'
+            ? 'Yes'
+            : 'No'
+          : values[field].trim();
+      return `${ORDER_CATEGORY_FIELD_LABELS[field]} (${value})`;
+    })
+    .join(' and ');
   const filled = filledContainerCount(values);
   const plannedTotal = values.planned20ft + values.planned40ft;
   const state = (hasError: boolean, done: boolean): CheckState =>
@@ -362,6 +393,18 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
     {
       label: numberTaken ? `Duplicate B/L number (${typedNumber})` : 'Order number',
       state: state(numberTaken || Boolean(errors.orderNumber), values.orderNumber.trim() !== ''),
+    },
+    {
+      label: 'Category',
+      state: state(
+        Boolean(
+          errors.category ??
+          errors.atdRtaOperation ??
+          errors.eslOperation ??
+          errors.partialShipment,
+        ),
+        values.category !== '',
+      ),
     },
     { label: 'Order date', state: state(Boolean(errors.orderDate), values.orderDate !== '') },
     {
@@ -483,7 +526,60 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
                   </div>
                 </FieldFrame>
                 <TextField form={form} name="orderDate" label="Order Date" type="date" required />
+                <SelectField
+                  form={form}
+                  name="category"
+                  label="Category"
+                  required={!base || base.category !== null}
+                  hint={
+                    base && base.category === null
+                      ? 'This order has no category yet. Once set, it can change but not be cleared.'
+                      : undefined
+                  }
+                  // A category that is saved cannot be cleared.
+                  placeholder={
+                    !base ? 'Select a category' : base.category === null ? NOT_SET_LABEL : undefined
+                  }
+                  options={ORDER_CATEGORIES.map((category) => ({
+                    value: category,
+                    label: categoryWithCode(category),
+                  }))}
+                />
+                {values.category === 'MULTIMODAL' ? (
+                  <>
+                    <TextField
+                      form={form}
+                      name="atdRtaOperation"
+                      label={ORDER_CATEGORY_FIELD_LABELS.atdRtaOperation}
+                      maxLength={MAX_CATEGORY_TEXT}
+                    />
+                    <TextField
+                      form={form}
+                      name="eslOperation"
+                      label={ORDER_CATEGORY_FIELD_LABELS.eslOperation}
+                      maxLength={MAX_CATEGORY_TEXT}
+                    />
+                  </>
+                ) : null}
+                {values.category === 'EXPORT' ? (
+                  <SelectField
+                    form={form}
+                    name="partialShipment"
+                    label={ORDER_CATEGORY_FIELD_LABELS.partialShipment}
+                    placeholder={NOT_SET_LABEL}
+                    options={[
+                      { value: 'YES', label: 'Yes' },
+                      { value: 'NO', label: 'No' },
+                    ]}
+                  />
+                ) : null}
               </div>
+              {dropped ? (
+                <p className={styles.mutedText} role="status">
+                  <InfoIcon size={18} />
+                  Saving with this category clears {dropped}.
+                </p>
+              ) : null}
             </FormSection>
 
             <FormSection title="Parties">
@@ -793,6 +889,11 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
                   />
                   <SummaryItem icon={<UsersIcon size={22} />} label="Agent" value={labels.agent} />
                   <SummaryItem
+                    icon={<LayersIcon size={20} />}
+                    label="Category"
+                    value={values.category === '' ? '' : categoryLabel(values.category)}
+                  />
+                  <SummaryItem
                     icon={<ContainerIcon size={20} />}
                     label="Shipment"
                     value={SHIPMENT_TYPE_LABELS[values.shipmentType]}
@@ -930,6 +1031,25 @@ function OrderForm({ initial }: { readonly initial: OrderDetail | null }) {
         </div>
       </form>
 
+      <ConfirmDialog
+        open={confirmClear}
+        title="Clear the other category's fields?"
+        message={`${
+          values.category === '' ? 'An order without a category' : categoryLabel(values.category)
+        } does not have these fields, so saving clears them: ${dropped}.${
+          isEdit ? ' Values already saved stay in the audit log.' : ''
+        }`}
+        confirmLabel="Clear and save"
+        danger
+        onConfirm={() => {
+          setConfirmClear(false);
+          clearConfirmed.current = true;
+          void onSubmit();
+        }}
+        onCancel={() => {
+          setConfirmClear(false);
+        }}
+      />
       <ConfirmDialog
         open={confirmLeave}
         title="Discard your changes?"

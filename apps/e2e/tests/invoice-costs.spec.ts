@@ -45,6 +45,7 @@ test('bills every cost of an order once, without typing @mobile', async ({ page 
       customerId: customer.id,
       agentId: agent.id,
       goodsDescription: 'Bulk wheat',
+      category: 'IMPORT',
       shipmentType: 'BULK',
       bulk: { quantity: '100', quantityUnit: 'MT', weightTons: '100' },
     },

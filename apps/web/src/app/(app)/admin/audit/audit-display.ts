@@ -8,6 +8,8 @@ import {
   LEDGER_ACCOUNT_TYPE_LABELS,
   LEDGER_ENTRY_KIND_LABELS,
   OPERATION_TYPE_LABELS,
+  ORDER_CATEGORY_FIELD_LABELS,
+  ORDER_CATEGORY_LABELS,
   ORDER_CHARGE_LABELS,
   ORDER_STATUS_LABELS,
   PAYMENT_METHOD_LABELS,
@@ -38,6 +40,7 @@ export function recordTypeLabel(entityType: string): string {
 
 /** Field names that do not read well when only split into words. */
 const FIELD_LABELS: Readonly<Record<string, string>> = {
+  ...ORDER_CATEGORY_FIELD_LABELS,
   archivedAt: 'Archived',
   copy: 'Copy number',
   hiredDate: 'Hire date',
@@ -83,6 +86,7 @@ const ORDER_CHARGE_NAMES = Object.fromEntries(
 const VALUE_LABELS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   accountType: LEDGER_ACCOUNT_TYPE_LABELS,
   bulkQuantityUnit: BULK_QUANTITY_UNIT_LABELS,
+  category: ORDER_CATEGORY_LABELS,
   chargeKind: ORDER_CHARGE_NAMES,
   direction: { CREDIT: 'Credit', DEBIT: 'Debit' },
   inspectionLocation: INSPECTION_LOCATION_LABELS,

@@ -33,7 +33,8 @@ export function ordersPaths(): Record<string, JsonSchema> {
         tag: TAG,
         summary: 'List orders (search, filter, sort, paginate)',
         description:
-          'Filters combine: `status` (comma-separated), `shipmentType`, `customerId`, `agentId` ' +
+          'Filters combine: `status` (comma-separated), `category` (comma-separated; `NOT_SET` ' +
+          'finds orders without one), `shipmentType`, `customerId`, `agentId` ' +
           'and the order date from `from` (inclusive) to `to` (exclusive). The search matches ' +
           'the order number, goods, customer code, name and company, agent name and container ' +
           'numbers. Newest order date first by default.',
@@ -49,7 +50,9 @@ export function ordersPaths(): Record<string, JsonSchema> {
         description:
           'Starts as Pending. `shipmentType` selects the detail structure: `bulk` (quantity, ' +
           'unit and weight in tons) or `containerPlan` with optional `containers`, never both. ' +
-          'Saves the File Cost and Service Charge at the rates in force on the order date.',
+          'Saves the File Cost and Service Charge at the rates in force on the order date. ' +
+          '`category` is required; `atdRtaOperation` and `eslOperation` are accepted only for ' +
+          'MULTIMODAL and `partialShipment` only for EXPORT, all optional.',
         permissions: ['orders.manage'],
         mutation: true,
         body: CreateOrderRequestSchema,
@@ -114,7 +117,8 @@ export function ordersPaths(): Record<string, JsonSchema> {
           'kept or changed, those without are added, and active containers left out are ' +
           'removed (kept as history). The order number, customer and shipment type change ' +
           'only while Pending; a Completed order is locked. Charges are recalculated and lines ' +
-          'that changed are superseded.',
+          'that changed are superseded. `category` is null only for an order that never had ' +
+          'one: once set it can change but not be cleared. Category fields left out are cleared.',
         permissions: ['orders.manage'],
         mutation: true,
         withId: true,
