@@ -2,6 +2,7 @@
 
 - Status: accepted (decisions confirmed with the project lead on 2026-12-09)
 - Date: 2026-12-09
+- Amended by: ADR 0016 (order categories)
 
 ## Context
 

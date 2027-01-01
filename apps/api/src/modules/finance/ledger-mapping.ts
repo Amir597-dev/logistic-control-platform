@@ -51,6 +51,11 @@ export const DETAIL_INCLUDE = {
   expenseType: { select: { id: true, name: true } },
   exchangeRate: { select: { effectiveDate: true, recordedBy: { select: { displayName: true } } } },
   document: true,
+  // The invoice that bills a Finance expense (ADR 0015).
+  invoiceLines: {
+    where: { invoice: { is: { status: { not: 'CANCELLED' } } } },
+    select: { invoice: { select: { number: true } } },
+  },
   operation: { select: { id: true, fileNumber: true, operationType: true } },
   reversedBy: {
     select: {

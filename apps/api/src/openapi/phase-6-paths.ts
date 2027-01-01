@@ -7,7 +7,7 @@ import {
   WaybillDetailSchema,
   WaybillListQuerySchema,
   WaybillOrderOptionsQuerySchema,
-  WaybillOrderSchema,
+  WaybillOrderMatchSchema,
   WaybillOutputRequestSchema,
   WaybillPlaceSuggestionsQuerySchema,
   WaybillReversalPreviewSchema,
@@ -96,10 +96,12 @@ export function waybillsPaths(): Record<string, JsonSchema> {
         tag: TAG,
         summary: 'Orders to pick on the new-waybill screen (at most 50)',
         description:
-          '`scope=open` (default) keeps Processing, Goods in Freezone and Partially Shipped orders.',
+          '`scope=open` (default) keeps Processing, Goods in Freezone and Partially Shipped orders. ' +
+          '`search` also matches container numbers, with or without spaces and dashes; ' +
+          '`matchedContainer` is the one that matched.',
         permissions: ['waybills.view', 'waybills.manage'],
         query: WaybillOrderOptionsQuerySchema,
-        response: z.array(WaybillOrderSchema),
+        response: z.array(WaybillOrderMatchSchema),
         errors: VALIDATION,
       }),
     },

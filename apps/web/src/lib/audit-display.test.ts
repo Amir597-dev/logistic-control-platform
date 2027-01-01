@@ -19,11 +19,13 @@ describe('audit log wording', () => {
     expect(fieldLabel('companyName')).toBe('Company name');
     expect(fieldLabel('chargesTotalUsd')).toBe('Charges total USD');
     expect(fieldLabel('sessionId')).toBe('Session ID');
+    expect(fieldLabel('atdRtaOperation')).toBe('ATD/RTA Operation');
     expect(fieldLabel('unitsPerUsd')).toBe('Units per USD');
   });
 
   it('shows coded values by name, only in the fields that hold codes', () => {
     expect(valueText('status', 'PARTIALLY_SHIPPED')).toBe('Partially Shipped');
+    expect(valueText('category', 'MULTIMODAL')).toBe('Multimodal');
     expect(valueText('chargeKind', 'FILE_COST')).toMatch(/^File cost$/i);
     expect(valueText('reason', 'wrong_password')).toBe('Wrong password');
     expect(valueText('added', ['orders.view', 'users.view'])).toBe('View orders, View users');

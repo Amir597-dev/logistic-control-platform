@@ -28,6 +28,8 @@ export interface WaybillPdfContent {
   readonly waybillNumber: string;
   readonly orderNumber: string;
   readonly customerName: string;
+  /** Printed for the driver to call the customer; null prints "—". */
+  readonly customerTelephone: string | null;
   readonly revision: number;
   /** When the revision was created (committed or corrected). */
   readonly revisionCreatedAt: Date;
@@ -175,29 +177,23 @@ function drawHeader(doc: Doc, content: WaybillPdfContent): void {
 
   const rowY = doc.y + 6;
   const third = width / 3;
-  labelValue(doc, 'Waybill No.:', content.waybillNumber, PAGE_MARGIN, rowY, third);
-  labelValue(doc, 'Order No.:', content.orderNumber, PAGE_MARGIN + third, rowY, third);
-  labelValue(
-    doc,
-    'Date:',
-    formatPdfDate(content.details.waybillDate),
-    PAGE_MARGIN + third * 2,
-    rowY,
-    third,
+  const right = PAGE_MARGIN + third * 2;
+  // A long value wraps in its own column; the next row starts below the tallest one.
+  const secondY = Math.max(
+    labelValue(doc, 'Waybill No.:', content.waybillNumber, PAGE_MARGIN, rowY, third),
+    labelValue(doc, 'Order No.:', content.orderNumber, PAGE_MARGIN + third, rowY, third),
+    labelValue(doc, 'Date:', formatPdfDate(content.details.waybillDate), right, rowY, third),
   );
-  const secondY = rowY + 16;
-  labelValue(doc, 'Customer:', content.customerName, PAGE_MARGIN, secondY, third * 2);
-  labelValue(
-    doc,
-    'Revision:',
-    content.revision === 1 ? '1 · Original' : `${String(content.revision)} · Corrected`,
-    PAGE_MARGIN + third * 2,
-    secondY,
-    third,
+  const thirdY = Math.max(
+    labelValue(doc, 'Customer:', content.customerName, PAGE_MARGIN, secondY, third * 2),
+    labelValue(doc, 'Telephone:', content.customerTelephone ?? '—', right, secondY, third),
   );
-  doc.y = secondY + 22;
+  const revision =
+    content.revision === 1 ? '1 · Original' : `${String(content.revision)} · Corrected`;
+  doc.y = labelValue(doc, 'Revision:', revision, PAGE_MARGIN, thirdY, third) + 6;
 }
 
+/** Draws "Label: value" and returns where the next row starts. */
 function labelValue(
   doc: Doc,
   label: string,
@@ -205,7 +201,7 @@ function labelValue(
   x: number,
   y: number,
   width: number,
-): void {
+): number {
   doc.font('Helvetica-Bold').fontSize(10).fillColor(TEXT);
   const labelWidth = doc.widthOfString(label) + 4;
   doc.text(label, x, y, { lineBreak: false });
@@ -213,6 +209,7 @@ function labelValue(
     width: Math.max(width - labelWidth - 6, 20),
     ellipsis: true,
   });
+  return Math.max(y + 16, doc.y + 4);
 }
 
 /** A section box with a tinted title band; `body` draws inside and returns its height. */

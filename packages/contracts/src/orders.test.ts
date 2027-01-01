@@ -21,6 +21,7 @@ const base = {
   customerId: IDS.customer,
   agentId: IDS.agent,
   goodsDescription: 'Fertilizer',
+  category: 'IMPORT',
 };
 
 const bulk = {
@@ -164,6 +165,43 @@ describe('order requests', () => {
       ],
     });
     expect(issues(twice)).toEqual({ 'containers.1.id': 'This container is listed twice' });
+  });
+});
+
+describe('order category (ADR 0016)', () => {
+  const save = (fields: object) =>
+    issues(UpdateOrderRequestSchema.safeParse({ ...bulk, version: 1, ...fields }));
+  const create = (fields: object) =>
+    issues(CreateOrderRequestSchema.safeParse({ ...bulk, ...fields }));
+
+  it('is required on a new order; an edit may keep an order without one', () => {
+    expect(create({ category: undefined })).toEqual({ category: 'Select a category' });
+    expect(create({ category: null })).toEqual({ category: 'Select a category' });
+    expect(save({ category: null })).toEqual({});
+    expect(save({ category: undefined })).toEqual({ category: 'Select a category' });
+  });
+
+  it('accepts only its own fields; No is an answer, null is not', () => {
+    expect(create({ category: 'MULTIMODAL', atdRtaOperation: 'A', eslOperation: 'E' })).toEqual({});
+    expect(create({ category: 'EXPORT', partialShipment: false })).toEqual({});
+    expect(create({ category: 'IMPORT', atdRtaOperation: '', partialShipment: null })).toEqual({});
+    expect(create({ category: 'IMPORT', partialShipment: false })).toEqual({
+      partialShipment: 'Only for Export orders',
+    });
+    expect(save({ category: null, eslOperation: 'E' })).toEqual({
+      eslOperation: 'Only for Multimodal orders',
+    });
+    expect(create({ category: 'EXPORT', partialShipment: 'yes' })).toEqual({
+      partialShipment: 'Choose Yes or No',
+    });
+  });
+
+  it('filters by several categories and by "Not set"', () => {
+    expect(OrderListQuerySchema.parse({}).category).toEqual([]);
+    expect(
+      OrderListQuerySchema.parse({ category: 'IMPORT,NOT_SET', status: 'PENDING' }).category,
+    ).toEqual(['IMPORT', 'NOT_SET']);
+    expect(OrderListQuerySchema.safeParse({ category: 'TRANSIT' }).success).toBe(false);
   });
 });
 

@@ -5,6 +5,7 @@ import {
   formatMoney,
   formatSignedUsd,
   formatUsd,
+  invoicedCostWarning,
   isNegative,
   isNegativeBalance,
   paidPercent,
@@ -49,6 +50,35 @@ describe('finance money display (spec 6.3: rounded for display)', () => {
     expect(paidPercent('8370', '3000')).toBe('35.8');
     expect(paidPercent('100', '150')).toBe('100.0');
     expect(paidPercent('0', '0')).toBe('0.0');
+  });
+});
+
+describe('invoiced costs that changed since (ADR 0015)', () => {
+  const cost = {
+    description: 'File Cost',
+    source: 'FILE_COST',
+    invoice: {
+      id: 'a',
+      number: 'INV-000007',
+      status: 'ISSUED',
+      customerName: 'Example Imports',
+    },
+    invoicedUsd: '20.0000',
+    currentUsd: '40.0000',
+    operation: null,
+    ledgerEntry: null,
+  } as const;
+
+  it('names the invoice, the old amount and the new one', () => {
+    const text = invoicedCostWarning({ ...cost, issue: 'AMOUNT_CHANGED' });
+    for (const part of ['INV-000007', 'USD 20.00', 'USD 40.00']) expect(text).toContain(part);
+    expect(invoicedCostWarning({ ...cost, currentUsd: null, issue: 'NOT_APPLICABLE' })).toContain(
+      'a charge this order no longer has',
+    );
+    expect(invoicedCostWarning({ ...cost, currentUsd: null, issue: 'OTHER_CUSTOMER' })).toContain(
+      'Example Imports',
+    );
+    expect(invoicedCostWarning({ ...cost, issue: null })).toBe('');
   });
 });
 

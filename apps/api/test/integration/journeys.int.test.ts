@@ -146,7 +146,9 @@ async function postOperation(
             operationDate: '2010-02-05',
             expenseTypeId: portClearanceId,
             paidByEmployeeId: employeeId,
-            amountDjf: '17700',
+            supplierReference: 'SUP-1001',
+            quantity: '1',
+            unitCostDjf: '17700',
             ...overrides,
           }),
         },
@@ -318,6 +320,7 @@ describe('bulk order journey (scenario 2)', () => {
       customerId,
       agentId,
       goodsDescription: 'Bulk wheat',
+      category: 'IMPORT',
       shipmentType: 'BULK',
       bulk: { quantity: '1000', quantityUnit: 'MT', weightTons: '1000' },
     };
@@ -383,6 +386,7 @@ describe('container order journey (scenarios 3–5)', () => {
       customerId,
       agentId,
       goodsDescription: 'Fertilizer',
+      category: 'IMPORT',
       shipmentType: 'CONTAINER',
       containerPlan: { planned20ft: 1, planned40ft: 1 },
       containers: [
@@ -456,7 +460,9 @@ describe('container order journey (scenarios 3–5)', () => {
       operationDate: '2010-02-07',
       expenseTypeId: no9ApprovedId,
       paidByEmployeeId: employeeId,
-      amountDjf: '8850',
+      supplierReference: 'SUP-1002',
+      quantity: '1',
+      unitCostDjf: '8850',
     });
     await operations.multipart('/api/v1/operations', { fields: { operation: body } }).expect(422);
     await operations

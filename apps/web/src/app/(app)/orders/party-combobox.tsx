@@ -15,6 +15,8 @@ export interface PartyOption {
   readonly id: string;
   /** Shown in the box once chosen. */
   readonly label: string;
+  /** Second line of the match in the list, e.g. the container number that was found. */
+  readonly detail?: string | undefined;
 }
 
 interface PartyComboboxProps<T> {
@@ -121,7 +123,8 @@ export function PartyCombobox<T>(props: PartyComboboxProps<T>) {
   };
 
   const describedBy = props.error ? `${id}-error` : props.hint ? `${id}-hint` : undefined;
-  const activeOption = active >= 0 ? options[active] : undefined;
+  // Only while the list is open: closed, there is no option element to refer to.
+  const activeOption = open && active >= 0 ? options[active] : undefined;
 
   return (
     <FieldFrame
@@ -214,6 +217,9 @@ export function PartyCombobox<T>(props: PartyComboboxProps<T>) {
                   }}
                 >
                   {option.label}
+                  {option.detail ? (
+                    <span className={styles.comboboxDetail}>{option.detail}</span>
+                  ) : null}
                 </li>
               ))
             )}

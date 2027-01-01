@@ -477,6 +477,16 @@ export function WaybillFormScreen() {
 
         {order ? <CargoStrip order={order} /> : null}
 
+        {order && !closed && order.customer.telephone === null ? (
+          <p className={styles.warningNote} role="status">
+            <AlertCircleIcon size={20} />
+            <span>
+              {order.customer.companyName} has no telephone number, so the waybill prints “—”
+              instead. You can still commit it, or add the number to the customer first.
+            </span>
+          </p>
+        ) : null}
+
         {closed ? (
           <p className={`${orderStyles.banner} ${orderStyles.bannerLocked}`}>
             <LockIcon size={24} />

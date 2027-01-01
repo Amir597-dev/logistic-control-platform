@@ -24,7 +24,10 @@ const valid = {
   operationDate: '2026-12-09',
   expenseTypeId: TYPE_ID,
   paidByEmployeeId: EMPLOYEE_ID,
-  amountDjf: '88,500',
+  supplierReference: '  INV  2026-14 ',
+  paidTo: '',
+  quantity: '3',
+  unitCostDjf: '88,500',
   remarks: '  Port delivery order fee  ',
 };
 
@@ -39,19 +42,38 @@ describe('File Numbers', () => {
 });
 
 describe('CreateOperationRequestSchema', () => {
-  it('normalises the amount and remarks', () => {
+  it('normalises the cost details and remarks', () => {
     const parsed = CreateOperationRequestSchema.parse(valid);
-    expect(parsed.amountDjf).toBe('88500');
+    expect(parsed).toMatchObject({
+      supplierReference: 'INV 2026-14',
+      paidTo: null,
+      quantity: '3',
+      unitCostDjf: '88500',
+    });
     expect(parsed.remarks).toBe('Port delivery order fee');
   });
 
-  it('accepts DJF amounts with at most 2 decimals, above zero', () => {
-    expect(
-      CreateOperationRequestSchema.safeParse({ ...valid, amountDjf: '88500.25' }).success,
-    ).toBe(true);
-    for (const amountDjf of ['0', '-5', '1.234', 'abc', '']) {
-      expect(CreateOperationRequestSchema.safeParse({ ...valid, amountDjf }).success).toBe(false);
+  it('accepts unit costs with at most 2 decimals and quantities with 4, above zero', () => {
+    const accepts = (change: Record<string, unknown>) =>
+      CreateOperationRequestSchema.safeParse({ ...valid, ...change }).success;
+    expect(accepts({ unitCostDjf: '88500.25', quantity: '2.0625' })).toBe(true);
+    for (const unitCostDjf of ['0', '-5', '1.234', 'abc', '']) {
+      expect(accepts({ unitCostDjf })).toBe(false);
     }
+    for (const quantity of ['0', '-1', '1.23456', 'two', '']) {
+      expect(accepts({ quantity })).toBe(false);
+    }
+  });
+
+  it('requires the supplier reference and refuses a calculated amount', () => {
+    for (const supplierReference of [undefined, null, '   ', 'x'.repeat(101)]) {
+      expect(CreateOperationRequestSchema.safeParse({ ...valid, supplierReference }).success).toBe(
+        false,
+      );
+    }
+    expect(CreateOperationRequestSchema.safeParse({ ...valid, amountDjf: '1' }).success).toBe(
+      false,
+    );
   });
 
   it('accepts Free Time as whole days from 1 to 365', () => {
@@ -81,17 +103,23 @@ describe('CreateOperationRequestSchema', () => {
 describe('CorrectOperationRequestSchema', () => {
   it('requires the version and a reason, and changes only amount fields', () => {
     expect(
-      CorrectOperationRequestSchema.safeParse({ version: 1, reason: 'Fix', amountDjf: '23010' })
-        .success,
+      CorrectOperationRequestSchema.safeParse({
+        version: 1,
+        reason: 'Fix',
+        quantity: '1',
+        unitCostDjf: '23010',
+      }).success,
     ).toBe(true);
-    expect(CorrectOperationRequestSchema.safeParse({ version: 1, amountDjf: '1' }).success).toBe(
-      false,
-    );
+    expect(
+      CorrectOperationRequestSchema.safeParse({ version: 1, quantity: '1', unitCostDjf: '1' })
+        .success,
+    ).toBe(false);
     expect(
       CorrectOperationRequestSchema.safeParse({
         version: 1,
         reason: 'Fix',
-        amountDjf: '1',
+        quantity: '1',
+        unitCostDjf: '1',
         expenseTypeId: TYPE_ID,
       }).success,
     ).toBe(false);

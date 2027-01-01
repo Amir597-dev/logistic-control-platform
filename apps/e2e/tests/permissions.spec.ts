@@ -64,7 +64,7 @@ test.describe('department permissions in the browser', () => {
     await signIn(page, 'finance');
     const navigation = page.getByRole('navigation', { name: 'Main' }).first();
     await expect(navigation.getByRole('link', { name: 'Finance' })).toBeVisible();
-    for (const url of ['/orders/new', '/waybills/new', '/operations/new']) {
+    for (const url of ['/orders/new', '/waybills/new', '/operations/new', '/operations/quick']) {
       await page.goto(url);
       await expect(page.getByRole('heading', { name: 'No access' })).toBeVisible();
     }

@@ -2,6 +2,9 @@ import {
   type ContainerInput,
   containerNumberKey,
   type CreateOrderCommand,
+  misplacedCategoryFields,
+  ORDER_CATEGORY_NOT_SET,
+  type OrderCategoryFilter,
   type OrderDetail,
   type OrderListQuery,
   type OrderSummary,
@@ -26,6 +29,7 @@ import { type AuditService, diffFields } from '../audit/index.js';
 import { assertNotInFuture, pageWindow } from '../master-data/index.js';
 import type { OrderChargeCalculator } from './charge-calculator.js';
 import type { OrderChargeLedger } from './charge-ledger.js';
+import { containerSearch } from './container-search.js';
 import type { ChargeBasis, ChargeLine } from './order-charges.js';
 import {
   type ContainerRow,
@@ -68,6 +72,10 @@ const AUDIT_FIELDS = [
   'agent',
   'goodsDescription',
   'remarks',
+  'category',
+  'atdRtaOperation',
+  'eslOperation',
+  'partialShipment',
   'shipmentType',
   'bulkQuantity',
   'bulkQuantityUnit',
@@ -83,6 +91,7 @@ const COMPLETED_LOCKED =
   'Completed orders are locked. Reversing one of its waybills reopens an order';
 const TOTALS_LOCKED =
   'Locked: a committed waybill ships part of this order. Reverse its waybills to change it';
+const CATEGORY_KEPT = 'The category can change but not be cleared';
 const PENDING_ONLY = 'Can only change while the order is Pending';
 
 /**
@@ -109,6 +118,8 @@ export class OrderService {
           }
         : {}),
       ...(query.search ? { OR: searchConditions(query.search) } : {}),
+      // Under AND, so its OR never replaces the search's.
+      ...(query.category.length > 0 ? { AND: [categoryCondition(query.category)] } : {}),
     };
     const orderBy: Prisma.OrderOrderByWithRelationInput[] =
       query.sort === 'createdAt'
@@ -160,6 +171,7 @@ export class OrderService {
   async create(input: CreateOrderCommand, context: CommandContext): Promise<OrderDetail> {
     const { prisma, audit, clock, charges } = this.deps;
     assertNotInFuture(clock, input.orderDate, 'orderDate', FUTURE_DATE);
+    assertCategoryFields(input);
     const containers = input.shipmentType === 'CONTAINER' ? input.containers : [];
 
     const id = await this.mapConflicts(input.orderNumber, containers, undefined, () =>
@@ -185,6 +197,7 @@ export class OrderService {
             orderDate: dateOnlyToDb(input.orderDate),
             goodsDescription: input.goodsDescription,
             remarks: input.remarks ?? null,
+            ...categoryColumns(input),
             shipmentType: input.shipmentType,
             ...shipmentColumns(input),
             createdByUserId: context.actor.id,
@@ -240,6 +253,7 @@ export class OrderService {
   ): Promise<OrderDetail> {
     const { prisma, audit, clock } = this.deps;
     assertNotInFuture(clock, input.orderDate, 'orderDate', FUTURE_DATE);
+    assertCategoryFields(input);
     const wanted = input.shipmentType === 'CONTAINER' ? input.containers : [];
 
     await this.mapConflicts(input.orderNumber, wanted, id, () =>
@@ -268,6 +282,9 @@ export class OrderService {
           );
         }
         if (!rules.shipmentTotals) assertShipmentTotalsKept(current, input);
+        if (current.category !== null && input.category === null) {
+          throw errors.validation({ category: CATEGORY_KEPT });
+        }
 
         if (input.orderNumber !== current.orderNumber) {
           await assertOrderNumberAvailable(tx, input.orderNumber, id);
@@ -292,6 +309,7 @@ export class OrderService {
               orderDate: dateOnlyToDb(input.orderDate),
               goodsDescription: input.goodsDescription,
               remarks: input.remarks ?? null,
+              ...categoryColumns(input),
               shipmentType: input.shipmentType,
               ...shipmentColumns(input),
               updatedByUserId: context.actor.id,
@@ -511,7 +529,7 @@ function searchConditions(search: string): Prisma.OrderWhereInput[] {
     { customer: { is: { customerName: text } } },
     { customer: { is: { companyName: text } } },
     { agent: { is: { name: text } } },
-    { containers: { some: { containerNumber: text, removedAt: null } } },
+    { containers: { some: containerSearch(search) } },
   ];
 }
 
@@ -630,6 +648,35 @@ export function reconcileContainers(
   return { remove, update, create };
 }
 
+/** Each category takes only its own fields (ADR 0016), also for callers inside the API. */
+function assertCategoryFields(input: CreateOrderCommand | UpdateOrderCommand): void {
+  const misplaced = misplacedCategoryFields(input);
+  if (misplaced.length === 0) return;
+  throw errors.validation(
+    Object.fromEntries(misplaced.map(({ field, message }) => [field, message])),
+  );
+}
+
+function categoryColumns(input: CreateOrderCommand | UpdateOrderCommand) {
+  return {
+    category: input.category,
+    atdRtaOperation: input.atdRtaOperation ?? null,
+    eslOperation: input.eslOperation ?? null,
+    partialShipment: input.partialShipment ?? null,
+  };
+}
+
+/** Orders of any chosen category; "Not set" finds the orders without one. */
+function categoryCondition(filters: readonly OrderCategoryFilter[]): Prisma.OrderWhereInput {
+  const categories = filters.filter((filter) => filter !== ORDER_CATEGORY_NOT_SET);
+  return {
+    OR: [
+      { category: { in: categories } },
+      ...(filters.includes(ORDER_CATEGORY_NOT_SET) ? [{ category: null }] : []),
+    ],
+  };
+}
+
 function shipmentColumns(input: CreateOrderCommand | UpdateOrderCommand) {
   return input.shipmentType === 'BULK'
     ? {
@@ -698,6 +745,10 @@ function auditView(row: AuditRow) {
     agent: row.agent.code,
     goodsDescription: row.goodsDescription,
     remarks: row.remarks,
+    category: row.category,
+    atdRtaOperation: row.atdRtaOperation,
+    eslOperation: row.eslOperation,
+    partialShipment: row.partialShipment,
     shipmentType: row.shipmentType,
     bulkQuantity: row.bulkQuantity?.toFixed() ?? null,
     bulkQuantityUnit: row.bulkQuantityUnit,
@@ -716,6 +767,10 @@ function emptyAuditView(): Record<(typeof AUDIT_FIELDS)[number], null> {
     agent: null,
     goodsDescription: null,
     remarks: null,
+    category: null,
+    atdRtaOperation: null,
+    eslOperation: null,
+    partialShipment: null,
     shipmentType: null,
     bulkQuantity: null,
     bulkQuantityUnit: null,

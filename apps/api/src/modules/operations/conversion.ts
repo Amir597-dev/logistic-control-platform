@@ -1,3 +1,6 @@
+import { lineAmount } from '@lcs/contracts';
+
+import { errors } from '../../lib/errors.js';
 import { Prisma } from '../../lib/prisma.js';
 
 /**
@@ -9,6 +12,24 @@ const Precise = Prisma.Decimal.clone({ precision: 60, rounding: Prisma.Decimal.R
 
 /** Money is stored in whole cents (ADR 0013). */
 export const USD_DECIMALS = 2;
+
+/** The largest money amount the API accepts and shows (MONEY_PATTERN in the contracts). */
+const MAX_AMOUNT = new Prisma.Decimal('999999999999999.99');
+
+/**
+ * The amount of an operation in Djiboutian Francs (ADR 0014): quantity × unit
+ * cost, rounded half up to cents, as operations_amount_product_chk checks it.
+ */
+export function operationAmount(quantity: string, unitCostDjf: string): Prisma.Decimal {
+  const amount = new Prisma.Decimal(lineAmount(quantity, unitCostDjf));
+  if (amount.isZero()) {
+    throw errors.validation({ unitCostDjf: 'Quantity × unit cost must be at least DJF 0.01' });
+  }
+  if (amount.greaterThan(MAX_AMOUNT)) {
+    throw errors.validation({ unitCostDjf: 'Quantity × unit cost is too large' });
+  }
+  return amount;
+}
 
 /**
  * Converts a Djiboutian Franc amount to US dollars with a rate stated as DJF

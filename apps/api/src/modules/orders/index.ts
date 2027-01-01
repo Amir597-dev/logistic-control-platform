@@ -1,5 +1,6 @@
 // Public interface of the orders module. Other modules import only from here.
 export { OrderChargeCalculator } from './charge-calculator.js';
+export { containerSearch, containerSearchKey, matchedContainers } from './container-search.js';
 export type { OrderChargeLedger } from './charge-ledger.js';
 export { PrismaOpenOrderReader } from './open-orders.js';
 export { OrderLookupService } from './order-lookups.service.js';

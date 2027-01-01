@@ -59,6 +59,7 @@ async function createBulkOrder(quantity = '1000'): Promise<OrderDto> {
         customerId,
         agentId,
         goodsDescription: 'Bulk cement',
+        category: 'IMPORT',
         shipmentType: 'BULK',
         bulk: { quantity, quantityUnit: 'MT', weightTons: quantity },
       })
@@ -75,7 +76,9 @@ function postOperation(orderId: string, client: ApiClient = admin) {
         operationDate: '2011-02-05',
         expenseTypeId,
         paidByEmployeeId: employeeId,
-        amountDjf: '17700',
+        supplierReference: 'SUP-1001',
+        quantity: '1',
+        unitCostDjf: '17700',
       }),
     },
     files: [{ field: 'invoiceAttachment', content: pdf() }],
@@ -155,6 +158,7 @@ describe('stale updates (spec 12.3: a stale update returns a conflict)', () => {
         customerId,
         agentId,
         goodsDescription,
+        category: 'IMPORT',
         shipmentType: 'BULK',
         bulk: { quantity: '1000', quantityUnit: 'MT', weightTons: '1000' },
       });
@@ -231,6 +235,7 @@ describe('duplicate submissions (spec 7.5)', () => {
           customerId,
           agentId,
           goodsDescription: 'Bulk cement',
+          category: 'IMPORT',
           shipmentType: 'BULK',
           bulk: { quantity: '10', quantityUnit: 'MT', weightTons: '10' },
         }),
@@ -347,6 +352,7 @@ describe('concurrent allocation and numbering (spec 7.5, 12.3)', () => {
           customerId,
           agentId,
           goodsDescription: 'Fertilizer',
+          category: 'IMPORT',
           shipmentType: 'CONTAINER',
           containerPlan: { planned20ft: 1, planned40ft: 0 },
           containers: [

@@ -2,6 +2,7 @@
 
 - Status: accepted (decisions confirmed with the project lead on 2026-12-10)
 - Date: 2026-12-10
+- Amended by: ADR 0014 (supplier reference, paid to, quantity and unit cost)
 
 ## Context
 

@@ -676,11 +676,38 @@
   border-radius: var(--radius-md);
 }
 
-.amountRow {
+.costRow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 120px;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: var(--space-3);
   align-items: start;
+}
+
+.referenceWarning {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  color: var(--navy-950);
+  background: var(--warning-bg);
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.referenceWarning span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.referenceWarning svg {
+  flex-shrink: 0;
+  color: var(--warning-text);
+}
+
+/* Free text in the versions table wraps instead of stretching it. */
+.longText {
+  min-width: 140px;
+  overflow-wrap: anywhere;
 }
 
 .suffixInput {
@@ -737,6 +764,122 @@
 
 .formFooter :global(.button) {
   min-width: 140px;
+}
+
+/*
+ * Quick payment: the fields, then the total and the buttons. Beside each other
+ * on a desktop, so they fill the page; below each other on a tablet and a phone.
+ */
+.quickForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(320px, 1fr);
+  gap: var(--space-6) var(--space-8);
+  align-items: start;
+}
+
+.quickFields,
+.quickMoreFields {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-5);
+  align-items: start;
+}
+
+.quickWide {
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+
+.quickWide > .orderPickerRow {
+  max-width: none;
+  margin-bottom: 0;
+}
+
+.quickWide > .orderBar {
+  margin-bottom: 0;
+}
+
+.quickMore {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+}
+
+.quickMore summary {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+}
+
+.quickMoreTitle {
+  color: var(--primary-600);
+  font-weight: 600;
+}
+
+.quickMoreValues {
+  margin-top: 2px;
+  color: var(--gray-700);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  display: block;
+}
+
+.quickMoreFields {
+  padding: var(--space-2) var(--space-4) var(--space-4);
+}
+
+.quickSide {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.quickActions {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.quickFile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.quickFile .fileLine {
+  max-width: 100%;
+}
+
+.quickFileButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.quickTotal {
+  padding: var(--space-4);
+  color: var(--navy-950);
+  background: var(--primary-50);
+  border: 1px solid var(--primary-100);
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.quickTotal p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.quickTotalLabel {
+  font-weight: 600;
+}
+
+.quickTotal .quickTotalAmount {
+  font-size: 26px;
+  font-weight: 700;
 }
 
 .fileRowError {
@@ -964,7 +1107,8 @@
     border-left: 0;
   }
 
-  .formColumns {
+  .formColumns,
+  .quickForm {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -976,6 +1120,11 @@
 }
 
 @media (max-width: 767px) {
+  .quickFields,
+  .quickMoreFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   /* Document tables become one card per document, action on the right. */
   .docTable thead {
     position: absolute;

@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  AmountDjfSchema,
   CORRECTION_FORM_FIELD,
   CorrectionPreviewSchema,
   CorrectOperationRequestSchema,
@@ -10,6 +9,8 @@ import {
   DOCUMENT_UPLOAD_FIELDS,
   type DocumentCategory,
   documentCategoryForField,
+  MAX_PAID_TO_LENGTH,
+  MAX_SUPPLIER_REFERENCE_LENGTH,
   OPERATION_TYPE_LABELS,
   type OperationDetail,
   OperationDetailSchema,
@@ -34,8 +35,9 @@ import { OrderStatusBadge } from '../../../components/status-badge';
 import { apiRequest, queryString } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { describeApiError } from '../../../lib/api/form-errors';
-import { formatDate, rateText, toInputDecimal } from '../../../lib/format';
+import { formatDate, formatDecimal, rateText, toInputDecimal } from '../../../lib/format';
 import orderStyles from '../orders/orders.module.css';
+import { costToCalculate, PaidToOptions, ReferenceWarning } from './cost-detail-parts';
 import {
   formatDjf,
   formatFileSize,
@@ -53,10 +55,23 @@ import styles from './operations.module.css';
 
 interface CorrectionValues {
   reason: string;
-  amountDjf: string;
+  supplierReference: string;
+  paidTo: string;
+  quantity: string;
+  unitCostDjf: string;
   freeTimeDays: string;
   remarks: string;
 }
+
+const FIELDS: readonly (keyof CorrectionValues)[] = [
+  'reason',
+  'supplierReference',
+  'paidTo',
+  'quantity',
+  'unitCostDjf',
+  'freeTimeDays',
+  'remarks',
+];
 
 type Errors = Partial<Record<keyof CorrectionValues | 'confirmed', string>>;
 
@@ -75,8 +90,8 @@ function useDebounced<T>(value: T, delay = 350): T {
 
 /**
  * "Correct operation" dialog (approved Correction template; spec OPS 08,
- * ADR 0007): a reason and the next version of the amount, Free Time and
- * remarks, optional replacement documents. The original version, the File
+ * ADR 0007, ADR 0014): a reason and the next version of the cost details,
+ * Free Time and remarks, optional replacement documents. The original version, the File
  * Number and replaced files stay in history.
  */
 export function CorrectionDialog({
@@ -92,13 +107,16 @@ export function CorrectionDialog({
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const queryClient = useQueryClient();
-  const ids = { title: useId(), description: useId(), file: useId() };
+  const ids = { title: useId(), description: useId(), file: useId(), paidTo: useId() };
   const defaults = useFormDefaults(open);
   const deliveryOrder = operation.expenseType.systemKey === 'DELIVERY_ORDER';
 
   const initial = (): CorrectionValues => ({
     reason: '',
-    amountDjf: toInputDecimal(operation.amountDjf),
+    supplierReference: operation.supplierReference ?? '',
+    paidTo: operation.paidTo ?? '',
+    quantity: toInputDecimal(operation.quantity),
+    unitCostDjf: toInputDecimal(operation.unitCostDjf),
     freeTimeDays: operation.freeTimeDays === null ? '' : String(operation.freeTimeDays),
     remarks: operation.remarks ?? '',
   });
@@ -127,22 +145,22 @@ export function CorrectionDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const amountValid = AmountDjfSchema.safeParse(values.amountDjf).success;
-  const amountToPreview = useDebounced(amountValid ? values.amountDjf.replace(/,/g, '') : '');
+  const cost = costToCalculate(values.quantity, values.unitCostDjf);
+  const costToPreview = useDebounced(cost ? queryString(cost) : '');
   const preview = useQuery({
     queryKey: [
       OPERATIONS_PATH,
       'correction-preview',
       operation.id,
       operation.version,
-      amountToPreview,
+      costToPreview,
     ],
     queryFn: ({ signal }) =>
-      apiRequest(
-        `${OPERATIONS_PATH}/${operation.id}/correction-preview${queryString({ amountDjf: amountToPreview })}`,
-        { schema: CorrectionPreviewSchema, signal },
-      ),
-    enabled: open && amountToPreview !== '',
+      apiRequest(`${OPERATIONS_PATH}/${operation.id}/correction-preview${costToPreview}`, {
+        schema: CorrectionPreviewSchema,
+        signal,
+      }),
+    enabled: open && costToPreview !== '',
     placeholderData: keepPreviousData,
   });
 
@@ -157,7 +175,10 @@ export function CorrectionDialog({
     const body = {
       version: operation.version,
       reason: values.reason,
-      amountDjf: values.amountDjf,
+      supplierReference: values.supplierReference,
+      paidTo: values.paidTo,
+      quantity: values.quantity,
+      unitCostDjf: values.unitCostDjf,
       freeTimeDays: deliveryOrder
         ? /^\d+$/.test(freeTime)
           ? Number(freeTime)
@@ -177,6 +198,8 @@ export function CorrectionDialog({
     }
     if (deliveryOrder && freeTime === '')
       next.freeTimeDays = 'Enter the Free Time for a Delivery Order';
+    if (operation.supplierReference !== null && values.supplierReference.trim() === '')
+      next.supplierReference = 'Enter the supplier reference';
     if (!confirmed) next.confirmed = 'Confirm the reason and the adjustment';
     setErrors(next);
     if (Object.keys(next).length > 0) {
@@ -216,7 +239,7 @@ export function CorrectionDialog({
         for (const [field, message] of Object.entries(error.fields)) {
           const category = documentCategoryForField(field);
           if (category) documentErrors[category] = message;
-          else if (['reason', 'amountDjf', 'freeTimeDays', 'remarks'].includes(field)) {
+          else if ((FIELDS as readonly string[]).includes(field)) {
             fieldErrors[field as keyof CorrectionValues] = message;
           } else continue;
           marked = true;
@@ -329,6 +352,10 @@ export function CorrectionDialog({
                   value={`${String(operation.freeTimeDays ?? '—')} days`}
                 />
               ) : null}
+              <VersionRow label="Supplier reference" value={operation.supplierReference ?? '—'} />
+              <VersionRow label="Paid to" value={operation.paidTo ?? '—'} />
+              <VersionRow label="Quantity" value={formatDecimal(operation.quantity, 0)} />
+              <VersionRow label="Unit cost" value={formatDjf(operation.unitCostDjf)} />
               <VersionRow label="Amount" value={formatDjf(operation.amountDjf)} />
               <VersionRow label="Saved rate" value={rateText('DJF', operation.unitsPerUsd)} />
               <VersionRow label="Converted USD" value={formatUsdCents(operation.amountUsd)} />
@@ -381,32 +408,114 @@ export function CorrectionDialog({
               ) : null}
               <div>
                 <dt>
-                  <label htmlFor="correction-amount">Amount (DJF) *</label>
+                  <label htmlFor="correction-reference">
+                    Supplier reference{operation.supplierReference === null ? '' : ' *'}
+                  </label>
                 </dt>
                 <dd className={styles.editable}>
                   <input
-                    id="correction-amount"
+                    id="correction-reference"
                     className="form-control"
-                    inputMode="decimal"
+                    maxLength={MAX_SUPPLIER_REFERENCE_LENGTH}
                     autoComplete="off"
-                    aria-invalid={errors.amountDjf ? true : undefined}
-                    aria-describedby={errors.amountDjf ? 'correction-amount-error' : undefined}
-                    value={values.amountDjf}
+                    aria-invalid={errors.supplierReference ? true : undefined}
+                    aria-describedby={
+                      errors.supplierReference ? 'correction-reference-error' : undefined
+                    }
+                    value={values.supplierReference}
                     onChange={(event) => {
-                      set('amountDjf', event.target.value);
+                      set('supplierReference', event.target.value);
                     }}
                   />
-                  {errors.amountDjf ? (
-                    <p id="correction-amount-error" className="field-error">
-                      {errors.amountDjf}
+                  {errors.supplierReference ? (
+                    <p id="correction-reference-error" className="field-error">
+                      {errors.supplierReference}
                     </p>
                   ) : null}
                 </dd>
               </div>
+              <div>
+                <dt>
+                  <label htmlFor="correction-paid-to">Paid to</label>
+                </dt>
+                <dd className={styles.editable}>
+                  <input
+                    id="correction-paid-to"
+                    className="form-control"
+                    list={ids.paidTo}
+                    maxLength={MAX_PAID_TO_LENGTH}
+                    autoComplete="off"
+                    aria-invalid={errors.paidTo ? true : undefined}
+                    aria-describedby={errors.paidTo ? 'correction-paid-to-error' : undefined}
+                    value={values.paidTo}
+                    onChange={(event) => {
+                      set('paidTo', event.target.value);
+                    }}
+                  />
+                  <PaidToOptions id={ids.paidTo} typed={values.paidTo} enabled={open} />
+                  {errors.paidTo ? (
+                    <p id="correction-paid-to-error" className="field-error">
+                      {errors.paidTo}
+                    </p>
+                  ) : null}
+                </dd>
+              </div>
+              <div>
+                <dt>
+                  <label htmlFor="correction-quantity">Quantity *</label>
+                </dt>
+                <dd className={styles.editable}>
+                  <input
+                    id="correction-quantity"
+                    className="form-control"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    aria-invalid={errors.quantity ? true : undefined}
+                    aria-describedby={errors.quantity ? 'correction-quantity-error' : undefined}
+                    value={values.quantity}
+                    onChange={(event) => {
+                      set('quantity', event.target.value);
+                    }}
+                  />
+                  {errors.quantity ? (
+                    <p id="correction-quantity-error" className="field-error">
+                      {errors.quantity}
+                    </p>
+                  ) : null}
+                </dd>
+              </div>
+              <div>
+                <dt>
+                  <label htmlFor="correction-unit-cost">Unit cost (DJF) *</label>
+                </dt>
+                <dd className={styles.editable}>
+                  <input
+                    id="correction-unit-cost"
+                    className="form-control"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    aria-invalid={errors.unitCostDjf ? true : undefined}
+                    aria-describedby={errors.unitCostDjf ? 'correction-unit-cost-error' : undefined}
+                    value={values.unitCostDjf}
+                    onChange={(event) => {
+                      set('unitCostDjf', event.target.value);
+                    }}
+                  />
+                  {errors.unitCostDjf ? (
+                    <p id="correction-unit-cost-error" className="field-error">
+                      {errors.unitCostDjf}
+                    </p>
+                  ) : null}
+                </dd>
+              </div>
+              <VersionRow
+                label="Amount"
+                value={preview.data && cost ? formatDjf(preview.data.amountDjf) : '—'}
+              />
               <VersionRow label="Saved rate" value={rateText('DJF', operation.unitsPerUsd)} />
               <VersionRow
                 label="Converted USD"
-                value={preview.data && amountValid ? formatUsdCents(preview.data.amountUsd) : '—'}
+                value={preview.data && cost ? formatUsdCents(preview.data.amountUsd) : '—'}
               />
               <div>
                 <dt>
@@ -430,6 +539,12 @@ export function CorrectionDialog({
           </section>
         </div>
 
+        <ReferenceWarning
+          reference={values.supplierReference}
+          excludeId={operation.id}
+          enabled={open}
+        />
+
         <div className={styles.versionColumns}>
           <section className={styles.versionCard} aria-label="Adjustment summary">
             <h3>Adjustment summary</h3>
@@ -437,17 +552,13 @@ export function CorrectionDialog({
               <div>
                 <dt>Change (DJF):</dt>
                 <dd aria-live="polite">
-                  {preview.data && amountValid
-                    ? signedAmount(preview.data.differenceDjf, 'DJF')
-                    : '—'}
+                  {preview.data && cost ? signedAmount(preview.data.differenceDjf, 'DJF') : '—'}
                 </dd>
               </div>
               <div>
                 <dt>Change (USD):</dt>
                 <dd aria-live="polite">
-                  {preview.data && amountValid
-                    ? signedAmount(preview.data.differenceUsd, 'USD')
-                    : '—'}
+                  {preview.data && cost ? signedAmount(preview.data.differenceUsd, 'USD') : '—'}
                 </dd>
               </div>
             </dl>

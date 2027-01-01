@@ -1,6 +1,11 @@
 'use client';
 
 import {
+  NOT_SET_LABEL,
+  ORDER_CATEGORIES,
+  ORDER_CATEGORY_CODES,
+  ORDER_CATEGORY_LABELS,
+  ORDER_CATEGORY_NOT_SET,
   ORDER_STATUS_LABELS,
   ORDER_STATUSES,
   type OrderAgentOption,
@@ -26,6 +31,7 @@ import {
   ExternalLinkIcon,
   FileIcon,
   InfoIcon,
+  LayersIcon,
   LockIcon,
   PlusIcon,
   TruckIcon,
@@ -53,6 +59,8 @@ import { formatDate } from '../../../lib/format';
 import { useHasPermission } from '../../../lib/session/session-provider';
 import {
   agentLabel,
+  categoryLabel,
+  categoryRows,
   planText,
   progressAmount,
   progressPercent,
@@ -107,6 +115,20 @@ export function OrdersScreen() {
     () => [
       {
         kind: 'multi',
+        name: 'category',
+        label: 'Category',
+        icon: 'record',
+        options: [
+          ...ORDER_CATEGORIES.map((category) => ({
+            value: category,
+            label: ORDER_CATEGORY_LABELS[category],
+            keywords: ORDER_CATEGORY_CODES[category],
+          })),
+          { value: ORDER_CATEGORY_NOT_SET, label: NOT_SET_LABEL },
+        ],
+      },
+      {
+        kind: 'multi',
         name: 'agentId',
         label: 'Agent',
         icon: 'agent',
@@ -133,6 +155,7 @@ export function OrdersScreen() {
     params: {
       search: list.state.search || undefined,
       status: status ?? undefined,
+      category: filters.values.category || undefined,
       agentId: filters.values.agentId || undefined,
       shipmentType: filters.values.shipmentType || undefined,
       from: range?.from,
@@ -257,6 +280,11 @@ export function OrdersScreen() {
                   value: order.customer.companyName,
                 },
                 {
+                  label: 'Category',
+                  icon: <LayersIcon size={18} />,
+                  value: categoryLabel(order.category),
+                },
+                {
                   label: 'Shipment',
                   icon: <ContainerIcon size={18} />,
                   value: shipmentText(order),
@@ -298,6 +326,7 @@ export function OrdersScreen() {
                     <th scope="col" className={styles.desktopOnly}>
                       Agent
                     </th>
+                    <th scope="col">Category</th>
                     <th scope="col">Shipment</th>
                     <th scope="col" className={`${styles.desktopOnly} ${styles.numericCell}`}>
                       Planned
@@ -319,7 +348,7 @@ export function OrdersScreen() {
                 <tbody>
                   {orders.items.length === 0 ? (
                     <tr>
-                      <td colSpan={10} className={styles.emptyCell}>
+                      <td colSpan={11} className={styles.emptyCell}>
                         {orders.fetching ? 'Loading…' : emptyText}
                       </td>
                     </tr>
@@ -349,6 +378,7 @@ export function OrdersScreen() {
                           </td>
                           <td>{order.customer.companyName}</td>
                           <td className={styles.desktopOnly}>{order.agent.name}</td>
+                          <td>{categoryLabel(order.category)}</td>
                           <td>
                             {shipmentText(order)}
                             {order.bulk ? (
@@ -480,6 +510,9 @@ function OrderPreview({
             <InfoRow label="Agent" value={agentLabel(data.agent)} />
             <InfoRow label="Order date" value={formatDate(data.orderDate)} />
             <InfoRow label="B/L No." value={data.orderNumber} strong />
+            {categoryRows(data).map((row) => (
+              <InfoRow key={row.label} label={row.label} value={row.value} />
+            ))}
             <InfoRow label="Goods description" value={data.goodsDescription} />
             <InfoRow label="Remarks" value={data.remarks ?? '—'} />
           </dl>

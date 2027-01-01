@@ -6,6 +6,7 @@ import type {
   FinanceConversionQuery,
   FinanceExpenseTypeOption,
   FinanceOperationOption,
+  FinanceOrderMatch,
   FinanceOrderOption,
   FinanceOrderOptionsQuery,
 } from '@lcs/contracts';
@@ -15,6 +16,7 @@ import { errors } from '../../lib/errors.js';
 import { containsText, moneyToString } from '../../lib/persistence.js';
 import type { Prisma, PrismaClient } from '../../lib/prisma.js';
 import type { ExchangeRateService } from '../master-data/index.js';
+import { containerSearch, matchedContainers } from '../orders/index.js';
 import { balancesOf } from './balances.js';
 import { toUsd } from './conversion.js';
 import { rateFor } from './rates.js';
@@ -141,17 +143,18 @@ export class FinanceLookupService {
   }
 
   /** Orders of any status (expenses and invoices may follow completion), newest first. */
-  async orderOptions(query: FinanceOrderOptionsQuery): Promise<FinanceOrderOption[]> {
+  async orderOptions(query: FinanceOrderOptionsQuery): Promise<FinanceOrderMatch[]> {
     const text = query.search ? containsText(query.search) : undefined;
     const rows = await this.deps.prisma.order.findMany({
       where: {
         ...(query.customerId ? { customerId: query.customerId } : {}),
-        ...(text
+        ...(query.search && text
           ? {
               OR: [
                 { orderNumber: text },
                 { customer: { is: { companyName: text } } },
                 { customer: { is: { code: text } } },
+                { containers: { some: containerSearch(query.search) } },
               ],
             }
           : {}),
@@ -160,7 +163,15 @@ export class FinanceLookupService {
       take: OPTION_LIMIT,
       select: ORDER_OPTION_SELECT,
     });
-    return rows.map(toOrderOption);
+    const matched = await matchedContainers(
+      this.deps.prisma,
+      rows.map((row) => row.id),
+      query.search,
+    );
+    return rows.map((row) => ({
+      ...toOrderOption(row),
+      matchedContainer: matched.get(row.id) ?? null,
+    }));
   }
 
   async order(id: string): Promise<FinanceOrderOption> {

@@ -14,7 +14,7 @@ import {
   FinanceExpenseTypeOptionSchema,
   FinanceOperationOptionSchema,
   type FinanceOrderOption,
-  FinanceOrderOptionSchema,
+  FinanceOrderMatchSchema,
   HEADERS,
   LEDGER_ATTACHMENT_FIELD,
   LedgerAccountTypeSchema,
@@ -52,6 +52,7 @@ import {
 import { apiRequest } from '../../../lib/api/client';
 import { describeApiError } from '../../../lib/api/form-errors';
 import { businessToday } from '../../../lib/format';
+import { containerMatchText } from '../orders/order-display';
 import orderStyles from '../orders/orders.module.css';
 import { PartyCombobox } from '../orders/party-combobox';
 import styles from './finance.module.css';
@@ -60,6 +61,7 @@ import {
   formatMoney,
   formatSignedUsd,
   formatUsd,
+  INVOICES_PATH,
   isNegative,
   isNegativeBalance,
   LEDGER_PATH,
@@ -285,6 +287,7 @@ export function PostingFormScreen({ mode }: { readonly mode: Mode }) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: [LEDGER_PATH] }),
         queryClient.invalidateQueries({ queryKey: [FINANCE_PATH] }),
+        queryClient.invalidateQueries({ queryKey: [INVOICES_PATH] }),
         queryClient.invalidateQueries({ queryKey: ['/customers'] }),
         queryClient.invalidateQueries({ queryKey: ['/employees'] }),
       ]);
@@ -435,7 +438,7 @@ export function PostingFormScreen({ mode }: { readonly mode: Mode }) {
                       id="field-orderId"
                       label="Related order"
                       required
-                      placeholder="Search B/L number"
+                      placeholder="Search B/L or container"
                       path={`${FINANCE_PATH}/order-options`}
                       params={
                         values.accountType === 'CUSTOMER' && account
@@ -443,12 +446,13 @@ export function PostingFormScreen({ mode }: { readonly mode: Mode }) {
                           : {}
                       }
                       emptyText="No order matches"
-                      schema={FinanceOrderOptionSchema}
+                      schema={FinanceOrderMatchSchema}
                       toOption={(item) => {
                         orderCache.set(item.id, item);
                         return {
                           id: item.id,
                           label: `${item.orderNumber} — ${item.customer.companyName}`,
+                          detail: containerMatchText(item),
                         };
                       }}
                       value={order?.id ?? ''}

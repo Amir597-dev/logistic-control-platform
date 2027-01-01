@@ -2,6 +2,7 @@ import {
   type Currency,
   moneyUnits,
   INVOICE_STATUS_LABELS,
+  type InvoicedCost,
   type InvoiceStatus,
   LEDGER_ENTRY_STATUS_LABELS,
   type LedgerEntryStatus,
@@ -104,4 +105,19 @@ export function monthLabel(month: string): string {
     year: 'numeric',
     timeZone: 'UTC',
   }).format(date);
+}
+
+/** What a cost's invoice no longer matches, in one or two sentences; empty when it matches. */
+export function invoicedCostWarning(cost: InvoicedCost): string {
+  const billed = `${cost.invoice.number} bills ${formatUsd(cost.invoicedUsd)}`;
+  switch (cost.issue) {
+    case 'AMOUNT_CHANGED':
+      return `${billed}; the cost is now ${formatUsd(cost.currentUsd)}. To bill the new amount, cancel that invoice and issue it again.`;
+    case 'NOT_APPLICABLE':
+      return `${billed} for a charge this order no longer has.`;
+    case 'OTHER_CUSTOMER':
+      return `${billed} to ${cost.invoice.customerName}, who is no longer this order's customer.`;
+    case null:
+      return '';
+  }
 }

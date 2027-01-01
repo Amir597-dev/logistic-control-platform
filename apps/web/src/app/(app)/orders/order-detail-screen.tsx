@@ -15,9 +15,10 @@ import { OrderStatusBadge } from '../../../components/status-badge';
 import { describeApiError } from '../../../lib/api/form-errors';
 import { formatDate, formatDateTime, formatDecimal } from '../../../lib/format';
 import { useHasPermission } from '../../../lib/session/session-provider';
+import { OrderCostsSection } from '../finance/order-costs';
 import { OrderOperationsSection } from '../operations/order-operations-section';
 import { OrderWaybillsSection } from '../waybills/order-waybills-section';
-import { agentLabel, customerLabel } from './order-display';
+import { agentLabel, categoryRows, customerLabel } from './order-display';
 import { ChargesPanel, ContainersTable, ShipmentProgressSummary, useOrder } from './order-parts';
 import styles from './orders.module.css';
 
@@ -109,6 +110,9 @@ function OrderDetailView({ order }: { readonly order: OrderDetail }) {
               <InfoRow label="Order Date" value={formatDate(order.orderDate)} />
               <InfoRow label="Customer" value={customerLabel(order.customer)} />
               <InfoRow label="Agent" value={agentLabel(order.agent)} />
+              {categoryRows(order).map((row) => (
+                <InfoRow key={row.label} label={row.label} value={row.value} />
+              ))}
               <InfoRow label="Shipment type" value={SHIPMENT_TYPE_LABELS[order.shipmentType]} />
               <InfoRow label="Goods description" value={order.goodsDescription} />
               {order.bulk ? (
@@ -164,6 +168,10 @@ function OrderDetailView({ order }: { readonly order: OrderDetail }) {
               orderNumber={order.orderNumber}
               status={order.status}
             />
+          </div>
+
+          <div className={`${styles.detailSection} ${styles.detailRecords}`}>
+            <OrderCostsSection orderId={order.id} orderNumber={order.orderNumber} />
           </div>
 
           <div className={`${styles.detailSection} ${styles.detailRecords}`}>

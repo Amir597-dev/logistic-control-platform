@@ -16,7 +16,11 @@ import {
   WITH_OPERATIONS,
 } from './helpers.js';
 
-const { app, container, config } = createTestContext(WITH_OPERATIONS);
+const { app, container, config } = createTestContext({
+  ...WITH_OPERATIONS,
+  // This file posts more documents than the per-IP upload limit allows in its window.
+  UPLOAD_RATE_LIMIT_MAX_REQUESTS: '100000',
+});
 let admin: ApiClient;
 let adminUserId: string;
 let adminUsername: string;
@@ -31,6 +35,7 @@ const OPERATION_DATE = '2003-01-15';
 const LATER_RATE_DATE = '2003-02-01';
 const LATER_OPERATION_DATE = '2003-02-10';
 const ORDER_DATE = '2025-06-02';
+const SUPPLIER_REFERENCE = 'SUP-1001';
 
 interface Envelope<T> {
   data: T;
@@ -55,6 +60,10 @@ interface OperationDto {
   operationType: string;
   operationDate: string;
   expenseType: { id: string; name: string; systemKey: string | null };
+  supplierReference: string | null;
+  paidTo: string | null;
+  quantity: string;
+  unitCostDjf: string;
   amountDjf: string;
   unitsPerUsd: string;
   amountUsd: string;
@@ -63,7 +72,16 @@ interface OperationDto {
   documents: DocumentDto[];
   documentPackage: { uploaded: number; total: number; invoiceReady: boolean };
   documentHistory: DocumentDto[];
-  versions: { version: number; amountDjf: string; amountUsd: string; reason: string | null }[];
+  versions: {
+    version: number;
+    supplierReference: string | null;
+    paidTo: string | null;
+    quantity: string;
+    unitCostDjf: string;
+    amountDjf: string;
+    amountUsd: string;
+    reason: string | null;
+  }[];
   statusEffect: { from: string; to: string } | null;
   createdBy: { id: string };
   remarks: string | null;
@@ -115,6 +133,7 @@ async function createOrder(customerId: string): Promise<string> {
       customerId,
       agentId: agent.id,
       goodsDescription: 'Packaging materials',
+      category: 'IMPORT',
       shipmentType: 'CONTAINER',
       containerPlan: { planned20ft: 0, planned40ft: 2 },
     })
@@ -129,7 +148,9 @@ function operationBody(orderId: string, overrides: Record<string, unknown> = {})
     operationDate: OPERATION_DATE,
     expenseTypeId: portClearanceId,
     paidByEmployeeId: employeeId,
-    amountDjf: '53,100',
+    supplierReference: SUPPLIER_REFERENCE,
+    quantity: '1',
+    unitCostDjf: '53,100',
     remarks: 'Port clearance fee',
     ...overrides,
   };
@@ -366,7 +387,7 @@ describe('posting an operation (spec OPS 01-07, ADR 0007)', () => {
       operationBody(orderId, {
         expenseTypeId: deliveryOrderId,
         freeTimeDays: 7,
-        amountDjf: '88500',
+        unitCostDjf: '88500',
       }),
     );
     expect(deliveryOrder.freeTimeDays).toBe(7);
@@ -507,6 +528,7 @@ describe('posting an operation (spec OPS 01-07, ADR 0007)', () => {
         agentId: (await container.prisma.order.findUniqueOrThrow({ where: { id: orderId } }))
           .agentId,
         goodsDescription: 'Packaging materials',
+        category: 'IMPORT',
         shipmentType: 'CONTAINER',
         containerPlan: { planned20ft: 0, planned40ft: 2 },
       })
@@ -532,7 +554,7 @@ describe('duplicate submissions (spec section 7.5)', () => {
     );
 
     const different = await postOperation(
-      operationBody(orderId, { amountDjf: '1' }),
+      operationBody(orderId, { unitCostDjf: '1' }),
       [invoice(content)],
       admin,
       { 'Idempotency-Key': key },
@@ -586,7 +608,7 @@ describe('documents after posting and corrections (spec OPS 04, OPS 08)', () => 
   it('corrects the amount as a new version with the saved rate and replaces documents', async () => {
     const orderId = await createOrder((await createCustomer()).id);
     const original = await createOperation(
-      operationBody(orderId, { expenseTypeId: no9ApprovedId, amountDjf: '21240' }),
+      operationBody(orderId, { expenseTypeId: no9ApprovedId, unitCostDjf: '21240' }),
     );
     expect(original.amountUsd).toBe('120.0000');
 
@@ -608,18 +630,20 @@ describe('documents after posting and corrections (spec OPS 04, OPS 08)', () => 
     const unchanged = await correct({
       version: 1,
       reason: 'Nothing',
-      amountDjf: '21240',
+      supplierReference: SUPPLIER_REFERENCE,
+      quantity: '1',
+      unitCostDjf: '21240',
       remarks: original.remarks,
     }).expect(422);
-    expect((unchanged.body as ErrorBody).error.fields?.amountDjf).toMatch(/Change the amount/);
+    expect((unchanged.body as ErrorBody).error.fields?.unitCostDjf).toMatch(/Change a cost detail/);
 
-    const noReason = await correct({ version: 1, amountDjf: '23010' }).expect(422);
+    const noReason = await correct({ version: 1, quantity: '1', unitCostDjf: '23010' }).expect(422);
     expect((noReason.body as ErrorBody).error.fields?.reason).toBe('Required');
 
     const preview = (
       (
         await admin
-          .get(`/api/v1/operations/${original.id}/correction-preview?amountDjf=23010`)
+          .get(`/api/v1/operations/${original.id}/correction-preview?quantity=1&unitCostDjf=23010`)
           .expect(200)
       ).body as Envelope<Record<string, string>>
     ).data;
@@ -638,7 +662,9 @@ describe('documents after posting and corrections (spec OPS 04, OPS 08)', () => 
           {
             version: 1,
             reason: 'Supplier invoice amount corrected',
-            amountDjf: '23010',
+            supplierReference: SUPPLIER_REFERENCE,
+            quantity: '1',
+            unitCostDjf: '23010',
             remarks: 'Corrected supplier invoice amount',
           },
           [{ field: 'invoiceAttachment', content: newInvoice, fileName: 'invoice-v2.pdf' }],
@@ -672,20 +698,27 @@ describe('documents after posting and corrections (spec OPS 04, OPS 08)', () => 
     // The order status is untouched by a correction.
     expect((await getOrder(orderId)).status).toBe('GOODS_IN_FREEZONE');
 
-    const stale = await correct({ version: 1, reason: 'Again', amountDjf: '1' }).expect(409);
+    const stale = await correct({
+      version: 1,
+      reason: 'Again',
+      quantity: '1',
+      unitCostDjf: '1',
+    }).expect(409);
     expect((stale.body as ErrorBody).error.code).toBe('VERSION_CONFLICT');
 
     const freeTime = await correct({
       version: 2,
       reason: 'Free time',
-      amountDjf: '23010',
+      supplierReference: SUPPLIER_REFERENCE,
+      quantity: '1',
+      unitCostDjf: '23010',
       freeTimeDays: 3,
     }).expect(422);
     expect((freeTime.body as ErrorBody).error.fields?.freeTimeDays).toMatch(/Delivery Order/);
 
     // A new operation dated after the later rate uses it.
     const later = await createOperation(
-      operationBody(orderId, { operationDate: LATER_OPERATION_DATE, amountDjf: '18000' }),
+      operationBody(orderId, { operationDate: LATER_OPERATION_DATE, unitCostDjf: '18000' }),
     );
     expect(later.unitsPerUsd).toBe('180.00000000');
     expect(later.amountUsd).toBe('100.0000');
@@ -697,6 +730,239 @@ describe('documents after posting and corrections (spec OPS 04, OPS 08)', () => 
       amountDjf: { from: '21240.0000', to: '23010.0000' },
       amountUsd: { from: '120.0000', to: '130.0000' },
     });
+  });
+});
+
+describe('cost details (ADR 0014)', () => {
+  interface EntryRow {
+    direction: string;
+    kind: string;
+    accountType: string;
+    amount: string;
+    amountUsd: string;
+  }
+  const entriesOf = async (operationId: string): Promise<EntryRow[]> =>
+    (
+      await container.prisma.ledgerTransaction.findMany({
+        where: { operationId },
+        orderBy: { sequence: 'asc' },
+      })
+    ).map((entry) => ({
+      direction: entry.direction,
+      kind: entry.kind,
+      accountType: entry.accountType,
+      amount: entry.amount.toFixed(2),
+      amountUsd: entry.amountUsd.toFixed(2),
+    }));
+  const correct = (id: string, body: Record<string, unknown>) =>
+    admin.multipart(`/api/v1/operations/${id}/corrections`, {
+      fields: { correction: JSON.stringify(body) },
+    });
+  const newOrder = async () => createOrder((await createCustomer()).id);
+
+  it('calculates the amount from quantity × unit cost and posts it to both ledgers', async () => {
+    const reference = `INV-${randomUUID().slice(0, 8)}`;
+    const operation = await createOperation(
+      operationBody(await newOrder(), {
+        supplierReference: `  ${reference} `,
+        paidTo: '  Doraleh   Port ',
+        quantity: '3',
+        unitCostDjf: '3,000',
+      }),
+    );
+    expect(operation).toMatchObject({
+      supplierReference: reference,
+      paidTo: 'Doraleh Port',
+      quantity: '3.0000',
+      unitCostDjf: '3000.0000',
+      amountDjf: '9000.0000',
+      amountUsd: '50.8500', // 9000 / 177 = 50.847...
+    });
+    expect(await entriesOf(operation.id)).toEqual(
+      ['CUSTOMER', 'EMPLOYEE'].map((accountType) => ({
+        accountType,
+        direction: 'DEBIT',
+        kind: 'OPERATION_EXPENSE',
+        amount: '9000.00',
+        amountUsd: '50.85',
+      })),
+    );
+
+    // Half a cent rounds up: 0.5 × 100.01 = 50.005.
+    const rounded = await createOperation(
+      operationBody(operation.order.id, { quantity: '0.5', unitCostDjf: '100.01' }),
+    );
+    expect(rounded.amountDjf).toBe('50.0100');
+  });
+
+  it('requires a reference and a valid cost, and never takes an amount', async () => {
+    const orderId = await newOrder();
+    const refused = async (overrides: Record<string, unknown>, field: string) => {
+      const response = await postOperation(operationBody(orderId, overrides)).expect(422);
+      expect(Object.keys((response.body as ErrorBody).error.fields ?? {})).toContain(field);
+    };
+    await refused({ supplierReference: '  ' }, 'supplierReference');
+    await refused({ quantity: '0' }, 'quantity');
+    await refused({ quantity: '1.23456' }, 'quantity');
+    await refused({ unitCostDjf: '1.234' }, 'unitCostDjf');
+    await refused({ quantity: '0.0001', unitCostDjf: '1' }, 'unitCostDjf');
+    await refused({ quantity: '0.5', unitCostDjf: '1' }, 'unitCostDjf'); // USD 0.00
+    await refused({ quantity: '999999999', unitCostDjf: '999999999' }, 'unitCostDjf');
+    await postOperation(operationBody(orderId, { amountDjf: '1' })).expect(422);
+    expect(await container.prisma.operation.count({ where: { orderId } })).toBe(0);
+  });
+
+  it('posts only the difference for a quantity or price, and nothing for a reference or payee', async () => {
+    const operation = await createOperation(
+      operationBody(await newOrder(), { quantity: '3', unitCostDjf: '1770', remarks: null }),
+    );
+    const cost = { supplierReference: SUPPLIER_REFERENCE, quantity: '3', unitCostDjf: '1770' };
+    const adjustments = async () =>
+      (await entriesOf(operation.id)).filter((entry) => entry.kind === 'OPERATION_ADJUSTMENT');
+
+    await correct(operation.id, {
+      ...cost,
+      version: 1,
+      reason: 'Reference and payee',
+      supplierReference: 'SUP-1002',
+      paidTo: 'Red Sea Line',
+    }).expect(200);
+    expect(await adjustments()).toEqual([]);
+
+    await correct(operation.id, {
+      version: 2,
+      reason: 'Four units',
+      supplierReference: 'SUP-1002',
+      paidTo: 'Red Sea Line',
+      quantity: '4',
+      unitCostDjf: '1770',
+    }).expect(200);
+    expect(await adjustments()).toEqual(
+      ['CUSTOMER', 'EMPLOYEE'].map((accountType) => ({
+        accountType,
+        direction: 'DEBIT',
+        kind: 'OPERATION_ADJUSTMENT',
+        amount: '1770.00',
+        amountUsd: '10.00',
+      })),
+    );
+
+    await correct(operation.id, {
+      version: 3,
+      reason: 'Lower price',
+      supplierReference: 'SUP-1002',
+      paidTo: 'Red Sea Line',
+      quantity: '4',
+      unitCostDjf: '885',
+    }).expect(200);
+    expect((await adjustments()).slice(2).map((entry) => [entry.direction, entry.amount])).toEqual([
+      ['CREDIT', '3540.00'],
+      ['CREDIT', '3540.00'],
+    ]);
+
+    // The same amount split differently moves no balance.
+    const same = await correct(operation.id, {
+      version: 4,
+      reason: 'Two units',
+      supplierReference: 'SUP-1002',
+      paidTo: 'Red Sea Line',
+      quantity: '2',
+      unitCostDjf: '1770',
+    }).expect(200);
+    expect(await adjustments()).toHaveLength(4);
+    expect(
+      (same.body as Envelope<OperationDto>).data.versions.map((version) => [
+        version.supplierReference,
+        version.paidTo,
+        version.quantity,
+        version.unitCostDjf,
+        version.amountDjf,
+      ]),
+    ).toEqual([
+      ['SUP-1001', null, '3.0000', '1770.0000', '5310.0000'],
+      ['SUP-1002', 'Red Sea Line', '3.0000', '1770.0000', '5310.0000'],
+      ['SUP-1002', 'Red Sea Line', '4.0000', '1770.0000', '7080.0000'],
+      ['SUP-1002', 'Red Sea Line', '4.0000', '885.0000', '3540.0000'],
+      ['SUP-1002', 'Red Sea Line', '2.0000', '1770.0000', '3540.0000'],
+    ]);
+
+    const removed = await correct(operation.id, {
+      version: 5,
+      reason: 'No reference',
+      quantity: '2',
+      unitCostDjf: '1770',
+    }).expect(422);
+    expect((removed.body as ErrorBody).error.fields?.supplierReference).toMatch(/Enter/);
+  });
+
+  it('finds an operation by reference, reports a repeated one and still saves it', async () => {
+    const reference = `DUP_${randomUUID().slice(0, 8)}`;
+    const first = await createOperation(
+      operationBody(await newOrder(), { supplierReference: reference, paidTo: 'Doraleh Port' }),
+    );
+    const matches = async (query: string) =>
+      (
+        (await admin.get(`/api/v1/operations/reference-matches?${query}`).expect(200))
+          .body as Envelope<{ total: number; matches: Record<string, unknown>[] }>
+      ).data;
+    expect(await matches(`reference=${reference.toLowerCase()}`)).toEqual({
+      total: 1,
+      matches: [
+        {
+          id: first.id,
+          fileNumber: first.fileNumber,
+          orderNumber: first.order.orderNumber,
+          paidTo: 'Doraleh Port',
+        },
+      ],
+    });
+    expect((await matches(`reference=${reference}&excludeId=${first.id}`)).total).toBe(0);
+    // `_` is a character, not a wildcard, and part of a reference is no match.
+    expect((await matches(`reference=${reference.replace('_', 'X')}`)).total).toBe(0);
+    expect((await matches(`reference=${reference.slice(0, -1)}`)).total).toBe(0);
+
+    await createOperation(operationBody(await newOrder(), { supplierReference: reference }));
+    expect((await matches(`reference=${reference}`)).total).toBe(2);
+    const found = (
+      await admin.get(`/api/v1/operations?search=${reference.slice(2).toLowerCase()}`).expect(200)
+    ).body as Envelope<OperationDto[]>;
+    expect(found.meta.total).toBe(2);
+  });
+
+  it('suggests payees used before, most used first', async () => {
+    const orderId = await newOrder();
+    const suffix = randomUUID().slice(0, 8);
+    for (const name of ['Rare', 'Common', 'Common']) {
+      await createOperation(operationBody(orderId, { paidTo: `${name} ${suffix}` }));
+    }
+    const response = await admin
+      .get(`/api/v1/operations/paid-to-suggestions?search=${suffix}`)
+      .expect(200);
+    expect((response.body as Envelope<string[]>).data).toEqual([
+      `Common ${suffix}`,
+      `Rare ${suffix}`,
+    ]);
+
+    const viewer = await apiAs(
+      app,
+      await createUser(container, {
+        departmentCode: await createDepartmentWith(container, ['operations.view']),
+      }),
+    );
+    await viewer.get('/api/v1/operations/paid-to-suggestions').expect(403);
+    await viewer.get('/api/v1/operations/reference-matches?reference=x').expect(403);
+  });
+
+  it('is enforced by the database', async () => {
+    const operation = await createOperation(operationBody(await newOrder()));
+    const update = (data: Record<string, unknown>) =>
+      container.prisma.operation.update({
+        where: { id: operation.id },
+        data: { ...data, version: 2 },
+      });
+    await expect(update({ quantity: '2' })).rejects.toThrow(/amount_product_chk/);
+    await expect(update({ supplierReference: null })).rejects.toThrow(/cannot remove/);
+    await expect(update({ paidTo: 'Someone' })).rejects.toThrow(/latest version/);
   });
 });
 
@@ -758,17 +1024,20 @@ describe('listing and lookups', () => {
   it('previews the conversion and gives the form defaults', async () => {
     const conversion = (
       await admin
-        .get(`/api/v1/operations/conversion?operationDate=${OPERATION_DATE}&amountDjf=88500`)
+        .get(
+          `/api/v1/operations/conversion?operationDate=${OPERATION_DATE}&quantity=2.5&unitCostDjf=35400`,
+        )
         .expect(200)
     ).body as Envelope<{ rate: { unitsPerUsd: string } | null; amountUsd: string }>;
     expect(conversion.data).toMatchObject({
       rate: { unitsPerUsd: '177.00000000' },
+      amountDjf: '88500.0000',
       amountUsd: '500.0000',
     });
     const none = (
       await admin.get('/api/v1/operations/conversion?operationDate=2000-01-02').expect(200)
     ).body as Envelope<{ rate: null; amountUsd: null }>;
-    expect(none.data).toMatchObject({ rate: null, amountUsd: null });
+    expect(none.data).toMatchObject({ rate: null, amountDjf: null, amountUsd: null });
 
     const defaults = (await admin.get('/api/v1/operations/form-defaults').expect(200))
       .body as Envelope<{ paidBy: unknown; maxUploadBytes: number }>;
@@ -798,7 +1067,9 @@ describe('permissions and module flag', () => {
     await postOperation(operationBody(operation.order.id), [invoice()], viewer).expect(403);
     await viewer
       .multipart(`/api/v1/operations/${operation.id}/corrections`, {
-        fields: { correction: JSON.stringify({ version: 1, reason: 'x', amountDjf: '1' }) },
+        fields: {
+          correction: JSON.stringify({ version: 1, reason: 'x', quantity: '1', unitCostDjf: '1' }),
+        },
       })
       .expect(403);
 
@@ -812,7 +1083,9 @@ describe('permissions and module flag', () => {
     await postOperation(operationBody(operation.order.id), [invoice()], manager).expect(201);
     await manager
       .multipart(`/api/v1/operations/${operation.id}/corrections`, {
-        fields: { correction: JSON.stringify({ version: 1, reason: 'x', amountDjf: '1' }) },
+        fields: {
+          correction: JSON.stringify({ version: 1, reason: 'x', quantity: '1', unitCostDjf: '1' }),
+        },
       })
       .expect(403);
 
@@ -861,7 +1134,7 @@ describe('database rules', () => {
     await expect(
       prisma.operation.update({
         where: { id: operation.id },
-        data: { amountDjf: '1', amountUsd: '0.0056', version: 2 },
+        data: { unitCostDjf: '1', amountDjf: '1', amountUsd: '0.0056', version: 2 },
       }),
     ).rejects.toThrow(/latest version/);
     // A wrong USD amount is refused.
@@ -869,7 +1142,7 @@ describe('database rules', () => {
       prisma.$transaction(async (tx) => {
         await tx.operation.update({
           where: { id: operation.id },
-          data: { amountDjf: '177', amountUsd: '2', version: 2 },
+          data: { unitCostDjf: '177', amountDjf: '177', amountUsd: '2', version: 2 },
         });
       }),
     ).rejects.toThrow(/operations_amount_usd_chk/);

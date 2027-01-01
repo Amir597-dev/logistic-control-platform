@@ -102,6 +102,18 @@ function systemKey(value: string | null): ExpenseTypeSystemKey | null {
     : null;
 }
 
+/** The cost details of an operation or one of its versions (ADR 0014). */
+function costDetails(
+  row: Pick<SummaryRow, 'supplierReference' | 'paidTo' | 'quantity' | 'unitCostDjf'>,
+) {
+  return {
+    supplierReference: row.supplierReference,
+    paidTo: row.paidTo,
+    quantity: row.quantity.toFixed(4),
+    unitCostDjf: moneyToString(row.unitCostDjf),
+  };
+}
+
 export function toSummary(row: SummaryRow): OperationSummary {
   return {
     id: row.id,
@@ -111,6 +123,7 @@ export function toSummary(row: SummaryRow): OperationSummary {
     operationType: row.operationType,
     operationDate: dateOnlyFromDb(row.operationDate),
     expenseType: { ...row.expenseType, systemKey: systemKey(row.expenseType.systemKey) },
+    ...costDetails(row),
     amountDjf: moneyToString(row.amountDjf),
     unitsPerUsd: rateToString(row.unitsPerUsd),
     amountUsd: moneyToString(row.amountUsd),
@@ -164,6 +177,7 @@ export function toDetail(row: DetailRow): OperationDetail {
       .map(toDocument),
     versions: row.versions.map((version) => ({
       version: version.version,
+      ...costDetails(version),
       amountDjf: moneyToString(version.amountDjf),
       unitsPerUsd: rateToString(version.unitsPerUsd),
       amountUsd: moneyToString(version.amountUsd),

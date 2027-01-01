@@ -13,6 +13,7 @@ import {
 import {
   BulkQuantitySchema,
   ContainerSizeSchema,
+  OrderCustomerRefSchema,
   type OrderStatus,
   OrderStatusSchema,
   OrderSummarySchema,
@@ -307,19 +308,26 @@ export const WaybillOrderSchema = OrderSummarySchema.pick({
   orderDate: true,
   status: true,
   shipmentType: true,
-  customer: true,
   goodsDescription: true,
   bulk: true,
   containerPlan: true,
   progress: true,
   version: true,
 }).extend({
+  /** With the telephone the waybill prints; null when the customer record has none. */
+  customer: OrderCustomerRefSchema.extend({ telephone: z.string().nullable() }),
   /** True while the order takes new waybills: Processing, Goods in Freezone, Partially Shipped. */
   acceptsWaybills: z.boolean(),
   /** The status the order returns to when nothing is shipped (ADR 0008). */
   preShipmentStatus: z.enum(['PROCESSING', 'GOODS_IN_FREEZONE']),
 });
 export type WaybillOrder = z.infer<typeof WaybillOrderSchema>;
+
+/** An order in the picker, with the container number that matched the search, if one did. */
+export const WaybillOrderMatchSchema = WaybillOrderSchema.extend({
+  matchedContainer: z.string().nullable(),
+});
+export type WaybillOrderMatch = z.infer<typeof WaybillOrderMatchSchema>;
 
 /** A container of the order, with the committed waybill carrying it (null: available). */
 export const WaybillContainerOptionSchema = z.object({

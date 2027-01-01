@@ -5,7 +5,14 @@ import { detectAttachmentType } from './attachments.js';
 import { signedUsd, toUsd } from './conversion.js';
 import { displayFileName } from './file-names.js';
 import { invoiceStatusFor } from './invoice-totals.js';
-import { formatAmount, formatQuantity, renderInvoicePdf } from './invoice-pdf.js';
+import {
+  formatAmount,
+  formatQuantity,
+  type InvoicePdfContent,
+  type InvoicePdfLine,
+  renderInvoicePdf,
+} from './invoice-pdf.js';
+import { pdfPages, pdfText } from '../../../test/pdf-text.js';
 import { reversalRefusal } from './ledger.service.js';
 import { entryTypeLabel } from './ledger-mapping.js';
 
@@ -57,11 +64,19 @@ describe('reversibility (ADR 0009)', () => {
     reversedBy: null,
     order: { orderNumber: 'BL-1' },
     operation: { fileNumber: 'AB-000001' },
+    invoiceLines: [],
   };
 
   it('lets manual entries be reversed once', () => {
     expect(reversalRefusal({ ...base, kind: 'DEPOSIT' })).toBeNull();
     expect(reversalRefusal({ ...base, kind: 'INVOICE_PAYMENT' })).toBeNull();
+    expect(
+      reversalRefusal({
+        ...base,
+        kind: 'EXPENSE',
+        invoiceLines: [{ invoice: { number: 'INV-000007' } }],
+      }),
+    ).toMatch(/invoice INV-000007/);
     expect(
       reversalRefusal({ ...base, kind: 'DEPOSIT', reversedBy: { number: 'FTX-000002' } }),
     ).toMatch(/already reversed by FTX-000002/);
@@ -111,44 +126,106 @@ describe('invoice PDF', () => {
     expect(formatQuantity('1250.5000')).toBe('1,250.5');
   });
 
+  const content = (lines: InvoicePdfLine[]): InvoicePdfContent => ({
+    number: 'INV-000001',
+    issueDate: '2026-12-11',
+    status: 'CANCELLED',
+    company: {
+      name: 'Sora General',
+      address: null,
+      telephone: null,
+      email: null,
+      tin: null,
+      bank: null,
+    },
+    customer: {
+      code: 'CUS-00001',
+      companyName: 'Test PLC',
+      customerName: 'Hana',
+      tin: null,
+      address: null,
+    },
+    orderNumber: null,
+    notes: 'Thank you',
+    lines,
+    totalUsd: '30.0000',
+    paidUsd: '0.0000',
+    outstandingUsd: '0.0000',
+    creditUsd: '0.0000',
+    payments: [],
+    createdAt: new Date('2026-12-11T08:00:00Z'),
+  });
+  const line = (lineNumber: number, partial: Partial<InvoicePdfLine> = {}): InvoicePdfLine => ({
+    lineNumber,
+    description: 'File Cost',
+    quantity: '1.0000',
+    unitPriceUsd: '30.0000',
+    amountUsd: '30.0000',
+    supplierReference: null,
+    costQuantity: null,
+    unitCostDjf: null,
+    ...partial,
+  });
+
   it('renders a PDF with a cancelled marking', async () => {
-    const pdf = await renderInvoicePdf({
-      number: 'INV-000001',
-      issueDate: '2026-12-11',
-      status: 'CANCELLED',
-      company: {
-        name: 'Sora General',
-        address: null,
-        telephone: null,
-        email: null,
-        tin: null,
-        bank: null,
-      },
-      customer: {
-        code: 'CUS-00001',
-        companyName: 'Test PLC',
-        customerName: 'Hana',
-        tin: null,
-        address: null,
-      },
-      orderNumber: null,
-      notes: 'Thank you',
-      lines: [
-        {
-          lineNumber: 1,
-          description: 'File Cost',
-          quantity: '1.0000',
-          unitPriceUsd: '30.0000',
-          amountUsd: '30.0000',
-        },
-      ],
-      totalUsd: '30.0000',
-      paidUsd: '0.0000',
-      outstandingUsd: '0.0000',
-      creditUsd: '0.0000',
-      payments: [],
-      createdAt: new Date('2026-12-11T08:00:00Z'),
-    });
+    const pdf = await renderInvoicePdf(content([line(1)]));
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    const text = pdfText(pdf);
+    expect(text).toContain('CANCELLED');
+    // A line without cost details prints as before.
+    expect(text).not.toMatch(/Supplier ref|DJF/);
+  });
+
+  it('prints how a cost was paid under its line', async () => {
+    const pdf = await renderInvoicePdf(
+      content([
+        line(1, {
+          description: 'Port Handling',
+          supplierReference: 'SUP-77',
+          costQuantity: '3.0000',
+          unitCostDjf: '3000.0000',
+        }),
+      ]),
+    );
+    expect(pdfText(pdf)).toContain('Supplier ref: SUP-77 · 3 × 3,000 DJF');
+  });
+
+  it('breaks 200 lines across pages: header on each, no overlap, totals at the end', async () => {
+    const lines = Array.from({ length: 200 }, (_, index) =>
+      line(index + 1, {
+        description: `Cost ${String(index + 1)}${index % 3 === 0 ? ' with a long name that needs a second line in the description column' : ''}`,
+        supplierReference: `SUP-${String(index + 1)}`,
+        costQuantity: '3.0000',
+        unitCostDjf: '3000.0000',
+      }),
+    );
+    const pdf = await renderInvoicePdf({
+      ...content(lines),
+      status: 'ISSUED',
+      totalUsd: '6000.0000',
+      outstandingUsd: '6000.0000',
+    });
+    const pages = pdfPages(pdf);
+    expect(pages.length).toBeGreaterThan(3);
+    const references: string[] = [];
+    pages.forEach((runs, index) => {
+      const text = runs
+        .map((run) => run.text)
+        .join(' ')
+        .replace(/\s+/g, ' ');
+      expect(text).toContain('Unit price (USD)');
+      expect(text).toContain(`Page ${String(index + 1)} of ${String(pages.length)}`);
+      expect(text.includes('Outstanding (USD)')).toBe(index === pages.length - 1);
+      references.push(...[...text.matchAll(/SUP-(\d+)/g)].map((match) => match[1] ?? ''));
+      // The amounts are one to a line; every line ends above the footer.
+      const amounts = runs.filter((run) => run.text === '30.00' && run.x > 480).map((run) => run.y);
+      const footer = runs.find((run) => run.text.startsWith('Page'))?.y ?? 0;
+      for (const [at, y] of amounts.entries()) {
+        expect(y).toBeGreaterThan(footer + 10);
+        const above = amounts[at - 1];
+        if (above !== undefined) expect(above - y).toBeGreaterThan(15);
+      }
+    });
+    expect(references).toEqual(lines.map((item) => String(item.lineNumber)));
   });
 });

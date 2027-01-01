@@ -52,6 +52,85 @@ export function isOpenOrderStatus(status: OrderStatus): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// Category (client request 6; ADR 0016)
+// ---------------------------------------------------------------------------
+
+/**
+ * What kind of file the order is. Required on new orders; orders created
+ * before categories existed have none ("Not set") until one is chosen.
+ */
+export const ORDER_CATEGORIES = ['LOCAL', 'IMPORT', 'MULTIMODAL', 'EXPORT', 'TRANSPORT'] as const;
+export type OrderCategory = (typeof ORDER_CATEGORIES)[number];
+const SELECT_CATEGORY = 'Select a category';
+export const OrderCategorySchema = z.enum(ORDER_CATEGORIES, { error: SELECT_CATEGORY });
+
+export const ORDER_CATEGORY_LABELS: Readonly<Record<OrderCategory, string>> = {
+  LOCAL: 'Local',
+  IMPORT: 'Import',
+  MULTIMODAL: 'Multimodal',
+  EXPORT: 'Export',
+  TRANSPORT: 'Transport',
+};
+
+/** The short codes the client's staff use. */
+export const ORDER_CATEGORY_CODES: Readonly<Record<OrderCategory, string>> = {
+  LOCAL: 'LOC',
+  IMPORT: 'IMP',
+  MULTIMODAL: 'ATD',
+  EXPORT: 'EXP',
+  TRANSPORT: 'TR',
+};
+
+/** Shown for an order without a category or an export order without an answer. */
+export const NOT_SET_LABEL = 'Not set';
+
+/** Fields that belong to one category only; all optional. */
+export const ORDER_CATEGORY_FIELDS = [
+  'atdRtaOperation',
+  'eslOperation',
+  'partialShipment',
+] as const;
+export type OrderCategoryField = (typeof ORDER_CATEGORY_FIELDS)[number];
+
+export const ORDER_CATEGORY_FIELD_LABELS: Readonly<Record<OrderCategoryField, string>> = {
+  atdRtaOperation: 'ATD/RTA Operation',
+  eslOperation: 'ESL Operation',
+  partialShipment: 'Partial Shipment',
+};
+
+/** The category each field belongs to; every other category refuses it. */
+export const ORDER_CATEGORY_FIELD_OWNER: Readonly<Record<OrderCategoryField, OrderCategory>> = {
+  atdRtaOperation: 'MULTIMODAL',
+  eslOperation: 'MULTIMODAL',
+  partialShipment: 'EXPORT',
+};
+
+export const MAX_CATEGORY_TEXT = 100;
+
+/**
+ * Fields that hold a value although the order's category does not have them,
+ * with the message to show. `false` is a value (an answered "No").
+ */
+export function misplacedCategoryFields(
+  order: { readonly category: OrderCategory | null } & {
+    readonly [field in OrderCategoryField]?: string | boolean | null;
+  },
+): { readonly field: OrderCategoryField; readonly message: string }[] {
+  return ORDER_CATEGORY_FIELDS.filter(
+    (field) =>
+      (order[field] ?? null) !== null && order.category !== ORDER_CATEGORY_FIELD_OWNER[field],
+  ).map((field) => ({
+    field,
+    message: `Only for ${ORDER_CATEGORY_LABELS[ORDER_CATEGORY_FIELD_OWNER[field]]} orders`,
+  }));
+}
+
+/** The list filter's value for orders without a category. */
+export const ORDER_CATEGORY_NOT_SET = 'NOT_SET';
+export const ORDER_CATEGORY_FILTERS = [...ORDER_CATEGORIES, ORDER_CATEGORY_NOT_SET] as const;
+export type OrderCategoryFilter = (typeof ORDER_CATEGORY_FILTERS)[number];
+
+// ---------------------------------------------------------------------------
 // Shipment
 // ---------------------------------------------------------------------------
 
@@ -221,6 +300,24 @@ const orderFields = {
   agentId: z.uuid('Select an agent'),
   goodsDescription: requiredText(300),
   remarks: optionalText(1000, { multiline: true }),
+  /** Multimodal orders only (ADR 0016). */
+  atdRtaOperation: optionalText(MAX_CATEGORY_TEXT),
+  eslOperation: optionalText(MAX_CATEGORY_TEXT),
+  /** Export orders only: yes, no, or null while not answered. */
+  partialShipment: z.boolean({ error: 'Choose Yes or No' }).nullish(),
+};
+
+/** A new order has a category. */
+const newOrderFields = { ...orderFields, category: OrderCategorySchema };
+
+/**
+ * `null` keeps an order without a category as it is. A category that is set
+ * can change but not be cleared; the API checks that against the saved order.
+ */
+const savedOrderFields = {
+  version: VersionSchema,
+  ...orderFields,
+  category: OrderCategorySchema.nullable(),
 };
 
 const bulkShipment = {
@@ -294,6 +391,16 @@ function checkContainerShipment(value: ContainerShipmentShape, ctx: z.Refinement
   });
 }
 
+/** Each category accepts only its own fields (ADR 0016). */
+function checkCategoryFields(
+  value: Parameters<typeof misplacedCategoryFields>[0],
+  ctx: z.RefinementCtx,
+): void {
+  for (const { field, message } of misplacedCategoryFields(value)) {
+    ctx.addIssue({ code: 'custom', path: [field], message });
+  }
+}
+
 /**
  * New order. The shipment type decides which detail structure is accepted:
  * sending bulk details with a container order (or the reverse) is rejected
@@ -303,12 +410,13 @@ export const CreateOrderRequestSchema = z
   .discriminatedUnion(
     'shipmentType',
     [
-      z.strictObject({ ...orderFields, ...bulkShipment }),
-      z.strictObject({ ...orderFields, ...containerShipment }),
+      z.strictObject({ ...newOrderFields, ...bulkShipment }),
+      z.strictObject({ ...newOrderFields, ...containerShipment }),
     ],
     { error: 'Choose Bulk or Container' },
   )
   .superRefine((value, ctx) => {
+    checkCategoryFields(value, ctx);
     if (value.shipmentType === 'CONTAINER') checkContainerShipment(value, ctx);
   });
 export type CreateOrderRequest = z.input<typeof CreateOrderRequestSchema>;
@@ -318,18 +426,19 @@ export type CreateOrderCommand = z.output<typeof CreateOrderRequestSchema>;
  * Saves the whole order as edited, with the `version` that was read (spec
  * ORD 09). What may change depends on the status (ADR 0006): the order
  * number, customer and shipment type only while Pending; nothing once
- * Completed.
+ * Completed. Category fields left out are cleared, as remarks are.
  */
 export const UpdateOrderRequestSchema = z
   .discriminatedUnion(
     'shipmentType',
     [
-      z.strictObject({ version: VersionSchema, ...orderFields, ...bulkShipment }),
-      z.strictObject({ version: VersionSchema, ...orderFields, ...containerShipment }),
+      z.strictObject({ ...savedOrderFields, ...bulkShipment }),
+      z.strictObject({ ...savedOrderFields, ...containerShipment }),
     ],
     { error: 'Choose Bulk or Container' },
   )
   .superRefine((value, ctx) => {
+    checkCategoryFields(value, ctx);
     if (value.shipmentType === 'CONTAINER') checkContainerShipment(value, ctx);
   });
 export type UpdateOrderRequest = z.input<typeof UpdateOrderRequestSchema>;
@@ -392,6 +501,8 @@ export const OrderSummarySchema = z.object({
   orderNumber: z.string(),
   orderDate: DateOnlySchema,
   status: OrderStatusSchema,
+  /** Null on orders created before categories existed ("Not set"). */
+  category: z.enum(ORDER_CATEGORIES).nullable(),
   shipmentType: ShipmentTypeSchema,
   customer: OrderCustomerRefSchema,
   agent: OrderAgentRefSchema,
@@ -457,6 +568,10 @@ export type OrderEditRules = z.infer<typeof OrderEditRulesSchema>;
 
 export const OrderDetailSchema = OrderSummarySchema.extend({
   remarks: z.string().nullable(),
+  atdRtaOperation: z.string().nullable(),
+  eslOperation: z.string().nullable(),
+  /** Null while not answered, which is not the same as No. */
+  partialShipment: z.boolean().nullable(),
   editable: OrderEditRulesSchema,
   containers: z.array(OrderContainerSchema),
   charges: OrderChargesSchema,
@@ -476,14 +591,15 @@ export const ORDER_SORT_FIELDS = ['orderDate', 'orderNumber', 'createdAt'] as co
 export type OrderSortField = (typeof ORDER_SORT_FIELDS)[number];
 
 /**
- * Order list (spec ORD 07): Bill of Lading, customer, agent, status, date
- * and shipment type filters can be combined. Dates are inclusive `from` and
+ * Order list (spec ORD 07): Bill of Lading, customer, agent, status, date,
+ * category and shipment type filters can be combined. Dates are inclusive `from` and
  * exclusive `to` (spec 7.4). The search matches the order number, goods,
  * customer code, name and company, agent name and container numbers.
  */
 export const OrderListQuerySchema = PaginationQuerySchema.extend({
   search: SearchSchema,
   status: commaSeparatedFilter(OrderStatusSchema, ORDER_STATUSES.length),
+  category: commaSeparatedFilter(z.enum(ORDER_CATEGORY_FILTERS), ORDER_CATEGORY_FILTERS.length),
   shipmentType: ShipmentTypeSchema.optional(),
   customerId: z.uuid().optional(),
   agentId: commaSeparatedFilter(z.uuid(), 50),

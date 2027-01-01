@@ -10,6 +10,7 @@ import {
   FinanceConversionSchema,
   FinanceExpenseTypeOptionSchema,
   FinanceOperationOptionSchema,
+  FinanceOrderMatchSchema,
   FinanceOrderOptionSchema,
   FinanceOrderOptionsQuerySchema,
   FinanceOverviewSchema,
@@ -155,9 +156,12 @@ export function financePaths(): Record<string, JsonSchema> {
       get: operation({
         tag: FINANCE,
         summary: 'Orders for order-related expenses and invoices (at most 20)',
+        description:
+          'Orders of any status. `search` also matches container numbers, with or without spaces ' +
+          'and dashes; `matchedContainer` is the one that matched.',
         permissions: ['finance.post', 'invoices.manage'],
         query: FinanceOrderOptionsQuerySchema,
-        response: z.array(FinanceOrderOptionSchema),
+        response: z.array(FinanceOrderMatchSchema),
       }),
     },
     '/finance/order-options/{id}': {
@@ -267,7 +271,8 @@ export function financePaths(): Record<string, JsonSchema> {
           description:
             'Creates a linked entry in the opposite direction with the same amounts and rate ' +
             'snapshot; both stay visible. Automatic entries (order charges, operations) are ' +
-            'corrected at their source and refused here. Reversing a payment recalculates its ' +
+            'corrected at their source and refused here, and so is an expense on an invoice that ' +
+            'is not cancelled. Reversing a payment recalculates its ' +
             'invoice. Requires the number typed again in `confirmation`.',
           permissions: ['finance.reverse'],
           mutation: true,
@@ -294,8 +299,12 @@ export function financePaths(): Record<string, JsonSchema> {
     '/invoices/draft': {
       get: operation({
         tag: INVOICES,
-        summary: "Suggested lines from an order's charges and operations, and its open invoices",
-        permissions: ['invoices.manage'],
+        summary: "An order's costs: not yet invoiced, already invoiced, and its open invoices",
+        description:
+          'Costs are the charges in force, operations and Finance expenses of the customer for the ' +
+          'order. An invoiced cost says what changed since (`issue`); the invoice never changes ' +
+          '(ADR 0015).',
+        permissions: ['invoices.view', 'invoices.manage'],
         query: InvoiceDraftQuerySchema,
         response: InvoiceDraftSchema,
         errors: VALIDATION,
@@ -317,13 +326,18 @@ export function financePaths(): Record<string, JsonSchema> {
           summary: 'Issue an internal invoice (no drafts; USD lines)',
           description:
             'Allocates the next INV- number. Issuing changes no balance (ADR 0009). Lines taken ' +
-            "from the order's charges or operations must belong to the linked order.",
+            "from the order's costs bill one charge, operation or Finance expense of the linked " +
+            'order at its present amount, each cost on one invoice only (ADR 0015).',
           permissions: ['invoices.manage'],
           mutation: true,
           body: CreateInvoiceRequestSchema,
           response: InvoiceDetailSchema,
           status: '201',
-          errors: { '409': 'CONFLICT (Idempotency-Key reused)', '422': 'VALIDATION_ERROR' },
+          errors: {
+            '409':
+              'CONFLICT (a cost is already invoiced or changed: refresh the costs; or Idempotency-Key reused)',
+            '422': 'VALIDATION_ERROR',
+          },
         }),
         parameters: [IDEMPOTENCY_PARAMETER],
       },

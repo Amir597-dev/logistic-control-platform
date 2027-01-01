@@ -87,7 +87,7 @@ interface DraftDto {
     unitPriceUsd: string;
     amountUsd: string;
     orderChargeId: string | null;
-    operationId: string | null;
+    operation: { id: string } | null;
   }[];
   existingInvoices: { number: string }[];
 }
@@ -141,6 +141,7 @@ async function createOrder(customer = customerId, planned20ft = 2): Promise<Orde
       customerId: customer,
       agentId,
       goodsDescription: 'Fertilizer',
+      category: 'IMPORT',
       shipmentType: 'CONTAINER',
       containerPlan: { planned20ft, planned40ft: 0 },
       containers: [],
@@ -162,7 +163,9 @@ async function postOperation(
           operationDate: TX_DATE,
           expenseTypeId,
           paidByEmployeeId: employeeId,
-          amountDjf,
+          supplierReference: 'SUP-1001',
+          quantity: '1',
+          unitCostDjf: amountDjf,
         }),
       },
       files: [{ field: 'invoiceAttachment', content: pdf().content }],
@@ -529,6 +532,7 @@ describe('automatic postings (ADR 0009)', () => {
         customerId: otherCustomerId,
         agentId,
         goodsDescription: order.goodsDescription,
+        category: 'IMPORT',
         shipmentType: 'CONTAINER',
         containerPlan: { planned20ft: 3, planned40ft: 0 },
         containers: [],
@@ -562,7 +566,13 @@ describe('automatic postings (ADR 0009)', () => {
     await admin
       .multipart(`/api/v1/operations/${operation.id}/corrections`, {
         fields: {
-          correction: JSON.stringify({ version: 1, reason: 'Wrong amount', amountDjf: '21240' }),
+          correction: JSON.stringify({
+            version: 1,
+            reason: 'Wrong amount',
+            supplierReference: 'SUP-1001',
+            quantity: '1',
+            unitCostDjf: '21240',
+          }),
         },
       })
       .expect(200);
@@ -580,7 +590,13 @@ describe('automatic postings (ADR 0009)', () => {
     await admin
       .multipart(`/api/v1/operations/${operation.id}/corrections`, {
         fields: {
-          correction: JSON.stringify({ version: 2, reason: 'Back to quote', amountDjf: '8850' }),
+          correction: JSON.stringify({
+            version: 2,
+            reason: 'Back to quote',
+            supplierReference: 'SUP-1001',
+            quantity: '1',
+            unitCostDjf: '8850',
+          }),
         },
       })
       .expect(200);
@@ -651,7 +667,7 @@ describe('invoices and payments (FIN 06, FIN 07)', () => {
                 quantity: line.quantity,
                 unitPriceUsd: line.unitPriceUsd,
                 orderChargeId: line.orderChargeId,
-                operationId: line.operationId,
+                operationId: line.operation?.id ?? null,
               })),
               { description: 'Freezone handling', quantity: '1', unitPriceUsd: '120' },
             ],

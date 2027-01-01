@@ -54,6 +54,10 @@ interface OrderDto {
   orderNumber: string;
   orderDate: string;
   status: string;
+  category: string | null;
+  atdRtaOperation: string | null;
+  eslOperation: string | null;
+  partialShipment: boolean | null;
   shipmentType: 'BULK' | 'CONTAINER';
   customer: { id: string; code: string; companyName: string };
   agent: { id: string; name: string };
@@ -112,6 +116,7 @@ function bulkOrder(overrides: Record<string, unknown> = {}) {
     customerId,
     agentId,
     goodsDescription: 'Bulk Cement',
+    category: 'IMPORT',
     remarks: 'Portland cement - keep dry',
     shipmentType: 'BULK',
     bulk: { quantity: '1,000', quantityUnit: 'MT', weightTons: '1000.5' },
@@ -126,6 +131,7 @@ function containerOrder(overrides: Record<string, unknown> = {}) {
     customerId,
     agentId,
     goodsDescription: 'Fertilizer',
+    category: 'IMPORT',
     shipmentType: 'CONTAINER',
     containerPlan: { planned20ft: 2, planned40ft: 1 },
     containers: [
@@ -165,6 +171,10 @@ function updateBody(order: OrderDto, overrides: Record<string, unknown> = {}) {
     agentId: order.agent.id,
     goodsDescription: 'Fertilizer',
     remarks: order.remarks,
+    category: order.category,
+    atdRtaOperation: order.atdRtaOperation,
+    eslOperation: order.eslOperation,
+    partialShipment: order.partialShipment,
   };
   const shipment =
     order.shipmentType === 'BULK'

@@ -167,6 +167,7 @@ beforeAll(async () => {
           customerId,
           agentId,
           goodsDescription: 'Fertilizer',
+          category: 'IMPORT',
           shipmentType: 'CONTAINER',
           containerPlan: { planned20ft: 2, planned40ft: 0 },
           containers: [],
@@ -186,7 +187,9 @@ beforeAll(async () => {
               operationDate: date,
               expenseTypeId,
               paidByEmployeeId: employeeId,
-              amountDjf,
+              supplierReference: 'SUP-1001',
+              quantity: '1',
+              unitCostDjf: amountDjf,
             }),
           },
           files: [{ field: 'invoiceAttachment', content: pdf().content }],
@@ -199,7 +202,13 @@ beforeAll(async () => {
   await admin
     .multipart(`/api/v1/operations/${second}/corrections`, {
       fields: {
-        correction: JSON.stringify({ version: 1, reason: 'Wrong amount', amountDjf: '17700' }),
+        correction: JSON.stringify({
+          version: 1,
+          reason: 'Wrong amount',
+          supplierReference: 'SUP-1001',
+          quantity: '1',
+          unitCostDjf: '17700',
+        }),
       },
     })
     .expect(200);
@@ -321,6 +330,7 @@ beforeAll(async () => {
           customerId,
           agentId,
           goodsDescription: 'Bulk cement',
+          category: 'IMPORT',
           shipmentType: 'BULK',
           bulk: { quantity: '1000', quantityUnit: 'MT', weightTons: '1000' },
         })

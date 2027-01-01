@@ -31,6 +31,7 @@ test('creates a bulk order with the File Cost and per-ton Service Charge', async
   await settled(page);
   await page.getByLabel('B/L No. / Order No.').fill(orderNumber);
   await page.getByLabel('Order Date').fill(seed.today);
+  await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('IMPORT');
   await choose(page, 'Customer', seed.customer.companyName);
   await choose(page, 'Agent', seed.agent.name);
   await page.getByLabel('Goods description').fill('Bulk wheat in bags');
@@ -64,7 +65,10 @@ test('posts an operation with its PDF Invoice Attachment and moves the order to 
   await settled(page);
   await page.getByLabel('Operation date').fill(seed.today);
   await page.getByLabel('Expense Type').selectOption({ label: seed.expenseType.name });
-  await page.getByLabel('Amount').fill('17700');
+  await page.getByLabel('Supplier reference').fill(`SUP-${orderId.slice(0, 8)}`);
+  await page.getByLabel('Quantity').fill('3');
+  await page.getByLabel('Unit cost (DJF)').fill('5900');
+  await expect(page.getByText('DJF 17,700', { exact: true })).toBeVisible();
   await choose(page, 'Paid by', seed.employee.fullName);
 
   const chooser = page.waitForEvent('filechooser');
@@ -89,6 +93,8 @@ test('commits a partial waybill and downloads its PDF', async ({ page }) => {
   const orderId = orderUrl.split('/').pop() ?? '';
   await signIn(page, 'operations', `/waybills/new?orderId=${orderId}`);
   await settled(page);
+  await expect(page.getByText('Customer telephone:')).toBeVisible();
+  await expect(page.getByText(seed.customer.telephone)).toBeVisible();
   await page.getByRole('textbox', { name: 'Quantity to ship' }).fill('40');
   await page.getByLabel('Driver Name').fill('Abdi Hassan');
   await page.getByLabel('Vehicle Plate Number').fill('DJ-4587');
@@ -107,6 +113,11 @@ test('commits a partial waybill and downloads its PDF', async ({ page }) => {
 
   await page.waitForURL(/\/waybills\/[0-9a-f-]{36}/);
   await settled(page);
+  // In the facts row, and beside the name on the waybill as its PDF prints it.
+  await expect(page.getByText(`Telephone: ${seed.customer.telephone}`)).toBeVisible();
+  await expect(page.getByRole('article', { name: /^Waybill WB-/ })).toContainText(
+    seed.customer.telephone,
+  );
   const download = page.waitForEvent('download');
   await page
     .getByRole('button', { name: /Download/ })

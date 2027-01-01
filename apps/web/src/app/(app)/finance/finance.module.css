@@ -1143,6 +1143,45 @@
   display: block;
 }
 
+.costWarning {
+  margin-top: 4px;
+  color: var(--warning-text);
+  font-size: 13px;
+  display: block;
+}
+
+.lockedCell {
+  padding: 10px 0;
+  white-space: nowrap;
+  display: inline-block;
+}
+
+.costsHead {
+  margin-bottom: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.costsHead h2 {
+  font-size: 24px;
+}
+
+.costsHead h3 {
+  font-size: 18px;
+}
+
+.costsTable tfoot th {
+  background: none;
+}
+
+.costsBlock,
+.costsInvoiced {
+  margin-top: var(--space-4);
+}
+
 .readiness {
   margin: 0;
   padding: 0;

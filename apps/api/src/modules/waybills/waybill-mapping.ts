@@ -28,7 +28,9 @@ export const ORDER_SELECT = {
   planned20ft: true,
   planned40ft: true,
   version: true,
-  customer: { select: { id: true, code: true, customerName: true, companyName: true } },
+  customer: {
+    select: { id: true, code: true, customerName: true, companyName: true, telephone: true },
+  },
 } as const satisfies Prisma.OrderSelect;
 
 export type OrderBarRow = Prisma.OrderGetPayload<{ select: typeof ORDER_SELECT }>;

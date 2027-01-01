@@ -23,6 +23,7 @@ export interface SeedData {
     readonly code: string;
     readonly companyName: string;
     readonly initials: string;
+    readonly telephone: string;
   };
   readonly agent: { readonly id: string; readonly name: string };
   readonly employee: { readonly id: string; readonly fullName: string };
@@ -32,7 +33,20 @@ export interface SeedData {
   /** Order charge rates in force when the run started (USD). */
   readonly chargeRates: { readonly fileCost: string; readonly bulkPerTon: string };
   readonly bulkOrder: { readonly id: string; readonly orderNumber: string };
-  readonly containerOrder: { readonly id: string; readonly orderNumber: string };
+  /** A committed waybill of the bulk order. */
+  readonly waybill: { readonly id: string; readonly waybillNumber: string };
+  /** An order that takes waybills, of a customer without a telephone number. */
+  readonly noTelephoneOrder: {
+    readonly id: string;
+    readonly orderNumber: string;
+    readonly companyName: string;
+  };
+  readonly containerOrder: {
+    readonly id: string;
+    readonly orderNumber: string;
+    /** Written with dashes: "MSCU-123456-7". */
+    readonly containerNumber: string;
+  };
 }
 
 let cached: SeedData | undefined;

@@ -3,7 +3,7 @@ import {
   MAX_WAYBILL_OPTIONS,
   WAYBILL_ORDER_STATUSES,
   type WaybillAllocation,
-  type WaybillOrder,
+  type WaybillOrderMatch,
   type WaybillOrderOptionsQuery,
   type WaybillPlaceSuggestionsQuery,
 } from '@lcs/contracts';
@@ -11,6 +11,7 @@ import {
 import { errors } from '../../lib/errors.js';
 import { containsText } from '../../lib/persistence.js';
 import { Prisma, type PrismaClient } from '../../lib/prisma.js';
+import { containerSearch, matchedContainers } from '../orders/index.js';
 import { ORDER_SELECT, orderShipmentFacts, toWaybillOrder } from './waybill-mapping.js';
 
 interface WaybillLookupServiceDeps {
@@ -25,14 +26,14 @@ interface WaybillLookupServiceDeps {
 export class WaybillLookupService {
   constructor(private readonly deps: WaybillLookupServiceDeps) {}
 
-  /** Orders by number, goods or customer; `open` keeps those that take waybills (ADR 0008). */
-  async orderOptions(query: WaybillOrderOptionsQuery): Promise<WaybillOrder[]> {
+  /** Orders by number, goods, customer or container; `open` keeps those that take waybills (ADR 0008). */
+  async orderOptions(query: WaybillOrderOptionsQuery): Promise<WaybillOrderMatch[]> {
     const { prisma } = this.deps;
     const text = query.search ? containsText(query.search) : undefined;
     const rows = await prisma.order.findMany({
       where: {
         ...(query.scope === 'open' ? { status: { in: [...WAYBILL_ORDER_STATUSES] } } : {}),
-        ...(text
+        ...(query.search && text
           ? {
               OR: [
                 { orderNumber: text },
@@ -40,6 +41,7 @@ export class WaybillLookupService {
                 { customer: { is: { code: text } } },
                 { customer: { is: { customerName: text } } },
                 { customer: { is: { companyName: text } } },
+                { containers: { some: containerSearch(query.search) } },
               ],
             }
           : {}),
@@ -48,13 +50,16 @@ export class WaybillLookupService {
       take: MAX_WAYBILL_OPTIONS,
       select: ORDER_SELECT,
     });
-    const facts = await orderShipmentFacts(
-      prisma,
-      rows.map((row) => row.id),
-    );
+    const orderIds = rows.map((row) => row.id);
+    const [facts, matched] = await Promise.all([
+      orderShipmentFacts(prisma, orderIds),
+      matchedContainers(prisma, orderIds, query.search),
+    ]);
     return rows.flatMap((row) => {
       const fact = facts.get(row.id);
-      return fact ? [toWaybillOrder(row, fact)] : [];
+      return fact
+        ? [{ ...toWaybillOrder(row, fact), matchedContainer: matched.get(row.id) ?? null }]
+        : [];
     });
   }
 
