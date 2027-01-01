@@ -31,7 +31,11 @@ test('lists show cards on phones and a table elsewhere @mobile', async ({ page }
   }
 
   // A phone card opens the record itself; the table shows a summary beside it.
-  await page.goto('/orders');
+  // Earlier browser projects create more orders in the shared E2E database.
+  // Search for the seeded record so this assertion does not depend on it
+  // remaining in the first page of the default ten-row list.
+  await page.goto(`/orders?search=${encodeURIComponent(seedData().bulkOrder.orderNumber)}`);
+  await settled(page);
   await page
     .getByRole('main')
     .getByRole('button', { name: seedData().bulkOrder.orderNumber, exact: true })

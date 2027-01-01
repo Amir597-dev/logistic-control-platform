@@ -272,7 +272,10 @@ test('a retry after a lost answer records the cost once', async ({ page }) => {
   await page.route('**/api/v1/operations', async (route) => {
     if (route.request().method() !== 'POST' || lost) return route.continue();
     lost = true;
-    await route.fetch();
+    // Drain the response before hiding it from the page. This guarantees the
+    // API transaction has committed in WebKit before the client sees a loss.
+    const response = await route.fetch();
+    await response.body();
     return route.abort();
   });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
