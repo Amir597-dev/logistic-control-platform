@@ -267,18 +267,23 @@ test('a retry after a lost answer records the cost once', async ({ page }) => {
   await choosePaidBy(page, seed.employee.fullName);
   await fillCost(page, { reference, quantity: '2', amount: '885', total: 'DJF 1,770' });
 
-  // The API saves the cost, but its answer never reaches the browser.
-  let lost = false;
-  await page.route('**/api/v1/operations', async (route) => {
-    if (route.request().method() !== 'POST' || lost) return route.continue();
-    lost = true;
-    // Drain the response before hiding it from the page. This guarantees the
-    // API transaction has committed in WebKit before the client sees a loss.
-    const response = await route.fetch();
-    await response.body();
-    return route.abort();
+  // The API saves the cost, but its answer never reaches the form. The page sends the
+  // request itself: in WebKit route.fetch() would send it again without the attached PDF.
+  await page.evaluate(() => {
+    const send = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const response = await send(input, init);
+      if (input !== '/api/v1/operations' || init?.method !== 'POST') return response;
+      window.fetch = send;
+      throw new TypeError('The answer was lost');
+    };
   });
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/v1/operations') && response.request().method() === 'POST',
+  );
   await page.getByRole('button', { name: 'Save', exact: true }).click();
+  expect((await saved).status()).toBe(201);
   await expect(page.getByText(/the server could not be reached/)).toBeVisible();
 
   // Changed after the lost answer: refused, with a message that says why.
